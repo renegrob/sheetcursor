@@ -2,7 +2,9 @@
 
 ## Can homr read typeset (computer-made) PDFs?
 
-**So far: yes for clean, simple pages, with one weak spot. Real typeset PDFs have not been tested yet.**
+**Yes for most typeset pages we tried, but not for all. Two of three real PDFs, one easy and one hard, were read without a
+single wrong note in the part we checked. In the third, a Chopin prelude where the two hands share stems and beams,
+the pitches are almost all right but the rhythm is badly wrong.**
 
 ### What we did
 
@@ -47,6 +49,53 @@ that **one missed staff can scramble a whole page**, not just one bar.
 
 ### Real typeset PDFs
 
-**Not done yet.** Downloading some real PDFs and checking them by eye still has to be done.
+We took three free piano PDFs from the Mutopia Project and gave homr page 1 of each. We wrote down about the first 100
+notes from the enlarged print **before** looking at homr's reading, compared the two lists by script, and looked at
+every difference again in the print. None of the differences was a mistake in our own list.
 
-To repeat the numbers: `python proof/typeset/read.py` (add `--no-brace` for the second run).
+| Piece | Notes checked | Wrong pitch | Wrong length | Missing | Extra |
+|---|---|---|---|---|---|
+| Bach, Prelude in C, BWV 846 (easy), bars 1-6 | 108 | 0 | 0 | 0 | 0 |
+| Joplin, Maple Leaf Rag (hard), pickup and bars 1-6 | 100 | 0 | 0 | 0 | 0 |
+| Chopin, Prelude Op. 28 No. 15 (hard), bars 1-7 | 102 | 1 | 39 | 2 | 1 |
+
+**The easy piece passes:** 0 errors, and the limit is 5 in 100.
+
+One Chopin note has both a wrong pitch and a wrong length, so 41 of its 102 printed notes are wrong or missing.
+Ties count as one note per notehead. Grace notes are left out (one in the Chopin part, which homr found).
+
+**Bach and Joplin.** Ties, repeat signs, first and second endings, clef changes and accidentals were right too, and
+every bar adds up. Comparing the rest of page 1 with the print showed no wrong notes.
+
+**What goes wrong in the Chopin:**
+
+- **Triplets that are not there (26 notes).** Plain left-hand notes, 25 eighths and one quarter, are read as triplets.
+- **A group of 7 fast notes (6 wrong lengths, 1 missing, 1 wrong pitch).** homr reads it as two triplets of 3. The
+  same happens in bar 23.
+- **Notes shared by two voices or two hands (7 other wrong lengths, 1 missing).** A half note that is also part of a
+  group of eighths is read as a half note only, so the next notes start too late. Stems that run from one staff to the
+  other cause trouble too. One right-hand note ended up in the left hand.
+- **Bars that are too long.** 11 of the 23 bars on the page do not add up to 4 beats (bars 1-7, 13, 19, 22 and 23), some
+  reach 6 or more. In the checked part about 60 of the 102 notes start at the wrong time. A player would hear this, and
+  a cursor would drift.
+- **Wrong bars that do add up.** Bars 8, 20 and 21 have wrong note lengths but still 4 beats. Checking that bars add up
+  finds most of the bad bars, not all.
+
+The bars with plain writing (9-12 and 14-18) looked right. So the trouble depends on how the music is written, not on
+the page as a whole.
+
+In all three pieces homr leaves out text, crescendo and diminuendo signs, and pedal marks. Notes are not affected.
+
+**Limits of this check:**
+
+- Three pieces and about 100 notes each. The rest of page 1 was only compared by eye, without a full count, and later
+  pages were not checked.
+- Claude did the checking from enlarged images, not a musician. Bach and Joplin are well-known pieces, which could
+  make a reader see what it expects.
+- All three PDFs come from the same notation program (LilyPond). Other programs draw music differently.
+- They are famous free scores. We don't know whether homr was trained on them, which would make its result look better.
+- Where one printed notehead belongs to two voices, we counted the longer length. homr sometimes gave such a note
+  twice, once per voice (2 times). We did not count that as extra.
+- Nothing on these pages has an octave sign (8va), so that is untested.
+
+To repeat the numbers for the drawn pages: `python proof/typeset/read.py` (add `--no-brace` for the second run).
