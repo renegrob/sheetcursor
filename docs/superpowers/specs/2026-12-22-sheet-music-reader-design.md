@@ -79,7 +79,16 @@ behind one narrow interface.
 
 ### Library
 
-A list of pieces with thumbnails. Actions: import, open, rename, delete, export, import from file.
+A list of pieces with thumbnails, sorted by name. Each piece has a "⋯" menu: **rename and tag**, **export**, **delete**.
+Tags are free words. The tags in use show above the list and filter it.
+
+**Select** switches to choosing several pieces, which can then be exported, tagged or deleted together. Deleting always
+asks first, and says so when something is not backed up.
+
+**Import** reads an export file and lists the pieces in it, all ticked. The user picks which ones to import. A piece that
+is already in the library starts unticked; importing it anyway adds a second copy and never overwrites the first.
+
+Every popup has a close button in its corner.
 
 Importing several files at once creates one piece, with a page for each image or PDF page **(proposal)**. The page
 organiser shows thumbnails you can drag. You can delete a page, start a new piece from selected pages, or add
@@ -300,7 +309,7 @@ stop. This boundary is what keeps approach B possible.
 
 ### Data
 
-- **Piece:** id, title, page order, tempo, view settings, created, changed and last exported dates.
+- **Piece:** id, title, tags, page order, tempo, view settings, created, changed and last exported dates.
 - **Page:** id, image, thumbnail, state, homr's MusicXML exactly as produced, homr version, corrections,
   checked or not, and the previous scan with its corrections, if there was one.
 
@@ -313,9 +322,9 @@ Corrections refer to a page by its fixed id and to a note by its place in that s
 Each change is saved completely or not at all, in one database transaction covering the piece and its pages.
 
 Browsers may delete stored data. The app asks for persistent storage, says when the browser refuses, and offers
-export. An **export file** is one zip per piece with images, MusicXML, corrections, the "checked" marks and a
-format version, but not previous scans. "Export
-everything" is one zip holding all pieces. Import checks the file first and changes nothing if it is damaged or comes
+export. An **export file** is one zip with a format version and a list of its pieces: one, a selection or all of them.
+Each piece has its own folder with its name and tags, images, MusicXML, corrections and the "checked" marks, but not
+previous scans. Import checks the file first and changes nothing if it is damaged or comes
 from a newer version of the app.
 
 ## Matching features to the device
@@ -397,7 +406,8 @@ The app makes no promise about commercial use, which would need a closer look at
 - **Scanner:** three pages end to end in a real browser, compared with stored homr output on pitch, accidental,
   length, key and time.
 - **Device check:** faked browser features, a GPU that fails its trial run, and one and two leftover crash notes.
-- **Library:** export and import gives back the same piece, for one piece and for everything. A damaged file, full
+- **Library:** export and import gives back the same piece, for one piece, a selection and everything. Picking
+  some pieces of a file imports only those, and a second import never overwrites. A damaged file, full
   storage or an interrupted save leaves the library as it was.
 - **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
