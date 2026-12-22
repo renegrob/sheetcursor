@@ -186,6 +186,7 @@ element("scan-5").onclick = () => scan(samples(FIVE_PAGES));
 element("scan-own").onclick = () => element("photo").click();
 element("photo").onchange = ({target}) => {
   const [file] = target.files;
+  target.value = "";  // otherwise choosing the same photo again gives no event
   if (file) scan([{page: OWN_PHOTO, file}]);
 };
 element("copy").onclick = copyReport;

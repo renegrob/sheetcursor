@@ -266,3 +266,24 @@ def test_opening_the_page_does_not_start_the_large_download():
     servers = []
     r = drive.run("", before=servers.append)
     assert r["pages"] == [] and not [name for name in servers[0].requested if size(name) > 1_000_000]
+
+
+def test_same_own_photo_can_be_scanned_again(profile):
+    photo = profile / "photo.png"
+    photo.write_bytes(b"the stand-in worker doesn't read it")
+    server = drive.Server()
+    server.replace("worker.js", fake_worker("result"))
+    chrome = drive.Chrome(profile)
+    try:
+        chrome.open_tab()
+        chrome.call("Page.navigate", url=server.url)
+        drive.wait_for_report(chrome, 30, None)
+        for _ in range(2):
+            chrome.evaluate("self.report = null")  # only a scan sets it again
+            # unlike choose_photo, this leaves it to Chrome whether there is a change event
+            field = chrome.call("Runtime.evaluate", expression="document.querySelector('input[type=file]')")["result"]
+            chrome.call("DOM.setFileInputFiles", files=[str(photo)], objectId=field["objectId"])
+            assert drive.wait_for_report(chrome, 20, None)["pages"][0]["xml"] == "result"
+    finally:
+        chrome.close()
+        server.stop()
