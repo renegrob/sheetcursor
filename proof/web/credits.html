@@ -12,11 +12,19 @@ Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://
 <h2>FFmpeg (LGPL)</h2>
 <p><b>FFmpeg 4.4.1 is statically linked into OpenCV's cv2 module in the OpenCV package this page ships.</b>
 Copyright (c) the FFmpeg developers. It is covered by the GNU Lesser General Public License, version 2.1 or later
-(<a href="licenses/ffmpeg-LGPL.txt">licence text</a>). You may modify FFmpeg and relink cv2 with your version. To rebuild
-cv2 you need the <a href="https://github.com/FFmpeg/FFmpeg/tree/n4.4.1">FFmpeg n4.4.1 source</a>, the
-<a href="https://files.pythonhosted.org/packages/17/06/68c27a523103dad5837dc5b87e71285280c4f098c60e4fe8a8db6486ab09/opencv-python-4.11.0.86.tar.gz">opencv-python 4.11.0.86 source</a>, the pyodide-recipes 314-20260911 recipes for
-<a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/libffmpeg">libffmpeg</a> and <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/opencv-python">opencv-python</a>, and
-<a href="https://github.com/emscripten-core/emscripten/tree/5.0.3">Emscripten 5.0.3</a>.</p>
+(<a href="licenses/ffmpeg-LGPL.txt">licence text</a>). You may modify FFmpeg and relink cv2 with your version. For that you
+need the files below and <a href="https://github.com/emscripten-core/emscripten/tree/5.0.3">Emscripten 5.0.3</a>.</p>
+<p>The source of the FFmpeg and cv2 this page ships, to download from us:</p>
+<ul>
+<li><a href="https://github.com/renegrob/sheetcursor/releases/download/sources-step-0/FFmpeg-n4.4.1.tar.gz">FFmpeg-n4.4.1.tar.gz</a>: the source code of FFmpeg 4.4.1</li>
+<li><a href="https://github.com/renegrob/sheetcursor/releases/download/sources-step-0/opencv-python-4.11.0.86.tar.gz">opencv-python-4.11.0.86.tar.gz</a>: the source code of the cv2 module, OpenCV included</li>
+<li><a href="https://github.com/renegrob/sheetcursor/releases/download/sources-step-0/pyodide-recipes-314-20260911-cv2.tar.gz">pyodide-recipes-314-20260911-cv2.tar.gz</a>: the build instructions and patches from Pyodide for FFmpeg, cv2, libwebp and libtiff</li>
+<li><a href="https://github.com/renegrob/sheetcursor/releases/download/sources-step-0/SHA256SUMS">SHA256SUMS</a>: the checksums of these three files</li>
+</ul>
+<p>The same from the original projects: <a href="https://github.com/FFmpeg/FFmpeg/tree/n4.4.1">FFmpeg n4.4.1</a>,
+<a href="https://files.pythonhosted.org/packages/17/06/68c27a523103dad5837dc5b87e71285280c4f098c60e4fe8a8db6486ab09/opencv-python-4.11.0.86.tar.gz">opencv-python 4.11.0.86</a>, and the pyodide-recipes 314-20260911 for
+<a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/libffmpeg">libffmpeg</a>, <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/opencv-python">opencv-python</a>, <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/libwebp">libwebp</a> and
+<a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/libtiff">libtiff</a>.</p>
 <h2>What this page ships</h2>
 <ul>
 <li><b><a href="https://github.com/liebharc/homr">homr</a></b>: the scanner, unmodified at commit 36cd065, shipped as <a href="__VERSION__/vendor/homr_src.zip">homr_src.zip</a>. Licence: AGPL-3.0 with the homr app permission. Text: <a href="licenses/homr-LICENSE">homr-LICENSE</a>, <a href="licenses/homr-LICENSE_EXCEPTION.md">homr-LICENSE_EXCEPTION.md</a></li>

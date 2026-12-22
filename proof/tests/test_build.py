@@ -143,9 +143,23 @@ def test_credits_say_that_ffmpeg_is_statically_linked(site):
     notice = next((p for p in re.findall(r"<p[ >].*?</p>", text, re.S) if "statically linked" in p), "")
     for part in ("FFmpeg 4.4.1", "cv2", "GNU Lesser General Public License, version 2.1 or later", "relink",
                  "Copyright (c) the FFmpeg developers", 'href="licenses/ffmpeg-LGPL.txt"',
-                 "FFmpeg/tree/n4.4.1", "opencv-python-4.11.0.86.tar.gz", "314-20260911/packages/libffmpeg",
-                 "314-20260911/packages/opencv-python", "emscripten/tree/5.0.3"):
+                 "emscripten/tree/5.0.3"):
         assert part in notice, part
+
+
+def test_credits_offer_the_source_of_the_ffmpeg_part(site):
+    """Our own release first, the places it came from second."""
+    text = (site / "credits.html").read_text()
+    links = re.findall(r'href="([^"]+)"', text[text.index("<h2>FFmpeg"):text.index("<h2>What this page ships")])
+    release = "https://github.com/renegrob/sheetcursor/releases/download/sources-step-0/"
+    ours = [link.removeprefix(release) for link in links if link.startswith(release)]
+    assert ours == ["FFmpeg-n4.4.1.tar.gz", "opencv-python-4.11.0.86.tar.gz",
+                    "pyodide-recipes-314-20260911-cv2.tar.gz", "SHA256SUMS"]
+    upstream = " ".join(links[links.index(release + "SHA256SUMS") + 1:])
+    for part in ("FFmpeg/tree/n4.4.1", "files.pythonhosted.org/", "314-20260911/packages/libffmpeg",
+                 "314-20260911/packages/opencv-python", "314-20260911/packages/libwebp",
+                 "314-20260911/packages/libtiff"):
+        assert part in upstream, part
 
 
 def test_licence_links_stay_on_the_site(site):
