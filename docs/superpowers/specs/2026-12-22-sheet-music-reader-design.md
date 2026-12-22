@@ -139,6 +139,10 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Metronome:** a click on every beat while playing, higher on the first beat of each measure. It has its own switch and
   starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched
   while playing. Stepping by hand doesn't click.
+- **Sustain pedal:** its own button beside the speaker (`P`), remembered for each piece and off at first. The scanner
+  doesn't read pedal marks, so the pedal works by a rule: it is lifted and pressed again at every measure, and within a
+  measure when the bass moves to a lower note or by a step. Notes let go while it is down ring on until it is lifted; a
+  voice part is not affected. The MIDI download carries the same pedal. Stepping by hand doesn't use it.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
   the keyboard show only the letter, since their place already tells the octave. Sharps and flats
@@ -156,7 +160,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left while the piano is shown, `K` shows or hides the piano, `V` the voice,
-  `M` mutes the notes, `T` switches the metronome. Keys do nothing while the user types in a field.
+  `M` mutes the notes, `T` switches the metronome, `P` the sustain pedal. Keys do nothing while the user types in a field.
 
 **Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and the
 controls.
