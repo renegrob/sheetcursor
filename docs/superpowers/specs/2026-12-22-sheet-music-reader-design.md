@@ -113,6 +113,17 @@ Neither has the page images or can restore a piece, so neither counts as a backu
    If the browser doesn't allow that, the app asks the user to keep the screen on. Stopping, closing the window or a failure
    keeps the pictures, so nothing has to be taken again.
 
+**Two notes for the user** are on the start screen and, shorter, in the window for adding sheet music, before any picture is
+chosen:
+
+- **Your data.** Pictures and notes are stored in this browser and read on this device. They are never uploaded. The app and
+  the scanner are downloaded from the website, whose host (GitHub) sees that request as with any website, but no sheet music.
+  Sheets leave the device only when the user exports or shares them. Clearing the browser's data deletes them, so export a
+  backup.
+- **Copyright.** Most sheet music is protected. Please scan only sheets you are allowed to use, for your own practice, and don't
+  pass on scans or exports without permission. This is a request in plain words, not legal advice: the law differs by
+  country, so the app doesn't use the term "fair use".
+
 Later, the same organiser can delete a page, start a new piece from selected pages, or add another piece's pages.
 
 The sharpness check measures how steep the edges in the print are against the page width, after taking off the grain. So it
