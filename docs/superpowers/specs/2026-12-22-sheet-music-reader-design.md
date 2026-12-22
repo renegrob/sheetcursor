@@ -117,6 +117,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Names:** scientific (G4) or plain (G) **(proposal: plain by default, as in your example)**. Sharps and flats
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) and Do, Re, Mi are settings too. Until the user picks
   one, German starts with H/B, and French and Italian with Do, Re, Mi **(proposal)**.
+  Do is always C, whatever the key, and the setting says so: "Do, Re, Mi (Do = C)".
 - Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
   errors, misses about half of them, and never finds a wrong pitch.
 - Very low and very high notes carry a "check this note" mark, since homr was most likely never trained on them (see the
