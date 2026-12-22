@@ -1,0 +1,135 @@
+{
+ "numbers_v1.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/numbers_v1.zip",
+  "sha256": "9e110413494360be33db1653a403df90085f2cf3e73e6b34cfa7519fdd027473",
+  "onnx_sha256": "9631b7de3c1300f1388d1580d1ed455a9bf19bf4c65be68c16da93ee5b4f8f48"
+ },
+ "segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f_argmax.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f_argmax.zip",
+  "sha256": "688fd883e4b1334b607a9cd0305c55826a6d0693349c2454d866935b5e4f5cb1",
+  "onnx_sha256": "bece3dd7a4433235fea7807bbd9bfcae6971365d50886de0cc9e3b9527cd9560"
+ },
+ "staff_pieces_h1-165e413e0edb2d8d2486e2bface8f345e6641ec9.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/staff_pieces_h1-165e413e0edb2d8d2486e2bface8f345e6641ec9.zip",
+  "sha256": "fab3364f98cb161ca7bbbd4ad71f0770b038b92a319a9fdd4604c3c745e34eb3",
+  "onnx_sha256": "24c77f647cb0f8f01480089c2f43648c7aead76e75d0ab26667445f3e2fd3f65"
+ },
+ "staff_relations_pdmx2-cc40992a36690003f7ed2bebe197016f19242fa6.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/staff_relations_pdmx2-cc40992a36690003f7ed2bebe197016f19242fa6.zip",
+  "sha256": "d661c4c5b01d59e5a7a62d5d2f6e85ca59f511f752803fccbb71ec1fdc637034",
+  "onnx_sha256": "893336b40287303b335b3c9ff9c678316e6f00d95e87973fe12cd0e4d0b2a582"
+ },
+ "encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/encoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip",
+  "sha256": "788a5a12836a4ec650ce1003f804ca9bcedfef748a2731bae403fd7be950cf89",
+  "onnx_sha256": "5d3e126bf82659119f043d02e175049fb6caee258d10722655baa2e5dbbc0101"
+ },
+ "decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip": {
+  "url": "https://github.com/liebharc/homr/releases/download/onnx_checkpoints/decoder_pytorch_model_617-b37c78a93962ecd3b4d64c17c1e4e9452e695497.zip",
+  "sha256": "92de68e9e5c83164e23c65b8e07f6ace3cc8df86eac26635bceeed7e6a33c978",
+  "onnx_sha256": "a9ec701ded132e720807b1d0910bc6ee0677cba1c2807a4d4c82cdf5ba48c691"
+ },
+ "pyodide.mjs": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs",
+  "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70",
+  "to": "vendor/pyodide.mjs"
+ },
+ "pyodide.asm.mjs": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.mjs",
+  "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+  "to": "vendor/pyodide.asm.mjs"
+ },
+ "pyodide.asm.wasm": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.asm.wasm",
+  "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+  "to": "vendor/pyodide.asm.wasm"
+ },
+ "python_stdlib.zip": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/python_stdlib.zip",
+  "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+  "to": "vendor/python_stdlib.zip"
+ },
+ "pyodide-lock.json": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide-lock.json",
+  "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
+  "to": "vendor/pyodide-lock.json"
+ },
+ "numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+  "to": "vendor/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+ },
+ "opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "469a8ba6758ec4e0bce12436da977a1db3a953e320927c3f55ca6233a5d20acf",
+  "to": "vendor/opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+ },
+ "pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "sha256": "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3",
+  "to": "vendor/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+ },
+ "typing_extensions-4.15.0-py3-none-any.whl": {
+  "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/typing_extensions-4.15.0-py3-none-any.whl",
+  "sha256": "4fec68770a05408e668a4fa53d6bf4f0f684b9dacf820c7c5d6e97d3ad225e29",
+  "to": "vendor/typing_extensions-4.15.0-py3-none-any.whl"
+ },
+ "onnxruntime-web-1.31.1.tgz": {
+  "url": "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz",
+  "sha256": "bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c"
+ },
+ "homr-36cd065.tar.gz": {
+  "url": "https://github.com/liebharc/homr/archive/36cd065c3bbd67c05e8592c4b124f775b5bf9ae9.tar.gz",
+  "sha256": "fe9eb2a73aca4f605df8470cf5262ca998ab748388cadf3f587a3f037617fd29"
+ },
+ "gallagher-p1-photo.jpg": {
+  "url": "https://raw.githubusercontent.com/liebharc/sheet-music-photos/e03314bddbdb7ce7714ee529b8543e94e9f16b73/scans/own-mister-gallagher-and-mister-shean-p1/photos/01.jpg",
+  "sha256": "58222a9759c655d9529f4a4a4e77ecfdb0f6dc55a8e5654fbcc43129920ea468",
+  "to": "images/gallagher-p1-photo.jpg"
+ },
+ "LICENSE-pyodide.txt": {
+  "url": "https://raw.githubusercontent.com/pyodide/pyodide/314.0.8/LICENSE",
+  "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+  "to": "licenses/pyodide.txt"
+ },
+ "LICENSE-cpython.txt": {
+  "url": "https://raw.githubusercontent.com/python/cpython/v3.14.2/LICENSE",
+  "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+  "to": "licenses/cpython.txt"
+ },
+ "LICENSE-emscripten.txt": {
+  "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/LICENSE",
+  "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86",
+  "to": "licenses/emscripten.txt"
+ },
+ "LICENSE-onnxruntime.txt": {
+  "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/LICENSE",
+  "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+  "to": "licenses/onnxruntime.txt"
+ },
+ "LICENSE-onnxruntime-third-party.txt": {
+  "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/ThirdPartyNotices.txt",
+  "sha256": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+  "to": "licenses/onnxruntime-third-party.txt"
+ },
+ "LICENSE-oemer.txt": {
+  "url": "https://raw.githubusercontent.com/BreezeWhite/oemer/dbe2a933d630d0f74805d717960eb259473f5978/LICENSE",
+  "sha256": "c31ee00a011716a584424d03963b5622620c211c4eb31e17b8da4d03de3d4b5b",
+  "to": "licenses/oemer.txt"
+ },
+ "LICENSE-polyphonic-tromr.txt": {
+  "url": "https://raw.githubusercontent.com/NetEase/Polyphonic-TrOMR/d1aa83a34fb4a05f33ceb4f917917b88600a9bc6/LICENSE",
+  "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "to": "licenses/polyphonic-tromr.txt"
+ },
+ "LICENSE-relieur.txt": {
+  "url": "https://raw.githubusercontent.com/papoteur-mga/relieur/ad2576ce307af8573428a804b99b49df09de9c94/LICENSE",
+  "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "to": "licenses/relieur.txt"
+ },
+ "LICENSE-sheet-music-photos.txt": {
+  "url": "https://raw.githubusercontent.com/liebharc/sheet-music-photos/e03314bddbdb7ce7714ee529b8543e94e9f16b73/LICENSE",
+  "sha256": "b0c9cf6d306b0daf2b2cca66c4f1cf32b625f6d10897228411c00c1e13e14534",
+  "to": "licenses/sheet-music-photos.txt"
+ }
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SheetCursor: credits and licences</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:auto;padding:1em}li{margin:.6em 0}</style>
+<h1>Credits and licences</h1>
+<p>Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0</p>
+<p>homr model weights by the homr contributors, https://github.com/liebharc/homr, licensed under CC BY-SA 4.0</p>
+<p>This test page is part of SheetCursor, licensed under AGPL-3.0 (see <a href="licenses/homr-LICENSE">homr-LICENSE</a>).
+Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://github.com/renegrob/sheetcursor</a>.</p>
+<h2>What this page ships</h2>
+<ul>
+<li><b><a href="https://github.com/liebharc/homr">homr</a></b>: the scanner, unmodified at commit 36cd065, shipped as <a href="vendor/homr_src.zip">homr_src.zip</a>. Licence: AGPL-3.0 with the homr app permission. Text: <a href="licenses/homr-LICENSE">homr-LICENSE</a>, <a href="licenses/homr-LICENSE_EXCEPTION.md">homr-LICENSE_EXCEPTION.md</a></li>
+<li><b><a href="https://github.com/liebharc/homr/releases/tag/onnx_checkpoints">homr model weights</a></b>: the models; the decoder is repackaged as a loop, with unchanged weights. Licence: CC BY-SA 4.0. Text: <a href="licenses/homr-LICENSE_WEIGHTS.md">homr-LICENSE_WEIGHTS.md</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">full text</a></li>
+<li><b><a href="https://github.com/BreezeWhite/oemer">oemer</a></b>: homr's segmentation model is adapted from it. Licence: MIT. Text: <a href="licenses/oemer.txt">oemer.txt</a></li>
+<li><b><a href="https://github.com/NetEase/Polyphonic-TrOMR">Polyphonic-TrOMR</a></b>: homr's symbol recognition is based on it. Licence: Apache-2.0. Text: <a href="licenses/polyphonic-tromr.txt">polyphonic-tromr.txt</a></li>
+<li><b><a href="https://github.com/papoteur-mga/relieur">relieur</a></b>: part of homr is based on it. Licence: Apache-2.0. Text: <a href="licenses/relieur.txt">relieur.txt</a></li>
+<li><b><a href="https://github.com/pyodide/pyodide/tree/314.0.8">Pyodide 314.0.8</a></b>: Python in the browser. Licence: MPL-2.0. Text: <a href="licenses/pyodide.txt">pyodide.txt</a></li>
+<li><b><a href="https://github.com/python/cpython/tree/v3.14.2">CPython 3.14</a></b>: the Python interpreter and standard library inside Pyodide. Licence: PSF-2.0. Text: <a href="licenses/cpython.txt">cpython.txt</a></li>
+<li><b><a href="https://github.com/emscripten-core/emscripten">Emscripten</a></b>: the runtime code of the WebAssembly builds. Licence: MIT or NCSA. Text: <a href="licenses/emscripten.txt">emscripten.txt</a></li>
+<li><b><a href="https://github.com/numpy/numpy">NumPy 2.4.6</a></b>. Licence: BSD-3-Clause, with bundled parts under 0BSD, MIT, Zlib and CC0-1.0. Text: <a href="licenses/numpy.txt">numpy.txt</a></li>
+<li><b><a href="https://github.com/opencv/opencv-python">OpenCV 4.11.0</a></b>: with its Python package. Licence: Apache-2.0 (package: MIT). Text: <a href="licenses/opencv_python.txt">opencv_python.txt</a></li>
+<li><b><a href="https://github.com/python-pillow/Pillow">Pillow 12.2.0</a></b>. Licence: MIT-CMU. Text: <a href="licenses/pillow.txt">pillow.txt</a></li>
+<li><b><a href="https://github.com/python/typing_extensions">typing_extensions 4.15.0</a></b>. Licence: PSF-2.0. Text: <a href="licenses/typing_extensions.txt">typing_extensions.txt</a></li>
+<li><b><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web 1.31.1</a></b>: runs the models. Licence: MIT. Text: <a href="licenses/onnxruntime.txt">onnxruntime.txt</a>, <a href="licenses/onnxruntime-third-party.txt">onnxruntime-third-party.txt</a></li>
+<li><b><a href="https://github.com/liebharc/sheet-music-photos">sheet-music-photos</a></b>: the five sample pages. Licence: pictures: CC0 1.0; repository code: MIT. Text: <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>, <a href="licenses/sheet-music-photos.txt">sheet-music-photos.txt</a></li>
+</ul>
+<h2>Training data of the models</h2>
+<p>homr's notes on the training data and its licences: <a href="https://github.com/liebharc/homr/blob/36cd065/LICENSE_FAQ.md#model-weights">on GitHub</a>, <a href="licenses/homr-LICENSE_FAQ.md">copy</a>.</p>
+<h2>Sample pages</h2>
+<p>From sheet-music-photos at commit e03314b: <i>'Taint So, Honey, 'Taint So</i> (Irving Berlin Inc., 1928), pages 1 to 4,
+rendered from the repository's PDF scans as grayscale images at 200 dpi, and one unchanged photo of page 1 of
+<i>Mister Gallagher and Mister Shean</i> (Jack Mills Inc., 1922). Its contributor dedicated the scans and the photo to the
+public domain (CC0 1.0).</p>

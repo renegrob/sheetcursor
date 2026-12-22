@@ -1,4 +1,5 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "typeset"))
+PROOF = Path(__file__).parents[1]
+sys.path[:0] = [str(PROOF), str(PROOF / "typeset")]
