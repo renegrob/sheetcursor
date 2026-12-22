@@ -62,7 +62,6 @@ const store = {
 const RUNNING = "proof-running";
 const note = (page, mode) => store.set(RUNNING, {page, mode, batch: state.batch});
 const removeNote = () => store.remove(RUNNING);
-addEventListener("pagehide", removeNote);  // the person leaves the page; a killed tab doesn't get here
 
 const fakeGpu = query.has("fakegpu");
 const TRIAL = `proof-gpu-${VERSION}${fakeGpu ? "-fake" : ""}`;
@@ -174,11 +173,13 @@ const threads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency)
 log(`Version ${VERSION}, ${threads} thread(s)`);
 const service_worker = await serviceWorkerVersion();
 const warning = service_worker && service_worker !== VERSION
-  ? `This page is version ${VERSION}, but its service worker is still version ${service_worker}.` : null;
+  ? `This page is version ${VERSION}, but its service worker is version ${service_worker}.` : null;
 if (warning) log(warning);
 
 const crash = store.get(RUNNING);
 removeNote();
+// The person leaves the page; a killed tab doesn't get here. Not earlier, or the reload in isolate() would remove the note of the last visit.
+addEventListener("pagehide", removeNote);
 if (crash?.page === GPU_CHECK) store.set(TRIAL, {trial: "failed", agree: 0, error: "The check made the page stop"});
 const {trial = "none", agree = 0, error = null} = store.get(TRIAL) ?? {};
 const jspi = "Suspending" in WebAssembly && !query.has("nojspi");

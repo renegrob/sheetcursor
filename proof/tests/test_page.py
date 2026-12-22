@@ -280,6 +280,24 @@ def test_reopening_after_a_killed_tab_waits(profile):
     assert drive.run("", profile=profile)["crash"] is None
 
 
+def test_crash_note_survives_the_reload_for_threads(profile):
+    server = drive.Server()
+    chrome = drive.Chrome(profile)
+    try:
+        chrome.open_tab()
+        chrome.call("Page.navigate", url=server.url + "?nosw=1")
+        drive.wait_for_report(chrome, 30, None)
+        chrome.evaluate("""localStorage.setItem("proof-running", '{"page": "mayer-scan.png", "mode": "wasm", "batch": null}')""")
+        chrome.kill_tab()
+        chrome.open_tab()
+        chrome.call("Page.navigate", url=server.url + "?pages=faehrmann-scan.png")
+        report = drive.wait_for_report(chrome, 30, None)
+        assert report["reloads"] == 1 and report["crash"]["page"] == "mayer-scan.png" and report["pages"] == []
+    finally:
+        chrome.close()
+        server.stop()
+
+
 def test_gpu_trial_that_killed_the_tab_is_not_repeated(profile):
     drive.run("pages=x&fakegpu=wrong", profile=profile, before=lambda s: s.kill_tab_after("checking"))
     for crash in ({"page": "GPU check", "mode": "gpu", "batch": None}, None):

@@ -61,7 +61,7 @@ def test_site_has_every_pinned_file(site, files):
     wanted = [pin["to"] for pin in pins.values() if "to" in pin]
     wheels = [f"vendor/{name}" for name in pins if name.endswith(".whl")]
     assert len(wheels) == 4
-    assert not [n for n in [*wanted, *wheels, *(f"ort/{n}" for n in ORT_FILES)] 
+    assert not [n for n in [*wanted, *wheels, *(f"ort/{n}" for n in ORT_FILES)]
                 if not ((site if n.startswith("licenses/") else files) / n).is_file()]
 
 

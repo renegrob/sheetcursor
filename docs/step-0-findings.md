@@ -1,5 +1,21 @@
 # Step 0 findings
 
+## The answers in short
+
+Step 0 ended on 2026-12-22. **The approach works, so we go on with the practice view.**
+
+| Question | Answer |
+|---|---|
+| Does the workaround for the headers work on GitHub Pages? | **Yes**, for the page and the scanner's worker, with 4 threads after one reload, and offline too. [Details](#the-published-page-2026-12-22) |
+| Can a tablet scan? | **Not tested, as there was no tablet. A phone can:** an Android phone with Chrome 159 read four pages in a row in 53 to 66 seconds each, far below the limit of 180, and a full photo in 2 minutes, with at most 688 MB for the scanner. [Details](#scans-on-a-phone-2026-12-22) |
+| Do smaller batches save memory? | **Yes**, about 0.8 to 0.9 GB of graphics memory with batches of 2, for at most 2% more time, on a desktop graphics card. The phone managed homr's 8 as well. [Details](#do-smaller-batches-save-memory) |
+| How well does homr read typeset PDFs? | **Mostly without a mistake.** Shared stems and beams between hands or voices can ruin the rhythm, and very low or high notes the pitch. [Details](#can-homr-read-typeset-computer-made-pdfs) |
+
+Still open, and to be checked by hand before the first release: a tablet, Safari, Firefox, Chrome on Windows and macOS, other
+phones, and really shaky photos.
+
+## The pages the numbers come from
+
 **The sample pages were replaced before publishing.** The pages of 'Taint So and Mister Gallagher, on which many of the
 numbers below were measured, are public domain in the USA. But Willard Robison, the composer of 'Taint So, died in 1968,
 so the song is protected in Switzerland until the end of 2038, and it is disputed who wrote Mister Gallagher, the piece on
@@ -116,7 +132,8 @@ so a script could work out every printed pitch.
   everything above. D1 is just inside the limit. The notes were not cut off: they are visible in the image homr reads,
   and reading with larger margins did not fix them (11 and 18 wrong pitches instead of 13, C1 still wrong every time).
 - homr's separate step that locates note heads does see most of them, and there C1 lies clearly below E1. So the app
-  could mark such notes as "too low to read reliably".
+  could mark such notes as "too low to read reliably". We reported this to homr as
+  [issue 271](https://github.com/liebharc/homr/issues/271).
 - The bar check found the one bar with a wrong rhythm, but none of the wrong pitches.
 - Rhythm was only checked by whether bars add up and whether the hands line up, not note by note.
 - The title page has no staves, and homr reports that as an error. The app should skip such pages.

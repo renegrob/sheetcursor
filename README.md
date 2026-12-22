@@ -3,8 +3,8 @@
 A free web app that helps people read sheet music. It reads PDFs and photos on your own device and shows which notes
 and keys to play. Nothing is uploaded.
 
-Status: the app is not built yet. The current work is [step 0](docs/superpowers/plans/2026-12-22-step-0-proof.md), a
-short test of the risky parts, in `proof/`. The full design is in
+Status: the app is not built yet. [Step 0](docs/superpowers/plans/2026-12-22-step-0-proof.md), a short test of the risky
+parts in `proof/`, is done: [the approach works](docs/step-0-findings.md). The practice view comes next. The full design is in
 [docs](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md).
 
 ## Building the test site
@@ -34,6 +34,7 @@ the files a scan needs, so the next scan works offline. The first visit reloads 
 With "automatic", the page first tries the GPU on a small piece of a page and uses it only if at least 99.5% of the
 result equals the one without GPU. It remembers the answer until the next version. While it scans, the page keeps a note
 in the browser. If the tab gets killed, the next visit finds the note, says so and waits, even with `pages`.
+Use one tab only: a second one opened during a scan finds the note too and wrongly reports a crash.
 It also keeps the screen on during a scan, where the browser allows it; the report says whether that worked.
 
 homr cuts a page into pieces and gives the GPU 8 of them at once (a batch). Fewer at once need less graphics memory. The

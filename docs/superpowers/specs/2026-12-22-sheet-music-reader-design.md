@@ -54,7 +54,18 @@ It would be a failure if the app:
 | homr gives every note an image position: rough vertically, and sometimes halfway to the next note sideways | Mark a vertical band, not single notes, and line it up with the printed note heads |
 | Measures that don't add up catch 12 of 26 misread measures, with 6 false alarms in 214 good ones | Show it as a hint, never as proof |
 
-Not tested: modern typeset PDFs, other browsers, real tablets and phones, the GitHub Pages workaround.
+Added by step 0, with the numbers in [the findings](../../step-0-findings.md):
+
+| Finding | Effect on the design |
+|---|---|
+| Typeset PDFs are mostly read without a mistake, but shared stems and beams can ruin the rhythm of a whole page | Go on. The "check this measure" mark matters more than a better scanner |
+| One missed staff can scramble a whole page | Warn when the number of staves changes within a page |
+| Very low and very high notes, and chords with neighbouring notes, are often one step off | Mark them "check this note" ([homr issue 271](https://github.com/liebharc/homr/issues/271)) |
+| The GitHub Pages workaround works, also offline | Hosting stays as planned |
+| A phone reads a page in about 1 minute and a photo in 2, without running out of memory | Phones can scan too, with a time estimate |
+| A blurred photo gives wrong notes without any error | Check the sharpness before reading |
+
+Not tested: tablets, Safari, Firefox, Chrome on Windows and macOS.
 
 Browser support, looked up on 2026-12-22:
 
@@ -405,13 +416,14 @@ Browsers don't report free memory reliably and a tab that runs out simply dies, 
    later, continue on WASM.
 3. **Crash memory:** write a note with the page and mode before each scan or GPU trial run, and clear it after. If the note is still
    there on the next visit, the app opens normally with **scanning paused** and asks whether to continue. Only when the
-   same page fails twice in a row in the same mode does it move one mode down: GPU, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough.
+   same page fails twice in a row in the same mode does it move one mode down: GPU, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough. While one tab scans, a
+   second one says so instead of taking its note for a crash.
 
 When scanning is off, the app says why, offers to import a piece from another device, and has a "try anyway" button.
 The scanner always looks at a page in **small batches**: 2 pieces at a time instead of homr's 8 **(proposal)**. Step 0
 measured this on one desktop graphics card: peak graphics memory fell from about 1.4 GB to 0.55 GB, pages took at most 2%
 longer, and the notes were the same. So there is no separate level with smaller batches. The tab's own memory stays at about
-1.2 GB either way. The tablet test has to confirm both.
+1.2 GB either way. A phone also managed homr's 8, so 2 is a safety margin.
 
 ## Hosting
 
@@ -421,7 +433,13 @@ GitHub Pages, as a PWA that works offline after the first load.
   visit then reloads once. If it doesn't work, scanning still runs on one thread.
 - **Downloads:** the scanner's files are fetched on the first scan, with a size warning and progress, then cached.
 - **Limits:** every model file is under GitHub's 100 MB file limit. The soft limit of about 100 GB a month allows
-  roughly 540 first-time scanner downloads. The model address is one setting, so models can move elsewhere.
+  roughly 500 first-time scanner downloads. The model address is one setting, so models can move elsewhere.
+- **Updates:** GitHub's servers can hand out an old file for minutes. So the app's files live in a folder named after the
+  version, as in step 0. Large files that rarely change, such as the models, get an address made from their content instead, so
+  an update doesn't download them again.
+- **Offline:** the app promises offline scanning only once all models and libraries are stored.
+- **OpenCV:** the ready-made package contains FFmpeg, which the scanner doesn't need. A build without it is smaller and has fewer
+  licence duties **(proposal)**. Until then its sources are offered with the app, as in step 0.
 
 ## Licence and credits
 
@@ -458,7 +476,8 @@ The app makes no promise about commercial use, which would need a closer look at
 
 | Problem | What happens |
 |---|---|
-| No music found on a page | The page is marked, stays in the piece, and can be deleted or retried |
+| No music found on a page | The page is marked, stays in the piece, and can be deleted or retried. A title page without staves is skipped quietly |
+| The number of staves changes within a page, or many measures don't add up | The page gets the note "probably not read well", with the advice to take it again |
 | Scan fails | The page shows the reason and a retry; other pages continue |
 | Download interrupted | Resumes with the files already fetched |
 | Storage full | The import stops before saving half a page, and says how much space is needed |
@@ -482,7 +501,7 @@ The app makes no promise about commercial use, which would need a closer look at
 
 ## Order of work
 
-0. **Proof of the risky parts:** a short throwaway test on GitHub Pages under the app's real address, published only
+0. **Proof of the risky parts (done, see [the findings](../../step-0-findings.md)):** a short throwaway test on GitHub Pages under the app's real address, published only
    after you agree to the repository. It answers:
    - Does the header workaround work there, for the page and the scanner's worker, and also offline?
    - Can a real tablet scan a page, and how much memory does it take? This needs a tablet to test on.
