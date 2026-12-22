@@ -79,7 +79,8 @@ behind one narrow interface.
 
 ### Library
 
-A list of pieces with thumbnails, sorted by name. Each piece has a "⋯" menu: **rename and tag**, **export**, **delete**.
+A list of pieces with thumbnails, sorted by name. Each piece has a "⋯" menu: **rename and tag**, **export**, **download as
+MIDI file**, **delete**.
 Tags are free words. The tags in use show above the list and filter it.
 
 **Select** switches to choosing several pieces, which can then be exported, tagged or deleted together. Deleting always
@@ -89,6 +90,10 @@ asks first, and says so when something is not backed up.
 is already in the library starts unticked; importing it anyway adds a second copy and never overwrites the first.
 
 Every popup has a close button in its corner.
+
+The **MIDI file** is for using the notes in other apps. It holds the corrected notes, one track per hand and one for the
+voice, with tied notes joined, the tempo and the time signature. It has no pages and can't restore a piece, so it doesn't
+count as a backup. The export file is the backup.
 
 Importing several files at once creates one piece, with a page for each image or PDF page **(proposal)**. The page
 organiser shows thumbnails you can drag. You can delete a page, start a new piece from selected pages, or add
@@ -407,7 +412,8 @@ The app makes no promise about commercial use, which would need a closer look at
   length, key and time.
 - **Device check:** faked browser features, a GPU that fails its trial run, and one and two leftover crash notes.
 - **Library:** export and import gives back the same piece, for one piece, a selection and everything. Picking
-  some pieces of a file imports only those, and a second import never overwrites. A damaged file, full
+  some pieces of a file imports only those, and a second import never overwrites.
+- **MIDI file:** read back, it has every corrected note at the right time and length, and no note left sounding. A damaged file, full
   storage or an interrupted save leaves the library as it was.
 - **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
