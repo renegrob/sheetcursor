@@ -50,7 +50,7 @@ It would be a failure if the app:
 | About 184 MB first download | Download the scanner only when someone first scans |
 | About 1-1.2 GB tab memory and 1.4 GB graphics memory | Scanning is optional per device |
 | Tab memory drifts up by about 200 MB over 17 pages | Restart the scanner regularly |
-| homr gives every note an image position: close left to right, rough vertically | Mark a vertical band, not single notes |
+| homr gives every note an image position: rough vertically, and sometimes halfway to the next note sideways | Mark a vertical band, not single notes, and line it up with the printed note heads |
 | Measures that don't add up catch 12 of 26 misread measures, with 6 false alarms in 214 good ones | Show it as a hint, never as proof |
 
 Not tested: modern typeset PDFs, other browsers, real tablets and phones, the GitHub Pages workaround.
@@ -264,6 +264,11 @@ stop. This boundary is what keeps approach B possible.
   "Usable" means that a trial run of a real model gave the right result, not just that the browser reports a GPU.
 - One page at a time. The worker restarts after every 10 pages **(proposal)**.
 - Uses the looped decoder from Test B1, built by a script in the repository from homr's published model.
+- Lines each step up with the printed notes. homr's own positions are estimates, and one can lie between two notes. The
+  scanner groups the note heads that homr locates into columns and matches the steps to them in order, from left to
+  right. A step with no column found keeps homr's position. All notes of a step share one position, so showing or hiding
+  a hand or the voice never moves the band. On the mock-up's page this put all 58 steps on their notes; other pages are
+  not checked yet, and homr finds note heads less reliably in poor photos.
 - Passes on the heights of the note heads that homr locates, for the "check this note" marks. The limit is set from
   test pages with such notes, low and high; so far only low ones were measured.
 - homr is pinned to one version and kept unmodified. A test guards against the skipped number-model file from Test B2.
