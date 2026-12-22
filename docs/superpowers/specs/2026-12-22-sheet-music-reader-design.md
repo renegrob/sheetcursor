@@ -101,7 +101,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 |   . . .  |x|  . .        band = where you are    |
 +--------------------------------------------------+
   Voice (optional):  D5
-  Right:  G4  B4  D5        Left:  G2
+  Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
   < step   step >   play   speed 60%   sound   loop
@@ -123,7 +123,8 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   pauses, `E` edits, `L` switches the loop, `H` cycles right, left, both. Keys do nothing while the user types in a field.
 
 **Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and one row
-of controls. Sound, voice, note names, playing order and "page checked" sit behind a "More" button.
+of controls. The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow
+screen they are stacked, right above left, as on the sheet. Sound, voice, note names, playing order and "page checked" sit behind a "More" button.
 
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
 
