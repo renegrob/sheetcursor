@@ -28,8 +28,7 @@ Nothing is uploaded. There is no account and no server.
 
 ## Not in the first version
 
-- Guitar fretboard **(proposal: the next project after this one)**. Notes are stored as pitches, so it can be added
-  without rescanning.
+- Instruments other than piano. Piano is the first goal, others follow (see "More instruments later").
 - Tab, chord symbols, handwritten music.
 - Sync between devices. Moving a piece uses an export file.
 - Listening to the user play, or grading.
@@ -123,6 +122,9 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles right, left, both. Keys do nothing while the user types in a field.
 
+**Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and one row
+of controls. Sound, voice, note names, playing order and "page checked" sit behind a "More" button.
+
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
 
 ### Before the first scan
@@ -150,6 +152,22 @@ All small text has a contrast of at least 4.5. A dark set can follow later.
 Tap a note, or a measure in edit mode, then change pitch, accidental, length or hand; delete it; or add a note.
 The hand can also be changed for a whole passage, for music where the hands cross or share a staff.
 You can undo each change, and go back to the original scan for a page. Corrections survive reordering pages.
+
+### More instruments later
+
+Users will be able to choose an instrument. The first version has only piano and shows no choice. These rules keep
+the way open, without building anything for it now:
+
+- Stored notes don't depend on an instrument: they keep pitch, spelling, length, staff and part. So a page that was
+  already scanned can be shown for another instrument without a new scan.
+- Only the views know about the piano: the keyboard picture and the names "right" and "left". The scanner, score reader,
+  timeline, library and player don't. The keyboard is one view that receives the current step, so a fretboard or a
+  fingering chart can take its place.
+- The instrument will be a view setting of the piece, not part of the scan.
+
+Each instrument gets its own short design. Open points for then: which part of the score to follow; written against
+sounding pitch (a B flat clarinet sounds lower than written, a guitar an octave lower); and several possible positions
+for one note on strings.
 
 ## Rules for turning notes into steps
 
@@ -327,7 +345,7 @@ The app makes no promise about commercial use, which would need a closer look at
 1. **Practice view** with the pages already scanned in the tests: notes, steps, keyboard, position band, playback.
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
 3. **Corrections** and "check this measure" marks. Then the first public release.
-4. **Guitar** as a separate project with its own design.
+4. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.
 
 Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
 
