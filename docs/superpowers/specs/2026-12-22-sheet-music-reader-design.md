@@ -140,9 +140,14 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched
   while playing. Stepping by hand doesn't click.
 - **Sustain pedal:** its own button beside the speaker (`P`), off at first. The scanner doesn't read pedal marks, so the
-  pedal works by a rule. While it is on, a choice beside the button says when it is lifted and pressed again: "every bar"
-  or "every bar and new bass note" (the default). The second also changes within a measure when the bass moves to a lower
-  note or by a step, but not within an eighth note after a change. Both settings are remembered for each piece.
+  pedal works by a rule. While it is on, a choice beside the button says when it is lifted and pressed again:
+  - "with the harmony" (the default): when the chord changes, worked out beat by beat from the notes, so that passing notes
+    don't count. In one long harmony at least every second measure, and at a bar line also with a new bass note below C3.
+  - "every bar"
+  - "every bar and new bass note": also within a measure when the bass moves to a lower note or by a step, but not within
+    an eighth note after a change.
+
+  The new chord is struck just before the old one is damped, as players do. Both settings are remembered for each piece.
   Notes let go while the pedal is down ring on until it is lifted; a voice part is not affected. Stepping by hand
   doesn't use it. The MIDI and MusicXML downloads can carry the same pedal: a checkbox beside them starts with the
   piece's own setting and counts for that download only.
