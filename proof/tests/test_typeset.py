@@ -1,6 +1,6 @@
 from PIL import Image
 
-from read import SPIKE, read_pages
+from read import SPIKE, read_pages, results_folder
 from render import brace_piano, drawn_notes, engrave, pages_svg, pdf_to_images
 from score import compare
 
@@ -43,3 +43,8 @@ def test_piano_parts_get_the_brace_the_printed_page_has():
     # the references store the two piano staves as separate parts without saying they belong together
     assert 'class="grpSym"' not in "".join(pages_svg(TAINT_P3))
     assert 'class="grpSym"' in "".join(pages_svg(brace_piano(TAINT_P3)))
+
+
+def test_each_engraving_mode_keeps_its_own_results():
+    assert results_folder(no_brace=False).parts[-2:] == ("typeset", "brace")
+    assert results_folder(no_brace=True).parts[-2:] == ("typeset", "no-brace")

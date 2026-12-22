@@ -13,7 +13,11 @@ software (Verovio) draw each score again as a clean A4 PDF, gave that PDF to hom
 score. "Fully right" means right pitch, right length and right place in the bar, the same measure we used for scans.
 
 The score files do not say that the two piano staves belong together, although the printed pages show this with a
-brace (the curly bracket at the left). We added the brace before drawing.
+brace (the curly bracket at the left).
+
+**The order matters, so here it is.** Our first run drew the files as they are, without the brace, and scored **94.2%**,
+below the 95% at which we would stop. We then added the brace, because the printed pages have one, and ran again. Nothing
+else was changed.
 
 ### Result with the piano brace (as on the printed pages)
 
@@ -30,6 +34,10 @@ brace (the curly bracket at the left). We added the brace before drawing.
 
 This is above the 95% we need. Scans of the same pages reached 97.6%.
 
+The notes per page for Mister Gallagher pages 2 and 3 differ from the scan test. There, one bar was counted on page 3,
+where it is printed, although the score file has it at the end of page 2. Here each page is drawn from its own file, so no
+such correction is needed. The total is the same.
+
 ### The weak spot: without the brace, one page fails
 
 Drawn without the brace, the total is **94.2%**, below 95%. Six pages are still 100%, but 'Taint So page 3 falls to
@@ -37,7 +45,9 @@ Drawn without the brace, the total is **94.2%**, below 95%. Six pages are still 
 There homr found only two of the three staves, and then put the whole page on one staff instead of three. The notes
 were largely read, but they ended up in the wrong place. A scorer and a player both see that as badly wrong.
 
-The brace is the only difference between the two runs, and normal piano music has one. Still, the lesson for the app is
+The brace is the only difference between these two runs, and normal piano music has one. The failure also depends on the
+page layout, not only on the brace: in one more test, without the brace but with the line breaks stored in the score
+files (so the lone last bar is gone), the total was **99.9%**, with 1 missing note. Still, the lesson for the app is
 that **one missed staff can scramble a whole page**, not just one bar.
 
 ### Why 100% is probably too optimistic
@@ -98,4 +108,4 @@ In all three pieces homr leaves out text, crescendo and diminuendo signs, and pe
   twice, once per voice (2 times). We did not count that as extra.
 - Nothing on these pages has an octave sign (8va), so that is untested.
 
-To repeat the numbers for the drawn pages: `python proof/typeset/read.py` (add `--no-brace` for the second run).
+To repeat the numbers for the drawn pages: `python proof/typeset/read.py` (add `--no-brace` for the run without the brace).

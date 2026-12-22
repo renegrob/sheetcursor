@@ -4,7 +4,8 @@
 
 The spike folder (default ../spike next to the repository, or $SPIKE_DIR) holds the reference scores.
 The printed pages have a brace on the piano, which the reference files leave out, so it is added before engraving;
---no-brace engraves the files as stored. PDFs, page images and homr's output are left in proof/results/.
+--no-brace engraves the files as stored. PDFs, page images and homr's output are left in proof/results/typeset/brace
+or .../no-brace.
 """
 import argparse
 import os
@@ -29,6 +30,10 @@ def read_pages(images: list[Path]) -> str:
     return images[0].with_suffix(".musicxml").read_text()
 
 
+def results_folder(no_brace: bool) -> Path:
+    return REPOSITORY / "proof/results/typeset" / ("no-brace" if no_brace else "brace")
+
+
 def row(name: str, counts: Counter) -> str:
     share = 100 * counts["correct"] / counts["notes"]
     return f"| {name} | {counts['notes']} | {share:.1f}% | " + " | ".join(str(counts[k]) for k in COUNTS[1:]) + " |"
@@ -43,7 +48,7 @@ def main() -> None:
     if len(references) != 7:
         raise SystemExit(f"Expected 7 reference pages, found {len(references)}")
 
-    out = REPOSITORY / "proof/results/typeset"
+    out = results_folder(arguments.no_brace)
     out.mkdir(parents=True, exist_ok=True)
     total, rows = Counter(), []
     for reference in references:
