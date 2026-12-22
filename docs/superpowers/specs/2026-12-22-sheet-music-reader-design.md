@@ -33,7 +33,7 @@ Nothing is uploaded. There is no account and no server.
 - Tab, chord symbols, handwritten music. Where a page has tab below normal staves, the tab staves are left out and the app
   says so.
 - Sync between devices. Moving a piece uses an export file.
-- Listening to the user play, or grading.
+- Checking what the user plays. It comes later, with a MIDI keyboard (see "Playing along later").
 - Editing layout, printing, or being a notation editor.
 
 It would be a failure if the app:
@@ -314,6 +314,22 @@ Each instrument gets its own short design. Open points for then: which part of t
 sounding pitch (a B flat clarinet sounds lower than written, a guitar an octave lower); and several possible positions
 for one note on strings.
 
+### Playing along later
+
+With a MIDI keyboard connected, the app can check what the user plays. This is its own part after the first public release, with its
+own short design. The idea so far:
+
+- **Wait for me**, the first mode: the app shows the notes of a step and goes on once they are all pressed. Right keys turn
+  green, wrong ones red.
+- **Keep the tempo**, the second: playback goes on, and what was missed or wrong is marked and can be looked through afterwards.
+- It checks only the chosen hand. The other one can be played by the app.
+- Colour is never the only sign, so right and wrong also get a mark. The green and red must differ clearly from the hands' colours.
+- A note the scanner misread would mark the user wrong. So the app says when a sheet is not checked yet, and a note can be
+  corrected from there.
+- Browsers: Chrome, Edge and Firefox offer Web MIDI on Linux, Windows and macOS after the user allows it; Safari doesn't, as
+  far as we know. To be tried before the design. Without it the option isn't shown.
+- Nothing is built for it now. The steps already say which keys belong to which moment, which is all it needs.
+
 ## Rules for turning notes into steps
 
 These decide whether practice feels right, so they are fixed here:
@@ -525,7 +541,8 @@ The app makes no promise about commercial use, which would need a closer look at
 1. **Practice view** with the pages already scanned in the tests: notes, steps, keyboard, position band, playback.
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
-4. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.
+4. **Playing along** with a MIDI keyboard.
+5. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.
 
 Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
 
