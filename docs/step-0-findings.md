@@ -292,17 +292,21 @@ syncopation. Compared by eye with the enlarged picture: 334 of 338 notes are rig
 - All three measures add up, so "check this measure" can't find them. Chords with neighbouring notes are a candidate for the
   "check this note" mark, like very low and very high notes.
 
-## First scan on a phone (2026-12-22)
+## Scans on a phone (2026-12-22)
 
-An Android phone with Chrome 159, on the published page (version 5950f9a08bb3), as reported by the user:
+An Android phone with Chrome 159, on the published page (version 5950f9a08bb3). The figures are from the page's own report.
+GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8). Four pages in one go:
 
-| | Result |
-|---|---|
-| GPU | found, check passed, 100.00% the same |
-| Threads | 4 |
-| Getting ready | 22 s |
-| Fährmann, automatic batch size (8) | 58 s, 259 notes, 632 MB |
+| Page | Time | Notes | As on the laptop | Memory of the scanner |
+|---|---|---|---|---|
+| Fährmann | 55 s | 259 | 259 | 573 MB |
+| Mayer | 53 s | 404 | 404 | 632 MB |
+| Mendelssohn | 59 s | 525 | 525 | 632 MB |
+| Beyer | 66 s | 495 | 495 | 632 MB |
 
-- The number of notes is the same as on the laptop. The notes themselves weren't compared.
-- Not tried yet: four pages in a row, an own photo, an offline visit.
-- The page didn't keep the screen on, so the phone's screen lock could get in the way of a longer scan. It does now.
+- An earlier scan of the Fährmann page alone took 58 s, also with 259 notes. Getting ready took 22 s, and 8 s on the later run.
+- Memory stopped growing after the second page, and nothing crashed with batch 8. So this phone doesn't need batch 2.
+- A page takes about 2.3 to 2.6 times as long as on the laptop with its GPU.
+- Only the number of notes was compared, not each note.
+- Not tried yet: an own photo, an offline visit, other phones, a tablet, Safari.
+- That version didn't keep the screen on, so a phone's screen lock could get in the way of a longer scan. The next one does.
