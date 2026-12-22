@@ -96,13 +96,28 @@ the page as a whole.
 
 In all three pieces homr leaves out text, crescendo and diminuendo signs, and pedal marks. Notes are not affected.
 
+**A longer piece, made with another program.** We also ran a private, copyrighted piano piece in typeset PDF form: 80
+bars on 6 pages. Only the numbers are published here. This PDF stores its note heads as characters with exact positions,
+so a script could work out every printed pitch.
+
+| Notes printed | Found | Extra | Wrong pitch | Bars that don't add up |
+|---|---|---|---|---|
+| 1918 | 1918 | 0 | 13 (0.7%) | 1 of 80 |
+
+- **All 13 wrong pitches are very low notes.** The lowest C on the piano (C1) was wrong 8 of 8 times, A0 1 of 1, D1 3 of
+  17 (read as D sharp), and one C2. We don't know the cause yet.
+- The bar check found the one bar with a wrong rhythm, but none of the wrong pitches.
+- Rhythm was only checked by whether bars add up and whether the hands line up, not note by note.
+- The title page has no staves, and homr reports that as an error. The app should skip such pages.
+
 **Limits of this check:**
 
-- Three pieces and about 100 notes each. The rest of page 1 was only compared by eye, without a full count, and later
+- The three Mutopia pieces: about 100 notes each. The rest of page 1 was only compared by eye, without a full count, and later
   pages were not checked.
 - Claude did the checking from enlarged images, not a musician. Bach and Joplin are well-known pieces, which could
   make a reader see what it expects.
-- All three PDFs come from the same notation program (LilyPond). Other programs draw music differently.
+- The three Mutopia PDFs come from the same notation program (LilyPond). Other programs draw music differently. The
+  private piece comes from another one, which adds only one more example.
 - They are famous free scores. We don't know whether homr was trained on them, which would make its result look better.
 - Where one printed notehead belongs to two voices, we counted the longer length. homr sometimes gave such a note
   twice, once per voice (2 times). We did not count that as extra.
