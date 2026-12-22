@@ -24,7 +24,7 @@ The page needs `proof/site`, built as above. Build it again after every change i
 
 Open the printed address and press one of the scan buttons; nothing large is downloaded before that. "Scan my own photo"
 reads a picture on the device; it is not sent or stored, and the report calls it "own photo". To start a scan with the
-address, add `?pages=taint-p2-scan.png`. `pages` takes one or more files from the site's `images` folder, separated by
+address, add `?pages=faehrmann-scan.png`. `pages` takes one or more files from the site's `images` folder, separated by
 commas. With `&nosw=1` the page does not start its service worker and scans on one thread, but only in a
 browser that has not installed it on an earlier visit: use a private window, or clear the site data first.
 
@@ -46,8 +46,8 @@ Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`. `drive.
 Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
     python -m pytest proof/tests/test_page.py       # needs google-chrome and psutil; about 15 minutes
-    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo" own_photo batch |
-        xargs -P9 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 3 minutes
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo or four_pages" own_photo batch |
+        xargs -P9 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 4 minutes
 
 ## Running the step 0 code
 

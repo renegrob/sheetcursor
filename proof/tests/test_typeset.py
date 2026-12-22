@@ -4,7 +4,7 @@ from read import SPIKE, read_pages, results_folder
 from render import brace_piano, drawn_notes, engrave, pages_svg, pdf_to_images
 from score import compare
 
-TAINT_P3 = (SPIKE / "vendor/photos/scans/own-taint-so-honey-taint-so-p3/page.musicxml").read_text()
+SONG = (SPIKE / "vendor/photos/scans/slub-1822847370-zehn-kleine-lieder-p4/reference.musicxml").read_text()
 
 
 def scale(steps):
@@ -16,7 +16,7 @@ def scale(steps):
 
 
 def test_engraved_pdf_is_a4_at_200_dpi(tmp_path):
-    engrave(TAINT_P3, tmp_path / "t.pdf")
+    engrave(SONG, tmp_path / "t.pdf")
     images = pdf_to_images(tmp_path / "t.pdf", tmp_path)
     assert images
     for image in images:
@@ -26,7 +26,7 @@ def test_engraved_pdf_is_a4_at_200_dpi(tmp_path):
 
 def test_engraving_keeps_every_note():
     # so a scoring gap can only come from homr
-    assert drawn_notes(TAINT_P3) == TAINT_P3.count("<pitch>")
+    assert drawn_notes(SONG) == SONG.count("<pitch>")
 
 
 def test_read_pages_joins_several_images(tmp_path):
@@ -41,8 +41,12 @@ def test_read_pages_joins_several_images(tmp_path):
 
 def test_piano_parts_get_the_brace_the_printed_page_has():
     # the references store the two piano staves as separate parts without saying they belong together
-    assert 'class="grpSym"' not in "".join(pages_svg(TAINT_P3))
-    assert 'class="grpSym"' in "".join(pages_svg(brace_piano(TAINT_P3)))
+    hand = scale("CDEF").replace("<part-name/>", "<part-name>Piano</part-name>")
+    listed, staff = (hand[hand.index(start):hand.index(end) + len(end)] for start, end in
+                     (("<score-part ", "</score-part>"), ("<part id", "</part>")))
+    piano = hand.replace(listed, listed + listed.replace("P1", "P2")).replace(staff, staff + staff.replace("P1", "P2"))
+    assert 'class="grpSym"' not in "".join(pages_svg(piano))
+    assert 'class="grpSym"' in "".join(pages_svg(brace_piano(piano)))
 
 
 def test_each_engraving_mode_keeps_its_own_results():

@@ -1,5 +1,10 @@
 # Step 0 findings
 
+**The sample pages were replaced before publishing.** The pages of 'Taint So and Mister Gallagher, on which many of the
+numbers below were measured, are public domain in the USA. But Willard Robison, the composer of 'Taint So, died in 1968,
+so the song is protected in Switzerland until the end of 2038, and it is disputed who wrote Mister Gallagher, the piece on
+the photo. The numbers stay as they were measured. Those of the new pages are [at the end](#the-new-sample-pages).
+
 ## Can homr read typeset (computer-made) PDFs?
 
 **Yes for most typeset pages we tried, but not for all. Two of three real PDFs, one easy and one hard, were read without a
@@ -175,7 +180,35 @@ graphics memory differed by at most 1 MB between the three runs.
 - Two pages, one page per visit.
 - A shorter peak than about a tenth of a second could have been missed.
 
-To repeat a row, call `drive.run("pages=taint-p2-scan.png&batch=2", profile=folder)` from `proof/drive.py` twice with a
+To repeat a row, call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from `proof/drive.py` twice with a
 GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty folder, the same for both calls. Use
 the second report: the first visit also downloads everything and checks the GPU, which can change the peak a little (560
 instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read `vram_mb` and `renderer_mb`.
+
+## The new sample pages
+
+The site now ships four scans from SLUB Dresden, named in its [credits](../proof/web/credits.html). We measured each once per
+setting, on the same computer and in the same way as above.
+
+| Page | Setting | Time for the page | Notes read | Graphics memory, peak (`vram_mb`) | Tab memory, peak (`renderer_mb`) |
+|---|---|---|---|---|---|
+| Fährmann | GPU, automatic (8) | 21.3 s | 259 | 1372 MB | 1147 MB |
+| | GPU, batch 2 | 21.5 s | 259 | 550 MB | 1156 MB |
+| | no GPU | 32.6 s | 259 | | 1224 MB |
+| Mayer | GPU, automatic (8) | 22.4 s | 404 | 1372 MB | 1193 MB |
+| | GPU, batch 2 | 22.0 s | 404 | 550 MB | 1205 MB |
+| | no GPU | 31.1 s | 404 | | 1190 MB |
+| Mendelssohn | GPU, automatic (8) | 25.6 s | 525 | 1372 MB | 1199 MB |
+| | GPU, batch 2 | 25.3 s | 525 | 550 MB | 1159 MB |
+| | no GPU | 34.4 s | 525 | | 1187 MB |
+| Beyer | GPU, automatic (8) | 26.6 s | 495 | 1371 MB | 1136 MB |
+| | GPU, batch 2 | 26.4 s | 495 | 550 MB | 1127 MB |
+| | no GPU | 35.5 s | 495 | | 1187 MB |
+
+- The two batch sizes gave the same notes on every page. With and without the GPU, three pages were the same. On the
+  Mendelssohn page, one note (D5) was put in another voice; its pitch, start and length are the same.
+- Outside the browser, homr reads the same as the browser without the GPU on three pages. On the Beyer page, one bar (the
+  fourth) differs: homr puts one F sharp in the right hand, without its sharp, outside the browser, and in the left hand in
+  the browser. We did not look for the cause.
+- "Notes read" is what homr found, right or wrong. We did not check these pages against the print.
+- In the GPU check, on a piece of the Fährmann page, 100% of the labels were the same with and without the GPU.

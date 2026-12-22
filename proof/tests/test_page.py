@@ -67,7 +67,7 @@ def choose_and_scan(choice):
     }})()"""
 
 
-SAMPLE_AS_BLOB = f'await (await fetch("{drive.built_version()}/images/taint-p2-scan.png")).blob()'
+SAMPLE_AS_BLOB = f'await (await fetch("{drive.built_version()}/images/faehrmann-scan.png")).blob()'
 
 
 @pytest.fixture
@@ -78,10 +78,10 @@ def profile():
 
 def test_first_visit_gets_threads_after_one_reload():
     servers = []
-    r = drive.run("pages=taint-p2-scan.png", before=servers.append)
+    r = drive.run("pages=faehrmann-scan.png", before=servers.append)
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 1)
     page = r["pages"][0]
-    assert notes(page["xml"]) == notes(STORED["taint-p2-scan"])
+    assert notes(page["xml"]) == notes(STORED["faehrmann-scan"])
     assert page["wasm_mb"] > 100 and r["renderer_mb"] > 100
     # Chrome stops a service worker that needs over 5 minutes to answer, so large files must not go through it
     large = {name for name in servers[0].requested if size(name) > 12_000_000}
@@ -89,15 +89,15 @@ def test_first_visit_gets_threads_after_one_reload():
 
 
 def test_without_service_worker_scans_on_one_thread():
-    r = drive.run("pages=taint-p2-scan.png&nosw=1")
+    r = drive.run("pages=faehrmann-scan.png&nosw=1")
     assert (r["isolated"], r["threads"], r["reloads"]) == (False, 1, 0)
     assert r["pages"][0]["error"] is None
     assert r["caches"] == []  # without a service worker nothing would ever delete them
 
 
 def test_works_offline_after_one_scan(profile):
-    drive.run("pages=taint-p2-scan.png", profile=profile)
-    r = drive.run("pages=taint-p2-scan.png", profile=profile, before=lambda s: s.stop())
+    drive.run("pages=faehrmann-scan.png", profile=profile)
+    r = drive.run("pages=faehrmann-scan.png", profile=profile, before=lambda s: s.stop())
     assert r["pages"][0]["error"] is None
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 0)
 
@@ -110,9 +110,9 @@ def test_only_a_cut_off_download_is_repeated(profile, cut):
     def cut_off(server):
         servers.append(server)
         server.truncate(cut)
-    first = drive.run("pages=taint-p2-scan.png", profile=profile, before=cut_off)
+    first = drive.run("pages=faehrmann-scan.png", profile=profile, before=cut_off)
     assert first["pages"][0]["error"]
-    assert drive.run("pages=taint-p2-scan.png", profile=profile, before=servers.append)["pages"][0]["error"] is None
+    assert drive.run("pages=faehrmann-scan.png", profile=profile, before=servers.append)["pages"][0]["error"] is None
     again = servers[0].requested & servers[1].requested
     assert again == {"index.html", "version.js", "sw.js", cut}  # the first three are always checked for a new version
 
@@ -162,7 +162,7 @@ def test_old_start_page_whose_files_are_gone_says_so():
 def test_blocked_site_data_still_gives_a_report(profile):
     (profile / "Default").mkdir()
     (profile / "Default/Preferences").write_text('{"profile": {"default_content_setting_values": {"cookies": 2}}}')
-    r = drive.run("pages=taint-p2-scan.png&fakegpu=wrong", profile=profile,
+    r = drive.run("pages=faehrmann-scan.png&fakegpu=wrong", profile=profile,
                   inspect="(() => { try { return typeof sessionStorage; } catch (e) { return e.name; } })()")
     assert r["inspected"] == "SecurityError"
     assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["error"]) == (1, 0, [], None)
@@ -183,9 +183,9 @@ def test_page_without_secure_context_still_gives_a_report(monkeypatch):
 
 @pytest.mark.parametrize("batch", [4, 2])  # not 8, which homr uses anyway
 def test_batch_size_reaches_the_model_and_keeps_the_notes(batch):
-    r = drive.run(f"pages=taint-p2-scan.png&batch={batch}")
+    r = drive.run(f"pages=faehrmann-scan.png&batch={batch}")
     assert r["pages"][0]["largest_batch"] == batch
-    assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
+    assert notes(r["pages"][0]["xml"]) == notes(STORED["faehrmann-scan"])
 
 
 # this stand-in lets a pretended GPU pass the check, and gives back the batch size it was started with
@@ -222,12 +222,12 @@ def test_failed_memory_measurement_is_an_error_and_closes_chrome(monkeypatch):
 
 
 def test_missing_image_does_not_discard_other_pages():
-    r = drive.run("pages=taint-p2-scan.png,missing.png")
+    r = drive.run("pages=faehrmann-scan.png,missing.png")
     assert r["pages"][0]["xml"] and "404" in r["pages"][1]["error"]
 
 
 def test_full_storage_does_not_stop_the_scan():
-    r = drive.run("pages=taint-p2-scan.png", quota=20_000_000, inspect=KEPT_FILES)
+    r = drive.run("pages=faehrmann-scan.png", quota=20_000_000, inspect=KEPT_FILES)
     assert (r["isolated"], r["pages"][0]["error"]) == (True, None)
     kept = " ".join(r["inspected"])
     assert "worker.js" in kept and SEGNET not in kept
@@ -245,7 +245,7 @@ def test_missing_service_worker_costs_only_the_threads():
 
 @pytest.mark.parametrize("name", ["worker.js", SEGNET])
 def test_missing_file_is_reported(name):
-    r = drive.run("pages=taint-p2-scan.png", before=lambda s: s.replace(name, None))
+    r = drive.run("pages=faehrmann-scan.png", before=lambda s: s.replace(name, None))
     assert r["pages"][0]["error"]
 
 
@@ -263,17 +263,17 @@ def test_opens_a_site_that_is_already_served():
 
 
 def test_gpu_that_gives_wrong_results_is_not_used():
-    r = drive.run("pages=taint-p2-scan.png&fakegpu=wrong")
+    r = drive.run("pages=faehrmann-scan.png&fakegpu=wrong")
     assert r["gpu"]["adapter"] and r["gpu"]["trial"] == "failed" and r["gpu"]["agree"] < 0.995
     assert r["mode"] == "wasm" and r["pages"][0]["error"] is None
 
 
 def test_reopening_after_a_killed_tab_waits(profile):
-    drive.run("pages=taint-p2-scan.png&batch=2", profile=profile, before=lambda s: s.kill_tab_after("scanning"))
-    r = drive.run("pages=taint-p2-scan.png", profile=profile, inspect="document.body.innerText")
-    assert r["crash"] == {"page": "taint-p2-scan.png", "mode": "wasm", "batch": 2} and r["pages"] == []
-    assert "Stopped last time at: taint-p2-scan.png (no GPU, batch 2)" in r["inspected"]
-    assert r["message"] in r["inspected"] and "taint-p2-scan.png" in r["message"]
+    drive.run("pages=faehrmann-scan.png&batch=2", profile=profile, before=lambda s: s.kill_tab_after("scanning"))
+    r = drive.run("pages=faehrmann-scan.png", profile=profile, inspect="document.body.innerText")
+    assert r["crash"] == {"page": "faehrmann-scan.png", "mode": "wasm", "batch": 2} and r["pages"] == []
+    assert "Stopped last time at: faehrmann-scan.png (no GPU, batch 2)" in r["inspected"]
+    assert r["message"] in r["inspected"] and "faehrmann-scan.png" in r["message"]
     assert drive.run("", profile=profile)["crash"] is None
 
 
@@ -286,16 +286,23 @@ def test_gpu_trial_that_killed_the_tab_is_not_repeated(profile):
 
 def test_large_photo_leaves_page_usable():
     big = io.BytesIO()
-    photo = Image.open(drive.SITE / drive.built_version() / "images/gallagher-p1-photo.jpg")
-    photo.resize((4000, 5600)).save(big, "JPEG")
-    r = drive.run("pages=big-photo.jpg,taint-p2-scan.png",
-                  before=lambda s: s.replace("images/big-photo.jpg", big.getvalue()))
+    page = Image.open(drive.SITE / drive.built_version() / "images/mayer-scan.png")
+    page.resize((4000, 5600)).save(big, "JPEG")
+    r = drive.run("pages=big-photo.jpg,faehrmann-scan.png",
+                  before=lambda s: s.replace("images/big-photo.jpg", big.getvalue()), limit=300)  # two scans in one visit
     assert r["pages"][0]["xml"] or r["pages"][0]["error"]
     assert r["pages"][1]["error"] is None
 
 
+def test_four_pages_button_scans_every_sample():
+    r = drive.run("", before=lambda s: s.replace("worker.js", fake_worker("result")),
+                  act='document.getElementById("scan-4").click()')
+    images = drive.SITE / drive.built_version() / "images"
+    assert sorted(page["page"] for page in r["pages"]) == sorted(f.name for f in images.iterdir())
+
+
 def test_missing_jspi_is_explained():
-    r = drive.run("pages=taint-p2-scan.png&nojspi=1", inspect="document.body.innerText")
+    r = drive.run("pages=faehrmann-scan.png&nojspi=1", inspect="document.body.innerText")
     assert r["jspi"] is False and r["pages"] == []
     assert "JSPI" in r["message"] and r["message"] in r["inspected"]
 
@@ -303,7 +310,7 @@ def test_missing_jspi_is_explained():
 def test_own_photo_is_scanned_without_its_name_in_the_report(profile):
     r = drive.run("", profile=profile, act=choose_photo(SAMPLE_AS_BLOB), inspect="document.body.innerText")
     page = r["pages"][0]
-    assert page["page"] == "own photo" and notes(page["xml"]) == notes(STORED["taint-p2-scan"])
+    assert page["page"] == "own photo" and notes(page["xml"]) == notes(STORED["faehrmann-scan"])
     assert f"own photo: {page['notes']} notes" in r["inspected"]
     assert "private name" not in json.dumps(r)
 

@@ -5,13 +5,13 @@ import {copyReport, countNotes, element, enable, log, reportText, setText} from 
 const VERSION = import.meta.url.split("/").at(-2);  // the folder this file is in
 const query = new URLSearchParams(location.search);
 const RELOADS = "proof-reloads", SERVICE_WORKER_TIMEOUT = 15_000, ADAPTER_TIMEOUT = 5_000;
-const ONE_PAGE = ["taint-p2-scan.png"];
-const FIVE_PAGES = ["taint-p1-scan.png", "taint-p2-scan.png", "taint-p3-scan.png", "taint-p4-scan.png", "gallagher-p1-photo.jpg"];
+const ONE_PAGE = ["faehrmann-scan.png"];
+const FOUR_PAGES = [...ONE_PAGE, "mayer-scan.png", "mendelssohn-scan.png", "beyer-scan.png"];
 const OWN_PHOTO = "own photo";  // reports get shared, so they never name the file
 const GPU_CHECK = "GPU check", MIN_AGREE = 0.995;
 const MODEL_COUNT = 6;
 const ASKED_BATCH = /^[1-9]\d*$/.test(query.get("batch")) ? Number(query.get("batch")) : null;
-const SCAN_BUTTONS = ["scan-1", "scan-5", "scan-own", "choice"];
+const SCAN_BUTTONS = ["scan-1", "scan-4", "scan-own", "choice"];
 
 const within = (ms, promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(fail, ms, "timeout"))]);
 
@@ -189,7 +189,7 @@ if (!jspi) {
 
 const samples = names => names.map(page => ({page}));
 element("scan-1").onclick = () => scan(samples(ONE_PAGE));
-element("scan-5").onclick = () => scan(samples(FIVE_PAGES));
+element("scan-4").onclick = () => scan(samples(FOUR_PAGES));
 element("scan-own").onclick = () => element("photo").click();
 element("photo").onchange = ({target}) => {
   const [file] = target.files;

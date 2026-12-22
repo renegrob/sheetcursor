@@ -82,11 +82,6 @@
   "url": "https://github.com/liebharc/homr/archive/36cd065c3bbd67c05e8592c4b124f775b5bf9ae9.tar.gz",
   "sha256": "fe9eb2a73aca4f605df8470cf5262ca998ab748388cadf3f587a3f037617fd29"
  },
- "gallagher-p1-photo.jpg": {
-  "url": "https://raw.githubusercontent.com/liebharc/sheet-music-photos/e03314bddbdb7ce7714ee529b8543e94e9f16b73/scans/own-mister-gallagher-and-mister-shean-p1/photos/01.jpg",
-  "sha256": "58222a9759c655d9529f4a4a4e77ecfdb0f6dc55a8e5654fbcc43129920ea468",
-  "to": "images/gallagher-p1-photo.jpg"
- },
  "LICENSE-pyodide.txt": {
   "url": "https://raw.githubusercontent.com/pyodide/pyodide/314.0.8/LICENSE",
   "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
@@ -126,11 +121,6 @@
   "url": "https://raw.githubusercontent.com/papoteur-mga/relieur/ad2576ce307af8573428a804b99b49df09de9c94/LICENSE",
   "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
   "to": "licenses/relieur.txt"
- },
- "LICENSE-sheet-music-photos.txt": {
-  "url": "https://raw.githubusercontent.com/liebharc/sheet-music-photos/e03314bddbdb7ce7714ee529b8543e94e9f16b73/LICENSE",
-  "sha256": "b0c9cf6d306b0daf2b2cca66c4f1cf32b625f6d10897228411c00c1e13e14534",
-  "to": "licenses/sheet-music-photos.txt"
  },
  "LICENSE-libffi.txt": {
   "url": "https://raw.githubusercontent.com/libffi/libffi/f08493d249d2067c8b3207ba46693dd858f95db3/LICENSE",

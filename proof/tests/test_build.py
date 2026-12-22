@@ -53,7 +53,7 @@ def test_site_has_what_the_worker_loads(files):
         assert (files / name).exists(), name
     assert len(list((files / "models").glob("*.onnx"))) == 6
     assert sorted(f.name for f in (files / "images").iterdir()) == [
-        "gallagher-p1-photo.jpg", *(f"taint-p{n}-scan.png" for n in range(1, 5))]
+        "beyer-scan.png", "faehrmann-scan.png", "mayer-scan.png", "mendelssohn-scan.png"]
 
 
 def test_site_has_every_pinned_file(site, files):
@@ -99,7 +99,11 @@ def test_credits_name_every_shipped_part(site):
                  "licensed under CC BY-SA 4.0",
                  "oemer", "Polyphonic-TrOMR", "relieur", "Pyodide", "CPython", "Emscripten",
                  "NumPy", "OpenCV", "Pillow", "typing_extensions", "ONNX Runtime", "sheet-music-photos",
-                 "https://github.com/renegrob/sheetcursor"):
+                 "https://github.com/renegrob/sheetcursor",
+                 # the sample pages, by their entries in the library that scanned them
+                 "https://digital.slub-dresden.de/id1822847370", "https://digital.slub-dresden.de/id42781670X",
+                 "https://digital.slub-dresden.de/id490934455", "https://digital.slub-dresden.de/id1895437806",
+                 "https://creativecommons.org/publicdomain/mark/1.0/"):
         assert part in text
 
 
@@ -145,8 +149,9 @@ def test_credits_say_that_ffmpeg_is_statically_linked(site):
 
 
 def test_licence_links_stay_on_the_site(site):
+    # the Public Domain Mark is allowed: it is a label, not a licence with a text to ship
     links = re.findall(r'href="(https?://[^"]+)"', (site / "credits.html").read_text())
-    assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain|copying|copyright|/licen[cs]es?($|/|\.)", link)]
+    assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain/zero|copying|copyright|/licen[cs]es?($|/|\.)", link)]
 
 
 def test_credits_links_to_licences_work(site):

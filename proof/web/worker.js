@@ -39,7 +39,7 @@ async function loadOrt(ep, threads, version) {
 
 /** A piece of a sample page in the form the segmentation model takes. */
 async function trialPiece(ort) {
-  const picture = await createImageBitmap(new Blob([await buf("images/taint-p1-scan.png")]), 400, 800, 320, 320);
+  const picture = await createImageBitmap(new Blob([await buf("images/faehrmann-scan.png")]), 1200, 640, 320, 320);
   const canvas = new OffscreenCanvas(320, 320).getContext("2d"); canvas.drawImage(picture, 0, 0);
   const rgba = canvas.getImageData(0, 0, 320, 320).data, n = 320 * 320;
   return new ort.Tensor("float32", Float32Array.from({length: 3 * n}, (_, i) => rgba[4 * (i % n) + Math.floor(i / n)]), [1, 3, 320, 320]);
