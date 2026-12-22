@@ -141,8 +141,9 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   while playing. Stepping by hand doesn't click.
 - **Sustain pedal:** its own button beside the speaker (`P`), remembered for each piece and off at first. The scanner
   doesn't read pedal marks, so the pedal works by a rule: it is lifted and pressed again at every measure, and within a
-  measure when the bass moves to a lower note or by a step. Notes let go while it is down ring on until it is lifted; a
-  voice part is not affected. The MIDI download carries the same pedal. Stepping by hand doesn't use it.
+  measure when the bass moves to a lower note or by a step, but not within an eighth note after a change. Notes let go while it is down ring on until it is lifted; a
+  voice part is not affected. The MIDI and MusicXML downloads can
+  carry the same pedal: a checkbox beside them starts with the piece's own setting and counts for that download only. Stepping by hand doesn't use it.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
   the keyboard show only the letter, since their place already tells the octave. Sharps and flats
