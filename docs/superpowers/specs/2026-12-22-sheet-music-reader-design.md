@@ -104,7 +104,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   ♩ = 70 --o--   loop   left|both|right   voice  piano  sound
+  |<  play  >|   bar 1   metronome  ♩ = 70 --o--   loop   left|both|right   voice  piano  sound
 ```
 
 - **Show or hide:** the piano and the voice each have their own switch. There is no separate basic or advanced mode.
@@ -115,7 +115,10 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
 - **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
   **(proposal)**.
-- **Play** at 30-200 beats per minute, sound on or off, looping between two chosen measures.
+- **Play** at 30-200 beats per minute, notes on or off, looping between two chosen measures.
+- **Metronome:** a click on every beat while playing, higher on the first beat of each measure. It has its own switch and
+  starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched
+  while playing. Stepping by hand doesn't click.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
   the keyboard show only the letter, since their place already tells the octave. Sharps and flats
@@ -133,7 +136,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left while the piano is shown, `K` shows or hides the piano, `V` the voice,
-  `M` mutes. Keys do nothing while the user types in a field.
+  `M` mutes the notes, `T` switches the metronome. Keys do nothing while the user types in a field.
 
 **Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and the
 controls.
@@ -141,8 +144,8 @@ controls.
 - The controls use common icons, with a word beside the less obvious ones where there is room, and always a tooltip and
   a name for screen readers.
 - Hands is a choice of three: left, both, right. Sound is a speaker that turns into a crossed-out one.
-- Tempo is written as on sheet music, "♩ = 70", next to a metronome icon and its slider, without a percentage or the
-  word "Speed". The note is the beat of the piece: a dotted quarter in 6/8, for example **(proposal)**. The slider never
+- Tempo is written as on sheet music, "♩ = 70", next to its slider, without a percentage or the word "Speed". The
+  metronome icon beside it is the button that switches the click. The note is the beat of the piece: a dotted quarter in 6/8, for example **(proposal)**. The slider never
   sits beside the speaker, where it would look like a volume control.
 - Edit, "page checked" and settings are in the top bar. Settings holds note names, playing order, language and "About and
   licences", and can also be opened from the library.
@@ -209,7 +212,7 @@ the way open, without building anything for it now:
 - The instrument will be a view setting of the piece, not part of the scan.
 - Each instrument brings its own unit with everything that belongs only to it: for the piano the hand rows, the choice
   of hands and the keyboard. One switch, named after the instrument, shows or hides the unit. The sheet, the voice,
-  stepping, tempo, loop and sound stay the same for all instruments.
+  stepping, tempo, metronome, loop and sound stay the same for all instruments.
 
 Each instrument gets its own short design. Open points for then: which part of the score to follow; written against
 sounding pitch (a B flat clarinet sounds lower than written, a guitar an octave lower); and several possible positions
@@ -241,6 +244,11 @@ These decide whether practice feels right, so they are fixed here:
 10. A note the user adds takes the sheet position of the step it belongs to, or sits evenly between its neighbours.
 11. homr gives no tempo, so playback starts at 100 quarter notes per minute, and the user's choice is saved with the
    piece **(proposal)**.
+
+12. The **metronome** clicks on the beat of the time signature, a dotted quarter in 6/8, and counts anew at the start of
+   each measure. A short first measure counts towards its end, so its last beat leads into the next measure. Clicks and
+   notes are planned on the same audio clock, a little ahead, so the beat stays even through rests, long notes and loops
+   **(proposal)**.
 
 ## Parts of the app
 
