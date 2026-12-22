@@ -104,11 +104,14 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   ♩ = 70 --o--   loop   left|both|right   voice  keyboard  sound
+  |<  play  >|   bar 1   ♩ = 70 --o--   loop   left|both|right   voice  piano  sound
 ```
 
-- **Show or hide:** the keyboard and the voice each have their own switch. There is no separate basic or advanced mode.
-  Without the keyboard, the sheet gets its space. The keyboard starts shown and the voice hidden.
+- **Show or hide:** the piano and the voice each have their own switch. There is no separate basic or advanced mode.
+  The piano is one unit: the left and right note rows, the choice of left, both or right, and the keyboard appear and
+  disappear together, and the sheet gets the space. While the piano is hidden, both hands are stepped and played. The
+  choice of hands comes back with the piano. Correcting notes needs the piano, so `E` shows it, and hiding it ends the
+  correcting. The piano starts shown and the voice hidden.
 - **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
 - **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
   **(proposal)**.
@@ -129,7 +132,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - The piece shows how many places are marked, such as "3 places to check". One click jumps to the next one. The app
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
-  pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left, `K` shows the keyboard, `V` the voice,
+  pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left while the piano is shown, `K` shows or hides the piano, `V` the voice,
   `M` mutes. Keys do nothing while the user types in a field.
 
 **Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and the
@@ -204,6 +207,9 @@ the way open, without building anything for it now:
   (rule 8 below). The scanner, score reader, library and player don't need it. The keyboard is one view that receives
   the current step, so a fretboard or a fingering chart can take its place.
 - The instrument will be a view setting of the piece, not part of the scan.
+- Each instrument brings its own unit with everything that belongs only to it: for the piano the hand rows, the choice
+  of hands and the keyboard. One switch, named after the instrument, shows or hides the unit. The sheet, the voice,
+  stepping, tempo, loop and sound stay the same for all instruments.
 
 Each instrument gets its own short design. Open points for then: which part of the score to follow; written against
 sounding pitch (a B flat clarinet sounds lower than written, a guitar an octave lower); and several possible positions
