@@ -333,11 +333,13 @@ Browsers don't report free memory reliably and a tab that runs out simply dies, 
    later, continue on WASM.
 3. **Crash memory:** write a note with the page and mode before each scan or GPU trial run, and clear it after. If the note is still
    there on the next visit, the app opens normally with **scanning paused** and asks whether to continue. Only when the
-   same page fails twice in a row in the same mode does it move one mode down: normal GPU, then GPU with smaller
-   batches, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough.
+   same page fails twice in a row in the same mode does it move one mode down: GPU, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough.
 
 When scanning is off, the app says why, offers to import a piece from another device, and has a "try anyway" button.
-Whether smaller batches save enough memory is untested and is part of step 0.
+The scanner always looks at a page in **small batches**: 2 pieces at a time instead of homr's 8 **(proposal)**. Step 0
+measured this on one desktop graphics card: peak graphics memory fell from about 1.4 GB to 0.55 GB, pages took at most 2%
+longer, and the notes were the same. So there is no separate level with smaller batches. The tab's own memory stays at about
+1.2 GB either way. The tablet test has to confirm both.
 
 ## Hosting
 
