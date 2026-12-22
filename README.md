@@ -49,7 +49,7 @@ Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`. `drive.
 Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
     python -m pytest proof/tests/test_page.py       # needs google-chrome and psutil; about 15 minutes
-    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or failed_memory" "published or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo or four_pages or stays_on" own_photo batch |
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or failed_memory" "published or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or crash_note or large_download" "large_photo or four_pages or stays_on" own_photo batch |
         xargs -P9 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 4 minutes
 
 ## Publishing the test page

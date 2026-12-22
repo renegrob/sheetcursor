@@ -11,7 +11,7 @@ export function stayAwake() {
   document.addEventListener("visibilitychange", ask);  // the browser lets go whenever the person leaves the page
   ask();
   return {
-    on: () => !!lock,
+    on: () => !!lock && !lock.released,  // the browser can let go by itself
     release() {
       ended = true;
       document.removeEventListener("visibilitychange", ask);

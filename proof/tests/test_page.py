@@ -51,7 +51,7 @@ def fake_worker(result):
 def choose_photo(source):
     """What a person does to scan a photo of their own: here, a file made from an address or a text."""
     return f"""(async () => {{
-        const files = new DataTransfer(), input = document.querySelector("input[type=file]");
+        const files = new DataTransfer(), input = document.getElementById("photo");
         files.items.add(new File([{source}], "private name.png", {{type: "image/png"}}));
         input.files = files.files;
         input.dispatchEvent(new Event("change"));
@@ -325,6 +325,7 @@ def test_four_pages_button_scans_every_sample():
 # While it scans, the page asks for a lit screen, again when the person comes back to it, and lets go at the end.
 @pytest.mark.parametrize("answer, calls, line", [
     ("({release: async () => calls.push('off')})", ["on", "on", "off"], "Screen: kept on while scanning"),
+    ("({released: true, release: async () => calls.push('off')})", ["on", "on", "off"], "Screen: can switch off while scanning"),
     ("Promise.reject(new Error('low battery'))", ["on", "on"], "Screen: can switch off while scanning"),
 ])
 def test_screen_stays_on_while_scanning(answer, calls, line):

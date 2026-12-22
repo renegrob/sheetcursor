@@ -1,6 +1,7 @@
 # SheetCursor: design
 
-Status: approved, 2026-12-22. Nothing is built yet beyond the throwaway tests in `spike/`.
+Status: approved, 2026-12-22. Nothing is built yet beyond the throwaway tests of [step 0](../../step-0-findings.md) in `proof/`
+and a clickable mock-up, which is not in the repository.
 
 Items marked **(proposal)** are my calls, not things you asked for. Change any of them.
 
@@ -60,12 +61,13 @@ Added by step 0, with the numbers in [the findings](../../step-0-findings.md):
 |---|---|
 | Typeset PDFs are mostly read without a mistake, but shared stems and beams can ruin the rhythm of a whole page | Go on. The "check this measure" mark matters more than a better scanner |
 | One missed staff can scramble a whole page | Warn when the number of staves changes within a page |
-| Very low and very high notes, and chords with neighbouring notes, are often one step off | Mark them "check this note" ([homr issue 271](https://github.com/liebharc/homr/issues/271)) |
+| Very low notes are often misread, and very high ones probably too (not measured) | Mark them "check this note" ([homr issue 271](https://github.com/liebharc/homr/issues/271)) |
+| On one dense page, 3 chords with neighbouring notes were misread | A later candidate for the same mark, once more pages were looked at |
 | The GitHub Pages workaround works, also offline | Hosting stays as planned |
 | A phone reads a page in about 1 minute and a photo in 2, without running out of memory | Phones can scan too, with a time estimate |
 | A blurred photo gives wrong notes without any error | Check the sharpness before reading |
 
-Not tested: tablets, Safari, Firefox, Chrome on Windows and macOS.
+All times on a computer come from one fast desktop computer. Not tested: ordinary laptops, tablets, Safari, Firefox, Chrome on Windows and macOS.
 
 Browser support, looked up on 2026-12-22:
 

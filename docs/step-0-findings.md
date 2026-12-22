@@ -7,11 +7,14 @@ Step 0 ended on 2026-12-22. **The approach works, so we go on with the practice 
 | Question | Answer |
 |---|---|
 | Does the workaround for the headers work on GitHub Pages? | **Yes**, for the page and the scanner's worker, with 4 threads after one reload, and offline too. [Details](#the-published-page-2026-12-22) |
-| Can a tablet scan? | **Not tested, as there was no tablet. A phone can:** an Android phone with Chrome 159 read four pages in a row in 53 to 66 seconds each, far below the limit of 180, and a full photo in 2 minutes, with at most 688 MB for the scanner. [Details](#scans-on-a-phone-2026-12-22) |
+| Can a tablet scan? | **Not tested, as there was no tablet. A phone can:** an Android phone with Chrome 159 read four pages in a row in 53 to 66 seconds each, far below the limit of 180 (the plan asked for five; there are only four sample pages now), and a full photo in 2 minutes, with at most 688 MB for the scanner. [Details](#scans-on-a-phone-2026-12-22) |
 | Do smaller batches save memory? | **Yes**, about 0.8 to 0.9 GB of graphics memory with batches of 2, for at most 2% more time, on a desktop graphics card. The phone managed homr's 8 as well. [Details](#do-smaller-batches-save-memory) |
-| How well does homr read typeset PDFs? | **Mostly without a mistake.** Shared stems and beams between hands or voices can ruin the rhythm, and very low or high notes the pitch. [Details](#can-homr-read-typeset-computer-made-pdfs) |
+| How well does homr read typeset PDFs? | **Mostly without a mistake.** Shared stems and beams between hands or voices can ruin the rhythm, and very low notes the pitch, probably very high ones too (not measured). [Details](#can-homr-read-typeset-computer-made-pdfs) |
 
-Still open, and to be checked by hand before the first release: a tablet, Safari, Firefox, Chrome on Windows and macOS, other
+All times "on the computer" come from one desktop computer (12-core AMD Ryzen 9 3900X, Radeon RX 7600 series). **An ordinary
+laptop was not tested** and is probably slower.
+
+Still open, and to be checked by hand before the first release: an ordinary laptop, a tablet, Safari, Firefox, Chrome on Windows and macOS, other
 phones, and really shaky photos.
 
 ## The pages the numbers come from
@@ -245,14 +248,14 @@ https://renegrob.github.io/sheetcursor/, version 5950f9a08bb3, page `faehrmann-s
 | Everyday Chrome 159 on Linux | 32 s | not measured | same number |
 
 - GitHub built and published the page in 71 seconds. It arrives cross-origin isolated after one reload, as planned.
-- Everyday Chrome on this Linux laptop offers no GPU to pages, so the automatic mode scans without it.
+- Everyday Chrome on this Linux desktop computer offers no GPU to pages, so the automatic mode scans without it.
 - A browser that refuses service workers still opens the page, but with 1 thread and without the offline mode. Seen in the
   browser built into the Claude app; no scan was made there.
 
 ## A phone photo of a printed page (2026-12-22)
 
 A private page, so only numbers: piano, 10 measures, 470 notes, photographed by hand with a phone (3072 x 4080), slightly
-tilted, with a shadow and handwritten note names on it. Scanned on the laptop without the GPU, reduced to 3200 pixels on
+tilted, with a shadow and handwritten note names on it. Scanned on the desktop computer without the GPU, reduced to 3200 pixels on
 the long side: 31 seconds.
 
 - All 470 notes have the same pitch, start and length as in the scan of the same page from its PDF.
@@ -283,7 +286,7 @@ the number of edges as steep as the page's own that fit across the page, with th
   "too dark". Every picture that lost notes is caught. The darker and the grainy one are warned about without need.
 - Blur does far more harm than few pixels. A blurred page still gives notes, only wrong ones, so the check must come first.
 - The blur and the grain are artificial, from two photos. Real shaky or badly focused photos still have to be tried.
-- The check takes 1 to 3 seconds per picture on the laptop.
+- The check takes 1 to 3 seconds per picture on the desktop computer.
 
 ## A guitar page with tab (2026-12-22)
 
@@ -314,7 +317,7 @@ syncopation. Compared by eye with the enlarged picture: 334 of 338 notes are rig
 An Android phone with Chrome 159, on the published page (version 5950f9a08bb3). The figures are from the page's own report.
 GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8). Four pages in one go:
 
-| Page | Time | Notes | As on the laptop | Memory of the scanner |
+| Page | Time | Notes | As on the desktop | Memory of the scanner |
 |---|---|---|---|---|
 | Fährmann | 55 s | 259 | 259 | 573 MB |
 | Mayer | 53 s | 404 | 404 | 632 MB |
@@ -323,9 +326,9 @@ GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8).
 
 - An earlier scan of the Fährmann page alone took 58 s, also with 259 notes. Getting ready took 22 s, and 8 s on the later run.
 - Memory stopped growing after the second page, and nothing crashed with batch 8. So this phone doesn't need batch 2.
-- A page takes about 2.3 to 2.6 times as long as on the laptop with its GPU.
+- A page takes about 2.3 to 2.6 times as long as on the desktop computer with its GPU.
 - Only the number of notes was compared, not each note.
-- An own photo, on the next version (cee50e114d19): the private piano page from above, 470 notes as on the laptop, in
+- An own photo, on the next version (cee50e114d19): the private piano page from above, 470 notes as on the desktop computer, in
   119 s with 688 MB. That is about twice the time of a sample page, and nothing crashed. The screen was kept on.
 - A scan of one page in airplane mode worked too, on the user's word; no figures were noted.
 - Not tried yet: other phones, a tablet, Safari.
