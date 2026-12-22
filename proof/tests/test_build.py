@@ -150,8 +150,9 @@ def test_credits_say_that_ffmpeg_is_statically_linked(site):
 
 def test_licence_links_stay_on_the_site(site):
     # the Public Domain Mark is allowed: it is a label, not a licence with a text to ship
-    links = re.findall(r'href="(https?://[^"]+)"', (site / "credits.html").read_text())
-    assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain/zero|copying|copyright|/licen[cs]es?($|/|\.)", link)]
+    links = set(re.findall(r'href="(https?://[^"]+)"', (site / "credits.html").read_text()))
+    links.discard("https://creativecommons.org/publicdomain/mark/1.0/")
+    assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain|copying|copyright|/licen[cs]es?($|/|\.)", link)]
 
 
 def test_credits_links_to_licences_work(site):

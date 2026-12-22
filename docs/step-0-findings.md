@@ -180,8 +180,9 @@ graphics memory differed by at most 1 MB between the three runs.
 - Two pages, one page per visit.
 - A shorter peak than about a tenth of a second could have been missed.
 
-To repeat a row, call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from `proof/drive.py` twice with a
-GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty folder, the same for both calls. Use
+The rows above were measured on the earlier pages, which the site no longer has, so they can't be repeated from it. To
+measure a new page in the same way, call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from
+`proof/drive.py` twice with a GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty folder, the same for both calls. Use
 the second report: the first visit also downloads everything and checks the GPU, which can change the peak a little (560
 instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read `vram_mb` and `renderer_mb`.
 
@@ -208,7 +209,8 @@ setting, on the same computer and in the same way as above.
 - The two batch sizes gave the same notes on every page. With and without the GPU, three pages were the same. On the
   Mendelssohn page, one note (D5) was put in another voice; its pitch, start and length are the same.
 - Outside the browser, homr reads the same as the browser without the GPU on three pages. On the Beyer page, one bar (the
-  fourth) differs: homr puts one F sharp in the right hand, without its sharp, outside the browser, and in the left hand in
-  the browser. We did not look for the cause.
+  fourth) differs in two ways: homr puts one F sharp in the right hand, without its sharp, outside the browser, and in the
+  left hand in the browser; and only outside the browser it adds a rest in a second voice of the left hand. We did not
+  look for the cause.
 - "Notes read" is what homr found, right or wrong. We did not check these pages against the print.
 - In the GPU check, on a piece of the Fährmann page, 100% of the labels were the same with and without the GPU.

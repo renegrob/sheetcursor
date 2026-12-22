@@ -40,11 +40,12 @@ def test_read_pages_joins_several_images(tmp_path):
 
 
 def test_piano_parts_get_the_brace_the_printed_page_has():
-    # the references store the two piano staves as separate parts without saying they belong together
-    hand = scale("CDEF").replace("<part-name/>", "<part-name>Piano</part-name>")
-    listed, staff = (hand[hand.index(start):hand.index(end) + len(end)] for start, end in
-                     (("<score-part ", "</score-part>"), ("<part id", "</part>")))
-    piano = hand.replace(listed, listed + listed.replace("P1", "P2")).replace(staff, staff + staff.replace("P1", "P2"))
+    # like the scores that read.py engraves: each staff is a part called Piano, and nothing says they belong together
+    measure = ("<measure number='1'><attributes><divisions>1</divisions><clef><sign>G</sign><line>2</line></clef>"
+               "</attributes><note><rest/><duration>4</duration><type>whole</type></note></measure>")
+    piano = ("<score-partwise><part-list><score-part id='P1'><part-name>Piano</part-name></score-part>"
+             "<score-part id='P2'><part-name>Piano</part-name></score-part></part-list>"
+             f"<part id='P1'>{measure}</part><part id='P2'>{measure}</part></score-partwise>")
     assert 'class="grpSym"' not in "".join(pages_svg(piano))
     assert 'class="grpSym"' in "".join(pages_svg(brace_piano(piano)))
 
