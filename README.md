@@ -36,7 +36,7 @@ in the browser. If the tab gets killed, the next visit finds the note, says so a
 
 homr cuts a page into pieces and gives the GPU 8 of them at once (a batch). Fewer at once need less graphics memory. The
 choices "GPU, batch 8" and "GPU, batch 2" set this number and need a GPU that passed the same check. In the address,
-`&batch=4` or any other number does the same, also without a GPU.
+`&batch=4` or any other positive whole number does the same, also without a GPU. Anything else is ignored.
 
 Two parameters are only for the tests: `fakegpu=wrong` pretends there is a GPU that gives wrong results, and `nojspi=1`
 pretends the browser lacks JSPI, which the scan needs. The tests run without a GPU. To give headless Chrome a real one on

@@ -151,8 +151,8 @@ that smaller batches "help" if they save at least 300 MB of graphics memory and 
 | | 2 | 551 MB | 821 MB | 21.7 s (21.6-21.8) | 0% | 0.76 s | 1186-1190 MB |
 | | 1 | 419 MB | 953 MB | 22.2 s (21.9-22.6) | 3% | 0.84 s | 1185-1200 MB |
 
-- **The verdict is not close.** The smallest saving is about twice the limit. The segmentation alone takes 6 to 10% longer
-  with batches of 4, 15 to 21% with 2, and 28 to 34% with 1, so even a device where it takes most of the time would stay
+- **The verdict is not close.** The smallest saving is about twice the limit. The segmentation alone takes 6 to 10%
+  longer with batches of 4, 15 to 21% with 2, and 28 to 34% with 1, so even a device where it takes most of the time would stay
   under 50%, if it slows down in the same way.
 - **The memory of the tab does not shrink.** It stays at about 1.2 GB with every batch size. Smaller batches
   only help if graphics memory is what runs out.
@@ -163,8 +163,8 @@ that smaller batches "help" if they save at least 300 MB of graphics memory and 
   outside the browser.
 
 **How we measured.** One scan at a time in headless Chrome on Linux with an AMD Radeon RX 7600 series card, 4 threads,
-three times for each row, in a different order each time. All files were already stored and the check of the GPU was already
-done. Times are averages with the lowest and highest in brackets, without the roughly 5 seconds for getting ready. The
+three times for each row, in a different order each time. All files were already stored and the check of the GPU was
+already done. Times are averages with the lowest and highest in brackets, without the roughly 5 seconds for getting ready. The
 memory was read about 12 times per second for Chrome's graphics process and for the tab; the peak of
 graphics memory differed by at most 1 MB between the three runs.
 
@@ -175,5 +175,7 @@ graphics memory differed by at most 1 MB between the three runs.
 - Two pages, one page per visit.
 - A shorter peak than about a tenth of a second could have been missed.
 
-To repeat a row, call `drive.run("pages=taint-p2-scan.png&batch=2")` from `proof/drive.py` with a GPU, as the
-[README](../README.md) explains, and check that the report says `mode` "gpu". It gives `vram_mb` and `renderer_mb`.
+To repeat a row, call `drive.run("pages=taint-p2-scan.png&batch=2", profile=folder)` from `proof/drive.py` twice with a
+GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty folder, the same for both calls. Use
+the second report: the first visit also downloads everything and checks the GPU, which can change the peak a little (560
+instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read `vram_mb` and `renderer_mb`.

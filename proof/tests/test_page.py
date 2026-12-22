@@ -5,6 +5,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import psutil
 import pytest
 from PIL import Image
 
@@ -180,22 +181,44 @@ def test_page_without_secure_context_still_gives_a_report(monkeypatch):
     assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["xml"]) == (1, 0, [], "result")
 
 
-@pytest.mark.parametrize("batch", [8, 2])
+@pytest.mark.parametrize("batch", [4, 2])  # not 8, which homr uses anyway
 def test_batch_size_reaches_the_model_and_keeps_the_notes(batch):
     r = drive.run(f"pages=taint-p2-scan.png&batch={batch}")
     assert r["pages"][0]["largest_batch"] == batch
     assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
 
 
-# the stand-in worker lets a pretended GPU pass the check, and gives back the batch size it was started with
+# this stand-in lets a pretended GPU pass the check, and gives back the batch size it was started with
+BATCH_WORKER = b"""let batch;
+    onmessage = ({data}) => {
+        if (data.kind === "start") batch = data.batch;
+        postMessage({done: {agree: 1, xml: `${batch}`}});
+    };"""
+
+
 @pytest.mark.parametrize("query, mode", [("fakegpu=1", "gpu"), ("", "wasm")])
 @pytest.mark.parametrize("batch", [8, 2])
 def test_choice_of_a_batch_size_uses_the_gpu_or_says_why_not(query, mode, batch):
-    worker = b"""let batch;
-        onmessage = ({data}) => { batch ??= data.batch; postMessage({done: {agree: 1, xml: `${batch}`}}); };"""
-    r = drive.run(query, before=lambda s: s.replace("worker.js", worker), act=choose_and_scan(f"GPU, batch {batch}"))
+    r = drive.run(query, before=lambda s: s.replace("worker.js", BATCH_WORKER),
+                  act=choose_and_scan(f"GPU, batch {batch}"), inspect="document.body.innerText")
     assert (r["mode"], r["pages"][0]["xml"]) == (mode, str(batch))
     assert ("without the GPU" in r["message"]) == (mode == "wasm")
+    assert f"Scans with: {'GPU' if mode == 'gpu' else 'no GPU'}, 4 threads, batch {batch}\n" in r["inspected"]
+
+
+@pytest.mark.parametrize("batch", ["-2", "1.5"])
+def test_impossible_batch_size_is_ignored(batch):
+    r = drive.run(f"pages=x&batch={batch}", before=lambda s: s.replace("worker.js", BATCH_WORKER))
+    assert (r["batch"], r["pages"][0]["xml"]) == (None, "null")
+
+
+def test_failed_memory_measurement_is_an_error_and_closes_chrome(monkeypatch):
+    def fail(pid):
+        raise RuntimeError("cannot measure")
+    monkeypatch.setattr(drive, "memory_mb", fail)
+    with pytest.raises(RuntimeError, match="cannot measure"):
+        drive.run("pages=")
+    assert psutil.Process().children() == []
 
 
 def test_missing_image_does_not_discard_other_pages():
@@ -246,16 +269,17 @@ def test_gpu_that_gives_wrong_results_is_not_used():
 
 
 def test_reopening_after_a_killed_tab_waits(profile):
-    drive.run("pages=taint-p2-scan.png", profile=profile, before=lambda s: s.kill_tab_after("scanning"))
+    drive.run("pages=taint-p2-scan.png&batch=2", profile=profile, before=lambda s: s.kill_tab_after("scanning"))
     r = drive.run("pages=taint-p2-scan.png", profile=profile, inspect="document.body.innerText")
-    assert r["crash"] == {"page": "taint-p2-scan.png", "mode": "wasm"} and r["pages"] == []
+    assert r["crash"] == {"page": "taint-p2-scan.png", "mode": "wasm", "batch": 2} and r["pages"] == []
+    assert "Stopped last time at: taint-p2-scan.png (no GPU, batch 2)" in r["inspected"]
     assert r["message"] in r["inspected"] and "taint-p2-scan.png" in r["message"]
     assert drive.run("", profile=profile)["crash"] is None
 
 
 def test_gpu_trial_that_killed_the_tab_is_not_repeated(profile):
     drive.run("pages=x&fakegpu=wrong", profile=profile, before=lambda s: s.kill_tab_after("checking"))
-    for crash in ({"page": "GPU check", "mode": "gpu"}, None):
+    for crash in ({"page": "GPU check", "mode": "gpu", "batch": None}, None):
         r = drive.run("fakegpu=wrong", profile=profile)
         assert (r["crash"], r["gpu"]["trial"], r["mode"]) == (crash, "failed", "wasm")
 

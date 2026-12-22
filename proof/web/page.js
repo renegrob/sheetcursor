@@ -1,5 +1,5 @@
 // Page parameters: pages=a.png,b.png scans these images; nosw=1 doesn't start the service worker;
-// batch=2 sets the batch size of the segmentation, with or without a GPU.
+// batch=2 sets the batch size of the segmentation, with or without a GPU; anything but a positive whole number is ignored.
 // Only for tests: fakegpu=wrong pretends there is a GPU that gives wrong results; nojspi=1 pretends the browser has no JSPI.
 import {copyReport, countNotes, element, enable, log, reportText, setText} from "./screen.js";
 const VERSION = import.meta.url.split("/").at(-2);  // the folder this file is in
@@ -10,6 +10,7 @@ const FIVE_PAGES = ["taint-p1-scan.png", "taint-p2-scan.png", "taint-p3-scan.png
 const OWN_PHOTO = "own photo";  // reports get shared, so they never name the file
 const GPU_CHECK = "GPU check", MIN_AGREE = 0.995;
 const MODEL_COUNT = 6;
+const ASKED_BATCH = /^[1-9]\d*$/.test(query.get("batch")) ? Number(query.get("batch")) : null;
 const SCAN_BUTTONS = ["scan-1", "scan-5", "scan-own", "choice"];
 
 const within = (ms, promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(fail, ms, "timeout"))]);
@@ -58,7 +59,7 @@ const store = {
 
 // The note of what is running. If the tab gets killed, the note is still there on the next visit.
 const RUNNING = "proof-running";
-const note = (page, mode) => store.set(RUNNING, {page, mode});
+const note = (page, mode) => store.set(RUNNING, {page, mode, batch: state.batch});
 const removeNote = () => store.remove(RUNNING);
 addEventListener("pagehide", removeNote);  // the person leaves the page; a killed tab doesn't get here
 
@@ -123,7 +124,7 @@ async function scan(jobs) {
   self.report = null;  // there is none until this scan has ended
   enable([...SCAN_BUTTONS, "copy"], false);
   const chosenBatch = Number(element("choice").value) || null;  // these choices are for the GPU only
-  Object.assign(state, {pages: [], ready_ms: null, message: "", batch: chosenBatch ?? (Number(query.get("batch")) || null)});
+  Object.assign(state, {pages: [], ready_ms: null, message: "", batch: chosenBatch ?? ASKED_BATCH});
   setText("message", "");
   let status = "";
   try {
@@ -179,7 +180,7 @@ const {trial = "none", agree = 0, error = null} = store.get(TRIAL) ?? {};
 const jspi = "Suspending" in WebAssembly && !query.has("nojspi");
 const state = {
   isolated: crossOriginIsolated, threads, reloads, version: VERSION, service_worker, warning, caches: [],
-  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", batch: null, ready_ms: null, crash, message: "", pages: [],
+  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", batch: ASKED_BATCH, ready_ms: null, crash, message: "", pages: [],
 };
 if (state.gpu.adapter && trial === "passed") state.mode = "gpu";
 if (!jspi) {

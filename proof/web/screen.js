@@ -19,15 +19,18 @@ function pageText({page, notes, total_ms, wasm_mb, largest_batch, error}) {
   return `${page}: ${notes} notes${notes ? "" : " (nothing was found)"}, ${Math.round(total_ms / 1000)} seconds, ${wasm_mb} MB memory${largest_batch ? `, batch ${largest_batch}` : ""}`;
 }
 
+/** How a scan runs or ran. The batch size is the one asked for; without one, homr uses its own. */
+const setup = (mode, batch) => [mode === "gpu" ? "GPU" : "no GPU", batch ? `batch ${batch}` : "automatic batch size"];
+
 export function reportText(r) {
-  const {adapter, trial, agree, error} = r.gpu;
+  const {adapter, trial, agree, error} = r.gpu, [gpu, batch] = setup(r.mode, r.batch);
   return [
     ...r.pages.map(pageText), ...(r.pages.length ? [""] : ["No page scanned yet.", ""]),
-    `Scans with: ${r.mode === "gpu" ? "GPU" : "no GPU"}, ${r.threads} thread${r.threads === 1 ? "" : "s"}`,
+    `Scans with: ${gpu}, ${r.threads} thread${r.threads === 1 ? "" : "s"}, ${batch}`,
     `GPU: ${adapter ? `found, check ${GPU_CHECK[trial]}` : "not found"}${agree ? ` (${(agree * 100).toFixed(2)}% the same)` : ""}`,
     ...(error ? [`GPU problem: ${lastLine(error)}`] : []),
     ...(r.ready_ms ? [`Getting ready took ${Math.round(r.ready_ms / 1000)} seconds`] : []),
-    ...(r.crash ? [`Stopped last time at: ${r.crash.page} (${r.crash.mode === "gpu" ? "GPU" : "no GPU"})`] : []),
+    ...(r.crash ? [`Stopped last time at: ${r.crash.page} (${setup(r.crash.mode, r.crash.batch).join(", ")})`] : []),
     `JSPI: ${r.jspi ? "yes" : "no"}`, `Browser: ${r.browser}`, `Version: ${r.version}`,
     ...(r.warning ? [r.warning] : []),
   ].join("\n");

@@ -198,24 +198,27 @@ def vram_kb(pid: int) -> dict[str, int]:
 
 
 class PeakMemory(threading.Thread):
-    """Notes the highest `memory_mb` of a Chrome until it is stopped."""
+    """Notes the highest `memory_mb` of a Chrome until it is stopped. An error while measuring is raised by `stop`."""
 
     def __init__(self, pid: int):
         super().__init__(daemon=True)
-        self.pid, self.peak, self.ended = pid, {}, threading.Event()
+        self.pid, self.peak, self.error, self.ended = pid, {}, None, threading.Event()
         self.start()
 
     def run(self):
         while not self.ended.wait(0.05):
             try:
                 now = memory_mb(self.pid)
-            except psutil.NoSuchProcess:
+            except Exception as error:
+                self.error = error
                 return
             self.peak = {name: max(mb, self.peak.get(name, 0)) for name, mb in now.items()}
 
     def stop(self) -> dict[str, int]:
         self.ended.set()
         self.join()
+        if self.error:
+            raise self.error
         return self.peak
 
 
@@ -270,10 +273,11 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
             report = wait_for_report(chrome, limit, server and server.kill_at)
         if inspect:
             report["inspected"] = chrome.evaluate(inspect)
-        return report and {**report, **memory.stop()}
+        peaks = memory.stop()
+        return report and {**report, **peaks}
     finally:
         if memory:
-            memory.stop()
+            memory.ended.set()  # not stop(), which can raise and so leave Chrome open
         if chrome:
             chrome.close()
         if server:
