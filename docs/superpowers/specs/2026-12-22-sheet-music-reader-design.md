@@ -1,4 +1,4 @@
-# Sheet music reader: design
+# SheetCursor: design
 
 Status: approved, 2026-12-22. Nothing is built yet beyond the throwaway tests in `spike/`.
 
@@ -109,7 +109,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 ```
 
 - **Basic** shows the sheet and note names. **Advanced** adds the keyboard and playback. One switch changes between them.
-- **Step** with buttons, arrow keys, or a tap on the sheet to jump there.
+- **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
 - **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
   **(proposal)**.
 - **Play** at 25-150% of the tempo, sound on or off, looping between two chosen measures.
@@ -118,8 +118,32 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) are a setting **(proposal)**.
 - Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
   errors, misses about half of them, and never finds a wrong pitch.
+- The piece shows how many measures are marked, such as "3 measures to check". One click jumps to the next one. The app
+  never shows an overall accuracy, because it can't know it for this piece.
+- **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
+  pauses, `E` edits, `L` switches the loop, `H` cycles right, left, both. Keys do nothing while the user types in a field.
 
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
+
+### Before the first scan
+
+A notice in the same dialog says how much will be downloaded and roughly how much storage it needs. The choices are to
+start or to **practise without scanning**. The library shows a storage meter with "about", since browsers only estimate,
+next to "Export everything".
+
+### Colours
+
+A starting point, not a finished style. Colour is never the only sign: each hand also has its label.
+
+| Use | Colour | Note |
+|---|---|---|
+| Background, surface, panel | `#f7f5f0`, `#ffffff`, `#efece4` | |
+| Text, quiet text | `#18181b`, `#5c5c66` | |
+| Right hand, left hand, voice | `#2458a6`, a little darker than `#b45309`, `#0f766e` | `#b45309` is too pale for small text on the panel |
+| Position band | neutral grey or yellow | it marks both hands, so not the right hand's blue |
+| Warning | clearly different from the left hand, with an icon | |
+
+All small text has a contrast of at least 4.5. A dark set can follow later.
 
 ### Correcting
 

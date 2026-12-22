@@ -1,4 +1,4 @@
-# Sheet music reader
+# SheetCursor
 
 A free web app that helps people read sheet music. It reads PDFs and photos on your own device and shows which notes
 and keys to play. Nothing is uploaded.
