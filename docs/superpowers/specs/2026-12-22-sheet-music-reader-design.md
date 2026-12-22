@@ -114,7 +114,8 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   **(proposal)**.
 - **Play** at 30-200 beats per minute, sound on or off, looping between two chosen measures.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
-- **Names:** scientific (G4) or plain (G) **(proposal: plain by default, as in your example)**. Sharps and flats
+- **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
+  the keyboard show only the letter, since their place already tells the octave. Sharps and flats
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) and Do, Re, Mi are settings too. Until the user picks
   one, German starts with H/B, and French and Italian with Do, Re, Mi **(proposal)**.
   Do is always C, whatever the key, and the setting says so: "Do, Re, Mi (Do = C)".
