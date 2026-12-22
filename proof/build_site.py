@@ -13,6 +13,7 @@ PROOF = Path(__file__).parent
 # what the two entry points, ort.wasm.min.mjs and ort.webgpu.min.mjs, load
 ORT_FILES = ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm",
              "ort.webgpu.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]
+FIXED_ADDRESS = ["index.html", "sw.js", "credits.html", "licenses"]
 TIMEOUT = 60  # seconds without an answer before a download fails
 HOMR_LICENCES = ["LICENSE", "LICENSE_EXCEPTION.md", "LICENSE_WEIGHTS.md", "LICENSE_FAQ.md"]
 
@@ -82,10 +83,22 @@ def copy_wheel_licences(wheel: Path, out: Path) -> None:
     (out / "licenses" / f"{wheel.name.split('-')[0]}.txt").write_text("\n".join(texts))
 
 
-def write_version(out: Path) -> None:
+def publish(out: Path) -> None:
+    """Move the files into a folder named after their content.
+
+    Browsers and GitHub's servers can answer with an old file for a while. A new address per version keeps the files
+    of two versions apart.
+    """
     listing = "".join(f"{f.relative_to(out).as_posix()} {sha256_of(f.read_bytes())}\n"
                       for f in sorted(out.rglob("*")) if f.is_file())
-    (out / "version.js").write_text(f'self.VERSION = "{sha256_of(listing.encode())[:12]}";\n')
+    version = sha256_of(listing.encode())[:12]
+    moved = [f for f in out.iterdir() if f.name not in FIXED_ADDRESS]
+    (out / version).mkdir()
+    for f in moved:
+        f.rename(out / version / f.name)
+    for page in ("index.html", "credits.html"):
+        (out / page).write_text((out / page).read_text().replace("__VERSION__", version))
+    (out / "version.js").write_text(f'self.VERSION = "{version}";\n')
 
 
 def build(out: Path, cache: Path) -> None:
@@ -108,7 +121,7 @@ def build(out: Path, cache: Path) -> None:
             unpack_model(path, pin["onnx_sha256"], out)
         elif name.endswith(".whl"):
             copy_wheel_licences(path, out)
-    write_version(out)
+    publish(out)
 
 
 if __name__ == "__main__":

@@ -23,13 +23,15 @@ The page needs `proof/site`, built as above. Build it again after every change i
     python -c "import sys; sys.path.insert(0, 'proof'); import drive; print(drive.Server(8000).url); input('Enter stops')"
 
 Open the printed address with `?pages=taint-p2-scan.png` added. `pages` takes one or more files from `proof/web/images`,
-separated by commas; with `&nosw=1` the page does without its service worker and scans on one thread.
+separated by commas. With `&nosw=1` the page does not start its service worker and scans on one thread, but only in a
+browser that has not installed it on an earlier visit: use a private window, or clear the site data first.
 
 GitHub Pages can't send the headers that threads need, so a service worker (`proof/web/sw.js`) adds them. It also keeps
 the files a scan needs, so the next scan works offline. The first visit reloads the page once.
+Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
-    python -m pytest proof/tests/test_page.py       # needs google-chrome; about 5 minutes
-    printf '%s\n' first_visit on_one_thread works_offline cut_off full_storage "missing or once_if or headers or already or new_version" |
+    python -m pytest proof/tests/test_page.py       # needs google-chrome; about 9 minutes
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" |
         xargs -P5 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 2 minutes
 
 ## Running the step 0 code

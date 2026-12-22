@@ -10,7 +10,14 @@ from conftest import PROOF
 
 # what homr reads outside the browser
 STORED = {f.stem: f.read_text() for f in (PROOF / "tests/stored").glob("*.musicxml")}
+WHEEL = "vendor/opencv_python-4.11.0.86-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
 SEGNET = "models/segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f_argmax.onnx"
+KEPT_FILES = """(async () => {
+    const urls = [];
+    for (const name of await caches.keys())
+        for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+    return urls;
+})()"""
 TAGS = ("step", "alter", "octave", "duration", "fifths", "mode", "beats", "beat-type", "sign", "line",
         "clef-octave-change", "divisions", "staff")
 
@@ -26,6 +33,11 @@ def notes(xml):
                 found.append((el.tag, *marks, *((e.tag, e.text) for e in el.iter() if e.tag in TAGS)))
     assert len(found) > 50
     return found
+
+
+def size(name):
+    file = drive.SITE / drive.built_version() / name
+    return file.stat().st_size if file.is_file() else 0
 
 
 def fake_worker(result):
@@ -44,7 +56,7 @@ def test_first_visit_gets_threads_after_one_reload():
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 1)
     assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
     # Chrome stops a service worker that needs over 5 minutes to answer, so large files must not go through it
-    large = {name for name in servers[0].requested if (drive.SITE / name).stat().st_size > 12_000_000}
+    large = {name for name in servers[0].requested if size(name) > 12_000_000}
     assert len(large) == 5 and large <= servers[0].direct
 
 
@@ -52,6 +64,7 @@ def test_without_service_worker_scans_on_one_thread():
     r = drive.run("pages=taint-p2-scan.png&nosw=1")
     assert (r["isolated"], r["threads"], r["reloads"]) == (False, 1, 0)
     assert r["pages"][0]["error"] is None
+    assert r["caches"] == []  # without a service worker nothing would ever delete them
 
 
 def test_works_offline_after_one_scan(profile):
@@ -61,8 +74,10 @@ def test_works_offline_after_one_scan(profile):
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 0)
 
 
-def test_only_a_cut_off_download_is_repeated(profile):
-    servers, cut = [], "models/numbers_v1.onnx"
+# one file that the scan worker stores and one that the service worker stores
+@pytest.mark.parametrize("cut", ["models/numbers_v1.onnx", WHEEL])
+def test_only_a_cut_off_download_is_repeated(profile, cut):
+    servers = []
 
     def cut_off(server):
         servers.append(server)
@@ -87,9 +102,66 @@ def test_new_version_replaces_all_cached_files(profile):
     assert offline["version"] == "new" and offline["pages"][0]["xml"] == "new"
 
 
+# GitHub's servers can still answer with an old file for minutes after a new version is published
+@pytest.mark.parametrize("old", ["index.html", "version.js"])
+def test_an_old_file_never_mixes_versions(profile, old):
+    built = drive.built_version()
+
+    def publish(server):
+        server.set_version("new")
+        server.replace(old, (drive.SITE / old).read_bytes())
+        server.replace("worker.js", fake_worker("new"))
+    drive.run("pages=x", profile=profile, before=lambda s: s.replace("worker.js", fake_worker("old")))
+    r = drive.run("pages=x", profile=profile, before=publish)
+    assert r["service_worker"] == built
+    if old == "index.html":  # all of the old version, from the cache
+        assert (r["version"], r["pages"][0]["xml"], r["warning"]) == (built, "old", None)
+    else:  # all of the new version; only its service worker is late
+        assert (r["version"], r["pages"][0]["xml"]) == ("new", "new")
+        assert "new" in r["warning"] and built in r["warning"]
+    offline = drive.run("pages=x", profile=profile, before=lambda s: s.stop())
+    assert (offline["version"], offline["pages"][0]["xml"]) == (built, "old")
+
+
+def test_old_start_page_whose_files_are_gone_says_so():
+    def publish(server):
+        server.set_version("new")
+        server.replace("index.html", (drive.SITE / "index.html").read_bytes())
+    r = drive.run("pages=x", before=publish, inspect="document.body.innerText")
+    assert r["error"] and r["error"] in r["inspected"]
+
+
+def test_blocked_site_data_still_gives_a_report(profile):
+    (profile / "Default").mkdir()
+    (profile / "Default/Preferences").write_text('{"profile": {"default_content_setting_values": {"cookies": 2}}}')
+    r = drive.run("pages=taint-p2-scan.png", profile=profile,
+                  inspect="(() => { try { return typeof sessionStorage; } catch (e) { return e.name; } })()")
+    assert r["inspected"] == "SecurityError"
+    assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["error"]) == (1, 0, [], None)
+
+
+def test_page_without_secure_context_still_gives_a_report(monkeypatch):
+    monkeypatch.setenv("CHROME_FLAGS", "'--host-resolver-rules=MAP insecure.test 127.0.0.1'")
+    server = drive.Server()
+    server.replace("worker.js", fake_worker("result"))
+    try:
+        r = drive.run("pages=x", base_url=server.url.replace("127.0.0.1", "insecure.test"), inspect="isSecureContext")
+    finally:
+        server.stop()
+    assert r["inspected"] is False
+    assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["xml"]) == (1, 0, [], "result")
+
+
+def test_missing_image_does_not_discard_other_pages():
+    r = drive.run("pages=taint-p2-scan.png,missing.png")
+    assert r["pages"][0]["xml"] and "404" in r["pages"][1]["error"]
+
+
 def test_full_storage_does_not_stop_the_scan():
-    r = drive.run("pages=taint-p2-scan.png", quota=20_000_000)
+    r = drive.run("pages=taint-p2-scan.png", quota=20_000_000, inspect=KEPT_FILES)
     assert (r["isolated"], r["pages"][0]["error"]) == (True, None)
+    kept = " ".join(r["inspected"])
+    assert "worker.js" in kept and SEGNET not in kept
 
 
 def test_reloads_only_once_if_the_service_worker_does_not_help():

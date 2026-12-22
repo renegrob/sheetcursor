@@ -2,8 +2,12 @@ const now = () => performance.now(), log = m => postMessage({log: m});
 const buf = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.arrayBuffer(); };
 // Large files: Chrome stops a service worker that needs over 5 minutes to answer, which breaks slow downloads. So this worker downloads
 // and stores them itself, in the service worker's cache. X-Direct tells the service worker to stay out of it.
+const cacheOf = async version => {
+  // only the service worker creates and deletes caches; there is none if another tab has replaced this version
+  try { return await caches.has("proof-" + version) ? await caches.open("proof-" + version) : null; } catch { return null; }
+};
 const large = async (url, version) => {
-  const cache = await self.caches?.open("proof-" + version).catch(() => null), kept = await cache?.match(url);
+  const cache = await cacheOf(version), kept = await cache?.match(url);
   if (kept) return kept.arrayBuffer();
   const r = await fetch(url, {cache: "no-cache", headers: {"X-Direct": "1"}}); if (r.status !== 200) throw new Error(`${r.status} ${url}`);
   const bytes = await r.arrayBuffer(), length = r.headers.get("Content-Length");
@@ -51,8 +55,8 @@ async function main({ep = "webgpu", threads = 4, pages, dispose, version}) {
   out.ready_ms = Math.round(now() - t0); log(`homr imported in ${out.import_ms} ms; ready after ${out.ready_ms} ms`);
 
   for (const page of pages.split(",")) {
-    model = {}; py.FS.writeFile(page, new Uint8Array(await buf(`images/${page}`))); const r = {page, xml: null, error: null}; out.pages.push(r); t = now();
-    try { r.xml = await py.runPythonAsync(`bridge.recognise(${JSON.stringify(page)})`); } catch (e) { r.error = String(e); }
+    model = {}; const r = {page, xml: null, error: null}; out.pages.push(r); t = now();
+    try { py.FS.writeFile(page, new Uint8Array(await buf(`images/${page}`))); r.xml = await py.runPythonAsync(`bridge.recognise(${JSON.stringify(page)})`); } catch (e) { r.error = String(e); }
     r.total_ms = Math.round(now() - t); r.models = model; r.python_ms = Math.round(r.total_ms - Object.values(model).reduce((a, m) => a + m.ms, 0));
     log(`${page} total ${r.total_ms} ms, python ${r.python_ms} ms, ` + Object.entries(model).map(([k, m]) => `${k} ${Math.round(m.ms)}/${m.calls}`).join(", ") + (r.error ? "\n" + r.error.slice(-900) : ""));
   }

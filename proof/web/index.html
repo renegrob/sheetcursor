@@ -7,6 +7,12 @@
 <pre id="log"></pre>
 <pre id="result"></pre>
 <p><a href="credits.html">Credits and licences</a></p>
-<script src="version.js"></script>
-<script type="module">import(`./page.js?v=${VERSION}`);</script>
+<script type="module">
+// build_site.py puts the version here, so this page only ever starts files of its own version
+import("./__VERSION__/page.js").catch(e => {
+  const error = `The page could not start: ${e}\nA new version may just be arriving. Please try again in a few minutes.`;
+  document.getElementById("result").textContent = error;
+  self.report = {version: "__VERSION__", error, pages: []};
+});
+</script>
 </html>

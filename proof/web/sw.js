@@ -1,35 +1,40 @@
 // Adds the headers that threads need, and keeps the site's files for offline use.
 importScripts("version.js");
 const PREFIX = "proof-", CACHE = PREFIX + VERSION;
-const START = ["./", "version.js", `page.js?v=${VERSION}`];
-const HEADERS = {"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cross-Origin-Resource-Policy": "same-origin"};
+const START_PAGE = new URL("./", location).href, FILES = `${START_PAGE}${VERSION}/`;
+const HEADERS = {"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cross-Origin-Resource-Policy": "same-origin",
+  "X-Service-Worker": VERSION};
 
-// "no-cache" asks the server whether the browser's own copy is still current, so no old file gets into a new cache
+// "no-cache" makes the browser ask whether its own copy is still current. GitHub's servers ignore it and can answer with
+// an old file for minutes. So the address of a file names its version, and the pages outside that folder name it inside.
 const download = url => fetch(url, {cache: "no-cache"});
+const isOwn = async (url, response) => url.startsWith(FILES)
+  || /html/.test(response.headers.get("Content-Type")) && (await response.clone().text()).includes(`/${VERSION}/`);
 
 async function save(url, response) {
   // put() stores nothing if the download breaks off or the storage is full; the page can still use the response
   try { await (await caches.open(CACHE)).put(url, response); } catch (e) { console.warn(`Not kept for offline use: ${url}`, e); }
 }
 
+// Fails, and with it the installation, while one of the files is still missing or old; the next visit tries again
 async function start(url) {
   const response = await download(url);
-  if (response.status !== 200) throw new Error(`${response.status} ${url}`);
+  if (response.status !== 200 || !await isOwn(url, response)) throw new Error(`Not version ${VERSION}: ${url}`);
   await save(url, response);
 }
 
 async function answer(event) {
-  const {url, mode} = event.request;
-  const key = mode === "navigate" ? url.split(/[?#]/)[0] : url;  // one copy of a page, whatever its parameters
+  const {url, mode} = event.request, isPage = mode === "navigate";
+  const key = isPage ? url.split(/[?#]/)[0] : url;  // one copy of a page, whatever its parameters
   const find = async () => (await caches.open(CACHE)).match(key);
-  const newest = mode === "navigate" || /\/(version|sw)\.js$/.test(key);
-  let response = newest ? null : await find();
+  let response = isPage ? null : await find();
   if (!response) {
     try {
       response = await download(url);
-      if (response.status === 200) event.waitUntil(save(key, response.clone()));
+      const copy = response.clone();
+      if (response.status === 200) event.waitUntil(isOwn(key, copy).then(own => own && save(key, copy), () => {}));
     } catch (e) {
-      response = newest && await find();
+      response = isPage && await find();
       if (!response) throw e;
     }
   }
@@ -38,7 +43,7 @@ async function answer(event) {
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }
 
-self.addEventListener("install", event => { self.skipWaiting(); event.waitUntil(Promise.all(START.map(start))); });
+self.addEventListener("install", event => { self.skipWaiting(); event.waitUntil(Promise.all([START_PAGE, FILES + "page.js"].map(start))); });
 // other projects on the same github.io address have caches too, so delete only our own
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(names =>
   Promise.all(names.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n))))));
