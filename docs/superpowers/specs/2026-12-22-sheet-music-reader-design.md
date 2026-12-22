@@ -80,7 +80,7 @@ behind one narrow interface.
 ### Library
 
 A list of pieces with thumbnails, sorted by name. Each piece has a "⋯" menu: **rename and tag**, **export**, **download as
-MIDI file**, **delete**.
+MusicXML file**, **download as MIDI file**, **delete**.
 Tags are free words. The tags in use show above the list and filter it.
 
 **Select** switches to choosing several pieces, which can then be exported, tagged or deleted together. Deleting always
@@ -91,9 +91,15 @@ is already in the library starts unticked; importing it anyway adds a second cop
 
 Every popup has a close button in its corner.
 
-The **MIDI file** is for using the notes in other apps. It holds the corrected notes, one track per hand and one for the
-voice, with tied notes joined, the tempo and the time signature. It has no pages and can't restore a piece, so it doesn't
-count as a backup. The export file is the backup.
+Two downloads are for using the notes in other apps:
+
+- **MusicXML file**, for notation programs such as MuseScore. It is written from homr's MusicXML with the corrections
+  applied, so key, clefs and time signature stay as scanned. Triplets need their group marks, or readers take them for
+  plain notes. Importing MusicXML is left for later: such a file has no page image, so the app would have to draw it.
+- **MIDI file**, for sound programs: one track per hand and one for the voice, with tied notes joined, the tempo and the
+  time signature.
+
+Neither has the page images or can restore a piece, so neither counts as a backup. The export file is the backup.
 
 Importing several files at once creates one piece, with a page for each image or PDF page **(proposal)**. The page
 organiser shows thumbnails you can drag. You can delete a page, start a new piece from selected pages, or add
@@ -413,7 +419,8 @@ The app makes no promise about commercial use, which would need a closer look at
 - **Device check:** faked browser features, a GPU that fails its trial run, and one and two leftover crash notes.
 - **Library:** export and import gives back the same piece, for one piece, a selection and everything. Picking
   some pieces of a file imports only those, and a second import never overwrites.
-- **MIDI file:** read back, it has every corrected note at the right time and length, and no note left sounding. A damaged file, full
+- **MusicXML and MIDI files:** read back, each has every corrected note at the right time and length. Cases include ties
+  over bar lines, triplets and overlapping notes. A damaged file, full
   storage or an interrupted save leaves the library as it was.
 - **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
