@@ -258,8 +258,9 @@ def test_published_site_works_on_first_second_and_offline_visit(profile):
         return r["reloads"], set(server.requested)
     try:
         assert visit()[0] == 1
-        assert visit() == (0, {"index.html", "version.js", "sw.js"})
         assert visit(offline=True) == (0, set())  # the server still runs, so this shows that Chrome is offline
+        assert visit() == (0, {"index.html", "version.js", "sw.js"})
+        assert visit(offline=True) == (0, set())
     finally:
         server.stop()
 

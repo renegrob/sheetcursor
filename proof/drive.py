@@ -17,9 +17,9 @@ import psutil
 
 SITE = Path(__file__).parent / "site"
 PREFIX = "/sheetcursor/"
-# Chrome finds no server at all. The DevTools command for this, Network.emulateNetworkConditions, doesn't stop the
-# requests of a service worker.
-OFFLINE = ["--host-resolver-rules=MAP * ~NOTFOUND"]
+# Chrome finds no server at all, also not through a proxy. The DevTools command for this,
+# Network.emulateNetworkConditions, doesn't stop the requests of a service worker.
+OFFLINE = ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND"]
 
 
 def built_version() -> str:

@@ -156,9 +156,9 @@ def test_credits_offer_the_source_of_the_ffmpeg_part(site):
     assert ours == ["FFmpeg-n4.4.1.tar.gz", "opencv-python-4.11.0.86.tar.gz",
                     "pyodide-recipes-314-20260911-cv2.tar.gz", "SHA256SUMS"]
     upstream = " ".join(links[links.index(release + "SHA256SUMS") + 1:])
-    for part in ("FFmpeg/tree/n4.4.1", "files.pythonhosted.org/", "314-20260911/packages/libffmpeg",
-                 "314-20260911/packages/opencv-python", "314-20260911/packages/libwebp",
-                 "314-20260911/packages/libtiff"):
+    for part in ("FFmpeg/tree/n4.4.1", "files.pythonhosted.org/", "/opencv-python-4.11.0.86.tar.gz",
+                 "314-20260911/packages/libffmpeg", "314-20260911/packages/opencv-python",
+                 "314-20260911/packages/libwebp", "314-20260911/packages/libtiff"):
         assert part in upstream, part
 
 
