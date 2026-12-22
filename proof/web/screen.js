@@ -14,9 +14,9 @@ export function countNotes(xml) {
 const lastLine = error => error.trim().split("\n").at(-1).replace(/^[\w.]+: /, "").slice(0, 300);
 const GPU_CHECK = {none: "not checked", passed: "passed", failed: "failed, so the GPU is not used"};
 
-function pageText({page, notes, total_ms, wasm_mb, error}) {
+function pageText({page, notes, total_ms, wasm_mb, largest_batch, error}) {
   if (error) return `${page}: could not be read\n${lastLine(error)}`;
-  return `${page}: ${notes} notes${notes ? "" : " (nothing was found)"}, ${Math.round(total_ms / 1000)} seconds, ${wasm_mb} MB memory`;
+  return `${page}: ${notes} notes${notes ? "" : " (nothing was found)"}, ${Math.round(total_ms / 1000)} seconds, ${wasm_mb} MB memory${largest_batch ? `, batch ${largest_batch}` : ""}`;
 }
 
 export function reportText(r) {

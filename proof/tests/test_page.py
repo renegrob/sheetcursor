@@ -57,6 +57,15 @@ def choose_photo(source):
     }})()"""
 
 
+def choose_and_scan(choice):
+    """What a person does to scan one page with this entry of the GPU choice."""
+    return f"""(() => {{
+        const list = document.querySelector("select");
+        list.value = [...list.options].find(option => option.text === "{choice}").value;
+        document.getElementById("scan-1").click();
+    }})()"""
+
+
 SAMPLE_AS_BLOB = f'await (await fetch("{drive.built_version()}/images/taint-p2-scan.png")).blob()'
 
 
@@ -72,7 +81,7 @@ def test_first_visit_gets_threads_after_one_reload():
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 1)
     page = r["pages"][0]
     assert notes(page["xml"]) == notes(STORED["taint-p2-scan"])
-    assert page["wasm_mb"] > 100
+    assert page["wasm_mb"] > 100 and r["renderer_mb"] > 100
     # Chrome stops a service worker that needs over 5 minutes to answer, so large files must not go through it
     large = {name for name in servers[0].requested if size(name) > 12_000_000}
     assert len(large) == 5 and large <= servers[0].direct
@@ -169,6 +178,24 @@ def test_page_without_secure_context_still_gives_a_report(monkeypatch):
         server.stop()
     assert r["inspected"] is False
     assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["xml"]) == (1, 0, [], "result")
+
+
+@pytest.mark.parametrize("batch", [8, 2])
+def test_batch_size_reaches_the_model_and_keeps_the_notes(batch):
+    r = drive.run(f"pages=taint-p2-scan.png&batch={batch}")
+    assert r["pages"][0]["largest_batch"] == batch
+    assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
+
+
+# the stand-in worker lets a pretended GPU pass the check, and gives back the batch size it was started with
+@pytest.mark.parametrize("query, mode", [("fakegpu=1", "gpu"), ("", "wasm")])
+@pytest.mark.parametrize("batch", [8, 2])
+def test_choice_of_a_batch_size_uses_the_gpu_or_says_why_not(query, mode, batch):
+    worker = b"""let batch;
+        onmessage = ({data}) => { batch ??= data.batch; postMessage({done: {agree: 1, xml: `${batch}`}}); };"""
+    r = drive.run(query, before=lambda s: s.replace("worker.js", worker), act=choose_and_scan(f"GPU, batch {batch}"))
+    assert (r["mode"], r["pages"][0]["xml"]) == (mode, str(batch))
+    assert ("without the GPU" in r["message"]) == (mode == "wasm")
 
 
 def test_missing_image_does_not_discard_other_pages():

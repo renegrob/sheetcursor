@@ -130,3 +130,50 @@ so a script could work out every printed pitch.
 - Nothing on these pages has an octave sign (8va), so that is untested.
 
 To repeat the numbers for the drawn pages: `python proof/typeset/read.py` (add `--no-brace` for the run without the brace).
+
+## Do smaller batches save memory?
+
+**Yes. On our test computer, batches of 4, 2 and 1 all save far more than 300 MB of graphics memory and cost almost no
+time. The notes stay the same. By our rule, all three help. We have not measured this on a tablet yet.**
+
+homr cuts a page into pieces of 320 x 320 pixels. One model, the segmentation, marks on each piece where the staves and
+notes are. homr gives the graphics chip 8 pieces at once (a batch). We tried 8, 4, 2 and 1. Before measuring, we decided
+that smaller batches "help" if they save at least 300 MB of graphics memory and cost at most 50% more time.
+
+| Page | Batch | Graphics memory, peak | Saved | Time for the page | More time | Segmentation alone | Tab memory, peak |
+|---|---|---|---|---|---|---|---|
+| 'Taint So, page 2, scan | 8 | 1452 MB | | 17.4 s (17.2-17.5) | | 0.71 s | 1189-1192 MB |
+| | 4 | 808 MB | 644 MB | 17.7 s (17.6-17.7) | 2% | 0.75 s | 1191-1196 MB |
+| | 2 | 551 MB | 901 MB | 17.7 s (17.6-17.7) | 2% | 0.82 s | 1138-1192 MB |
+| | 1 | 419 MB | 1033 MB | 17.9 s (17.7-18.1) | 3% | 0.91 s | 1147-1205 MB |
+| Mister Gallagher, page 1, photo | 8 | 1372 MB | | 21.6 s (21.4-22.0) | | 0.63 s | 1184-1203 MB |
+| | 4 | 776 MB | 596 MB | 21.7 s (21.6-21.9) | 0% | 0.69 s | 1130-1187 MB |
+| | 2 | 551 MB | 821 MB | 21.7 s (21.6-21.8) | 0% | 0.76 s | 1186-1190 MB |
+| | 1 | 419 MB | 953 MB | 22.2 s (21.9-22.6) | 3% | 0.84 s | 1185-1200 MB |
+
+- **The verdict is not close.** The smallest saving is about twice the limit. The segmentation alone takes 6 to 10% longer
+  with batches of 4, 15 to 21% with 2, and 28 to 34% with 1, so even a device where it takes most of the time would stay
+  under 50%, if it slows down in the same way.
+- **The memory of the tab does not shrink.** It stays at about 1.2 GB with every batch size. Smaller batches
+  only help if graphics memory is what runs out.
+- **Most of the saving comes early.** From 8 to 2 saves 821 to 901 MB, from 2 to 1 another 132 MB.
+- With the page open and no scan, Chrome used 34 MB of graphics memory and 157 to 158 MB for the tab. The table includes
+  these.
+- The notes were the same in all 24 scans of the table, for each page. For 'Taint So they also equal what homr reads
+  outside the browser.
+
+**How we measured.** One scan at a time in headless Chrome on Linux with an AMD Radeon RX 7600 series card, 4 threads,
+three times for each row, in a different order each time. All files were already stored and the check of the GPU was already
+done. Times are averages with the lowest and highest in brackets, without the roughly 5 seconds for getting ready. The
+memory was read about 12 times per second for Chrome's graphics process and for the tab; the peak of
+graphics memory differed by at most 1 MB between the three runs.
+
+**Limits of this check:**
+
+- One fast desktop graphics card with its own memory. A tablet's graphics chip is slower and shares its memory with
+  everything else, so both the saving and the extra time can differ there.
+- Two pages, one page per visit.
+- A shorter peak than about a tenth of a second could have been missed.
+
+To repeat a row, call `drive.run("pages=taint-p2-scan.png&batch=2")` from `proof/drive.py` with a GPU, as the
+[README](../README.md) explains, and check that the report says `mode` "gpu". It gives `vram_mb` and `renderer_mb`.

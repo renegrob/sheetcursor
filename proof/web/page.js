@@ -1,4 +1,5 @@
-// Page parameters: pages=a.png,b.png scans these images; nosw=1 doesn't start the service worker.
+// Page parameters: pages=a.png,b.png scans these images; nosw=1 doesn't start the service worker;
+// batch=2 sets the batch size of the segmentation, with or without a GPU.
 // Only for tests: fakegpu=wrong pretends there is a GPU that gives wrong results; nojspi=1 pretends the browser has no JSPI.
 import {copyReport, countNotes, element, enable, log, reportText, setText} from "./screen.js";
 const VERSION = import.meta.url.split("/").at(-2);  // the folder this file is in
@@ -105,13 +106,13 @@ async function scanAll(jobs) {
     if (!worker && !broken) {
       setText("status", "Getting ready to scan… The first time, this includes a large download.");
       worker = startWorker();
-      const {error = null, ready_ms = null} = await worker.ask({kind: "start", ep: mode === "gpu" ? "webgpu" : "wasm", threads, version: VERSION});
+      const {error = null, ready_ms = null} = await worker.ask({kind: "start", ep: mode === "gpu" ? "webgpu" : "wasm", threads, version: VERSION, batch: state.batch});
       broken = error;
       state.ready_ms ??= ready_ms;
     }
     if (!broken) setText("status", `Scanning ${page} (${i + 1} of ${jobs.length})…`);
     const result = broken ? {error: broken} : await worker.ask({kind: "scan", page, file});
-    pages.push({page, xml: null, notes: null, total_ms: null, wasm_mb: null, error: null, ...result, ...(result.xml && {notes: countNotes(result.xml)})});
+    pages.push({page, xml: null, notes: null, total_ms: null, wasm_mb: null, largest_batch: null, error: null, ...result, ...(result.xml && {notes: countNotes(result.xml)})});
     setText("result", reportText(state));
     if (result.error) { worker?.stop(); worker = null; }  // the next page gets a fresh worker, as this one may be out of memory
   }
@@ -121,16 +122,21 @@ async function scanAll(jobs) {
 async function scan(jobs) {
   self.report = null;  // there is none until this scan has ended
   enable([...SCAN_BUTTONS, "copy"], false);
-  Object.assign(state, {pages: [], ready_ms: null, message: ""});
+  const chosenBatch = Number(element("choice").value) || null;  // these choices are for the GPU only
+  Object.assign(state, {pages: [], ready_ms: null, message: "", batch: chosenBatch ?? (Number(query.get("batch")) || null)});
   setText("message", "");
+  let status = "";
   try {
     state.mode = await chooseMode();
+    if (chosenBatch && state.mode === "wasm") state.message = "The GPU can't be used here, so this scan runs without the GPU. ";
+    setText("message", state.message);
     await scanAll(jobs);
     const failed = state.pages.filter(p => p.error).length;
-    if (failed) state.message = `${failed} of ${jobs.length} page${jobs.length === 1 ? "" : "s"} could not be read.` + (state.mode === "gpu" ? " You can try again with “no GPU”." : "");
+    if (failed) state.message += `${failed} of ${jobs.length} page${jobs.length === 1 ? "" : "s"} could not be read.` + (state.mode === "gpu" ? " You can try again with “no GPU”." : "");
+    else status = "Finished.";
   } catch (e) { state.message = `The scan stopped: ${e}`; }
   removeNote();
-  await finish(state.message ? "" : "Finished.");
+  await finish(status);
 }
 
 /** Shows the report and lets the person go on. */
@@ -173,7 +179,7 @@ const {trial = "none", agree = 0, error = null} = store.get(TRIAL) ?? {};
 const jspi = "Suspending" in WebAssembly && !query.has("nojspi");
 const state = {
   isolated: crossOriginIsolated, threads, reloads, version: VERSION, service_worker, warning, caches: [],
-  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", ready_ms: null, crash, message: "", pages: [],
+  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", batch: null, ready_ms: null, crash, message: "", pages: [],
 };
 if (state.gpu.adapter && trial === "passed") state.mode = "gpu";
 if (!jspi) {

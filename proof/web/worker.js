@@ -62,8 +62,8 @@ async function trial({threads, version, fake}) {
   } catch (e) { return {agree: 0, gpu_error: String(e?.message || e)}; }
 }
 
-/** Loads everything. Returns the function that scans a page, and how long loading took. */
-async function start({ep, threads, version}) {
+/** Loads everything. `batch` is the batch size of the segmentation, or null for homr's own. Returns the function that scans a page, and how long loading took. */
+async function start({ep, threads, version, batch}) {
   const out = {}, t0 = now();
   const [ort, {loadPyodide}] = await Promise.all([loadOrt(ep, threads, version), import("./vendor/pyodide.mjs")]);
   const py = await loadPyodide({indexURL: "./vendor/"}); out.pyodide_ms = Math.round(now() - t0);
@@ -72,13 +72,14 @@ async function start({ep, threads, version}) {
   py.unpackArchive(await buf("vendor/homr_src.zip"), "zip"); py.FS.writeFile("bridge.py", new Uint8Array(await buf("bridge.py")));
   log(`pyodide ${out.pyodide_ms} ms, packages ${out.packages_ms} ms`);
 
-  const sessions = {}; let model = {};
+  const sessions = {}; let model = {}, largestBatch = 0;
   const add = (k, ms) => { const m = model[k] ??= {ms: 0, calls: 0}; m.ms += ms; m.calls++; };
   const provider = file => /segnet|encoder/.test(file) ? ep : "wasm";
   const session = async file => sessions[file] ??= await ort.InferenceSession.create(new Uint8Array(await large(`models/${file}`, version)), {executionProviders: [provider(file)]});
   self.runModel = async (file, args) => {
     const s = await session(file), t = now(), feed = {};
     for (const [k, type, data, dims] of args) feed[k] = new ort.Tensor(type, data, dims);
+    if (file === SEGNET) largestBatch = Math.max(largestBatch, args[0][3][0]);
     const o = await s.run(feed), r = [];
     for (const n of s.outputNames) r.push({data: await o[n].getData(), dims: o[n].dims});
     add(file.split(/[-.]/)[0].replace(/_(308|pytorch.*|pdmx2|h1|v1)$/, ''), now() - t); return r;
@@ -89,7 +90,7 @@ async function start({ep, threads, version}) {
     names.forEach((k, i) => o[k].data.forEach((v, j) => all[i * n + j] = Number(v)));
     add("decoder", now() - t); return [all, o.attention.data];
   };
-  t = now(); await py.runPythonAsync("import bridge, homr.main; bridge.install_decoder()"); out.import_ms = Math.round(now() - t);
+  t = now(); await py.runPythonAsync("import bridge, homr.main; bridge.install_decoder()" + (batch ? `; bridge.set_batch(${batch})` : "")); out.import_ms = Math.round(now() - t);
   // all models, also those this page may not need: the next page may, and by then the browser can be offline
   for (const file of MODELS) await session(file);
   // a lost GPU leaves its last request without an answer
@@ -97,12 +98,12 @@ async function start({ep, threads, version}) {
   out.ready_ms = Math.round(now() - t0); log(`homr imported in ${out.import_ms} ms; ready after ${out.ready_ms} ms`);
 
   return [async ({page, file}) => {
-    model = {}; const r = {xml: null, error: null}; t = now();
+    model = {}; largestBatch = 0; const r = {xml: null, error: null}; t = now();
     try {
       py.FS.writeFile(page, new Uint8Array(file ? await file.arrayBuffer() : await buf(`images/${page}`)));
       r.xml = await py.runPythonAsync(`bridge.recognise(${JSON.stringify(page)})`);
     } catch (e) { r.error = String(e); }
-    r.total_ms = Math.round(now() - t); r.models = model; r.python_ms = Math.round(r.total_ms - Object.values(model).reduce((a, m) => a + m.ms, 0));
+    r.total_ms = Math.round(now() - t); r.models = model; r.largest_batch = largestBatch; r.python_ms = Math.round(r.total_ms - Object.values(model).reduce((a, m) => a + m.ms, 0));
     const bytes = [py._module.HEAPU8.buffer, ...memories.map(m => m.buffer)].reduce((sum, b) => sum + b.byteLength, 0);
     r.wasm_mb = Math.round(bytes / 1e6);
     log(`${page} total ${r.total_ms} ms, python ${r.python_ms} ms, ` + Object.entries(model).map(([k, m]) => `${k} ${Math.round(m.ms)}/${m.calls}`).join(", ") + (r.error ? "\n" + r.error.slice(-900) : ""));

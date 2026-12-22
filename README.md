@@ -34,23 +34,28 @@ With "automatic", the page first tries the GPU on a small piece of a page and us
 result equals the one without GPU. It remembers the answer until the next version. While it scans, the page keeps a note
 in the browser. If the tab gets killed, the next visit finds the note, says so and waits, even with `pages`.
 
+homr cuts a page into pieces and gives the GPU 8 of them at once (a batch). Fewer at once need less graphics memory. The
+choices "GPU, batch 8" and "GPU, batch 2" set this number and need a GPU that passed the same check. In the address,
+`&batch=4` or any other number does the same, also without a GPU.
+
 Two parameters are only for the tests: `fakegpu=wrong` pretends there is a GPU that gives wrong results, and `nojspi=1`
 pretends the browser lacks JSPI, which the scan needs. The tests run without a GPU. To give headless Chrome a real one on
-Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`.
+Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`. `drive.run` also reports the most memory the tab
+(`renderer_mb`) and the graphics chip (`vram_mb`, only with an AMD GPU) needed.
 
 Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
-    python -m pytest proof/tests/test_page.py       # needs google-chrome; about 13 minutes
-    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo" own_photo |
-        xargs -P8 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 3 minutes
+    python -m pytest proof/tests/test_page.py       # needs google-chrome and psutil; about 15 minutes
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo" own_photo batch |
+        xargs -P9 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 3 minutes
 
 ## Running the step 0 code
 
 What we have learned so far is in [step 0 findings](docs/step-0-findings.md).
 
 The other step 0 code needs a Python with [homr](https://github.com/liebharc/homr) (models already downloaded, see
-`homr --init`), `verovio`, `pypdfium2`, `pytest` and `Pillow`, plus Google Chrome to make PDFs. It reads its test pages
-from a copy of [sheet-music-photos](https://github.com/liebharc/sheet-music-photos), which you put in `vendor/photos/`
+`homr --init`), `verovio`, `pypdfium2`, `pytest`, `psutil` and `Pillow`, plus Google Chrome to make PDFs. It reads its
+test pages from a copy of [sheet-music-photos](https://github.com/liebharc/sheet-music-photos), which you put in `vendor/photos/`
 inside a folder of your choice; point `SPIKE_DIR` at that folder (default: `../spike`).
 
     python -m pytest proof/tests            # all tests

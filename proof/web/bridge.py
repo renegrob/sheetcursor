@@ -1,6 +1,6 @@
 """Lets unmodified homr run in Pyodide: a stand-in onnxruntime backed by ONNX Runtime Web,
 plus empty stand-ins for features the test does not use (title OCR, downloads, PDF)."""
-import sys, types
+import functools, sys, types
 import numpy as np
 from js import runModel, decodeStaff
 from pyodide.ffi import run_sync, to_js
@@ -55,6 +55,12 @@ def install_decoder():
                 articulation=self.inv_articulation_vocab[a], slur=self.inv_slur_vocab[s], position=self.inv_position_vocab[q], coordinates=pos[i]))
         return out
     ScoreDecoder.generate = generate
+
+def set_batch(n):
+    """How many pieces of a page the segmentation model gets at once; homr's own choice is 8."""
+    import homr.main
+    from homr.segmentation.inference_segnet import extract
+    homr.main.extract = functools.partial(extract, batch_size=n)
 
 def recognise(path):
     from homr.main import ProcessingConfig, process_image

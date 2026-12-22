@@ -12,6 +12,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import psutil
+
 SITE = Path(__file__).parent / "site"
 PREFIX = "/sheetcursor/"
 
@@ -164,6 +166,59 @@ class Chrome:
         os.close(self.from_chrome)
 
 
+def memory_mb(pid: int) -> dict[str, int]:
+    """What Chrome uses now: `renderer_mb`, the RAM of its largest tab process, and `vram_mb`, the graphics memory.
+
+    Only amdgpu is known to report graphics memory this way; without such a report it is 0.
+    """
+    used = {"renderer_mb": 0, "vram_mb": 0}
+    for process in psutil.Process(pid).children(recursive=True):
+        try:
+            kind = next((a[7:] for a in process.cmdline() if a.startswith("--type=")), "")
+            if kind == "renderer":
+                used["renderer_mb"] = max(used["renderer_mb"], process.memory_info().rss // 2**20)
+            elif kind == "gpu-process":
+                used["vram_mb"] = sum(vram_kb(process.pid).values()) // 1024
+        except (psutil.Error, OSError):
+            pass  # the process has just ended
+    return used
+
+
+def vram_kb(pid: int) -> dict[str, int]:
+    """Graphics memory per client of the graphics driver. Several open files can belong to one client."""
+    clients = {}
+    for file in Path(f"/proc/{pid}/fdinfo").iterdir():
+        try:
+            info = dict(line.split(":", 1) for line in file.read_text().splitlines() if ":" in line)
+        except FileNotFoundError:
+            continue  # closed since the folder was listed
+        if "drm-client-id" in info:
+            clients[info["drm-client-id"].strip()] = int(info.get("drm-memory-vram", "0").split()[0])
+    return clients
+
+
+class PeakMemory(threading.Thread):
+    """Notes the highest `memory_mb` of a Chrome until it is stopped."""
+
+    def __init__(self, pid: int):
+        super().__init__(daemon=True)
+        self.pid, self.peak, self.ended = pid, {}, threading.Event()
+        self.start()
+
+    def run(self):
+        while not self.ended.wait(0.05):
+            try:
+                now = memory_mb(self.pid)
+            except psutil.NoSuchProcess:
+                return
+            self.peak = {name: max(mb, self.peak.get(name, 0)) for name, mb in now.items()}
+
+    def stop(self) -> dict[str, int]:
+        self.ended.set()
+        self.join()
+        return self.peak
+
+
 def wait_for_report(chrome: Chrome, limit: int, kill_at: str | None) -> dict:
     end = time.monotonic() + limit
     while (report := chrome.evaluate("self.report")) is None:
@@ -186,7 +241,8 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
     server. `quota` limits the storage of the site, in bytes. The JavaScript `act` does what a person would do once
     the page is ready; it has to start a scan, whose report is then the one returned. The value of the JavaScript
     expression `inspect` is added to the report as "inspected". Runs with the same `profile` are visits to the same
-    address by the same browser. The report is empty if `kill_tab_after` ended the page.
+    address by the same browser. The report also gets the peaks of `memory_mb` during the visit. It is
+    empty if `kill_tab_after` ended the page.
     """
     if profile is None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -198,11 +254,12 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
         server = Server(int(port.read_text()) if port.exists() else 0, headers)
         port.write_text(str(server.server_port))
         base_url = server.url
-    chrome = None
+    chrome = memory = None
     try:
         if before:
             before(server)
         chrome = Chrome(profile)
+        memory = PeakMemory(chrome.process.pid)
         chrome.open_tab()
         if quota is not None:
             chrome.call("Storage.overrideQuotaForOrigin", origin=base_url.removesuffix(PREFIX), quotaSize=quota)
@@ -213,8 +270,10 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
             report = wait_for_report(chrome, limit, server and server.kill_at)
         if inspect:
             report["inspected"] = chrome.evaluate(inspect)
-        return report
+        return report and {**report, **memory.stop()}
     finally:
+        if memory:
+            memory.stop()
         if chrome:
             chrome.close()
         if server:
