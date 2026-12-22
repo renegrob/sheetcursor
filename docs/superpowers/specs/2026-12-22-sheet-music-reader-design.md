@@ -240,6 +240,16 @@ the sharp or flat goes below it.
 
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
 
+### Help and the tour
+
+- A "?" in the top bar opens the help: start the tour, choose a topic, all keys, and what the app can't do yet.
+- On the first visit a slim line below the top bar offers a short tour. It takes its own space instead of covering anything, can
+  be closed, and doesn't come back once it was closed or used.
+- The tour demonstrates each function with the real controls: the band moves, a passage plays, the hands switch. A small card
+  explains it in one or two sentences. One can go on at any time, go back, see it again, pick a topic from a list, or end it.
+- Afterwards everything is as it was before: place, tempo, hands and switches. Later parts add their own topics, such as
+  scanning and correcting.
+
 ### Languages
 
 The app comes in English, German, French and Italian. More languages can be added later as one text file each. A native
