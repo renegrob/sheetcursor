@@ -1,0 +1,10 @@
+.superpowers/
+proof/site/
+proof/cache/
+proof/results/
+__pycache__/
+.pytest_cache/
+*.onnx
+*.wasm
+*.whl
+*.pdf

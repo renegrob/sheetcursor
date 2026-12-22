@@ -1,0 +1,312 @@
+# Sheet music reader: design
+
+Status: approved, 2026-12-22. Nothing is built yet beyond the throwaway tests in `spike/`.
+
+Items marked **(proposal)** are my calls, not things you asked for. Change any of them.
+
+Gemini and ChatGPT reviewed the first draft. Seven changes from those reviews are included, as you approved.
+
+## What it is and why
+
+A free web app that helps people read sheet music. You give it a PDF or photos of a piece. It reads the notes
+on your own device, shows their names for the left and right hand, and shows which keys to press. You step through
+note by note, or let it play at your speed, with your place marked on the original sheet.
+
+Nothing is uploaded. There is no account and no server.
+
+## Goals
+
+1. Import a PDF, JPG or PNG, or take a photo, and get readable notes without any server.
+2. Group pages into pieces: reorder, join and split them.
+3. Basic practice: note names (G, D#) for the left and right hand.
+4. Advanced practice: a keyboard with the current keys highlighted, stepping, and playback at a chosen speed,
+   with or without sound.
+5. Mark the current position on the original sheet.
+6. Correct misread notes.
+7. Work on laptops first, and on tablets and phones too. Each device gets only the features it can handle.
+   Scanning on a tablet or phone may need a flagship device.
+
+## Not in the first version
+
+- Guitar fretboard **(proposal: the next project after this one)**. Notes are stored as pitches, so it can be added
+  without rescanning.
+- Tab, chord symbols, handwritten music.
+- Sync between devices. Moving a piece uses an export file.
+- Listening to the user play, or grading.
+- Editing layout, printing, or being a notation editor.
+
+It would be a failure if the app:
+
+- taught wrong notes while looking certain,
+- lost someone's scanned pieces or corrections,
+- crashed again and again on a device that can't scan.
+
+## What the tests showed
+
+| Finding | Effect on the design |
+|---|---|
+| About 98% of notes fully right on two moderately easy songs. Errors were mostly rhythm; denser music had wrong pitches too | Editing is in the first version, for length as well as pitch |
+| All of homr runs in Chrome without rewriting its Python; 15 of 17 pages match native exactly | Scanner = homr's Python in the browser |
+| 16-24 s per normal page with a GPU, 34-35 s without, 73-74 s on one thread | Scan in the background, page by page |
+| About 184 MB first download | Download the scanner only when someone first scans |
+| About 1-1.2 GB tab memory and 1.4 GB graphics memory | Scanning is optional per device |
+| Tab memory drifts up by about 200 MB over 17 pages | Restart the scanner regularly |
+| homr gives every note an image position: close left to right, rough vertically | Mark a vertical band, not single notes |
+| Measures that don't add up catch 12 of 26 misread measures, with 6 false alarms in 214 good ones | Show it as a hint, never as proof |
+
+Not tested: modern typeset PDFs, other browsers, real tablets and phones, the GitHub Pages workaround.
+
+Browser support, looked up on 2026-12-22:
+
+- **JSPI** (needed for any scanning): Chrome 137, Firefox 153, Safari 27, or newer.
+- **WebGPU through ONNX Runtime Web:** its support table lists Chrome and Edge on Windows, macOS and Android, but not
+  Safari or Firefox. Those are expected to scan slowly, without the GPU.
+- **Chrome on Linux:** browser data lists WebGPU for newer Intel graphics only. The GPU times above came from a Chrome
+  started with a special setting. An everyday Chrome 159 on the same computer (AMD graphics) offered no GPU.
+
+## Approaches
+
+**Chosen: A. Keep homr's Python in the browser** through Pyodide, with ONNX Runtime Web for the models.
+Proven in the tests, and homr's updates are easy to adopt. Costs about 21 MB more download and needs a newer
+browser feature (JSPI).
+
+**B. Rewrite homr's Python in TypeScript.** No JSPI and a slightly smaller download, but a large rewrite that could
+add reading errors, and homr's updates would have to be ported by hand. It stays possible because the scanner sits
+behind one narrow interface.
+
+**C. A local server or desktop app.** Easiest to run homr, but it is not "just open a URL".
+
+## How it works for the user
+
+### Library
+
+A list of pieces with thumbnails. Actions: import, open, rename, delete, export, import from file.
+
+Importing several files at once creates one piece, with a page for each image or PDF page **(proposal)**. The page
+organiser shows thumbnails you can drag. You can delete a page, start a new piece from selected pages, or add
+another piece's pages.
+
+Each page shows its state: waiting, scanning (with a time estimate), ready, failed (with a retry). You can practise
+the pages that are ready while others are still scanning.
+
+A newly scanned page says **"not checked yet"** until the user marks it as checked. This shows in the library and in
+practice, because the app can't tell by itself whether a pitch is right.
+
+Each piece shows **"not backed up"** when it has changed since its last export. **Export everything** saves the whole
+library in one go. After a scan or a round of corrections, the app suggests a backup once, without blocking.
+
+### Practice
+
+```
++- original sheet ---------------------------------+
+|   . . .  |x|  . .        band = where you are    |
++--------------------------------------------------+
+  Voice (optional):  D5
+  Right:  G4  B4  D5        Left:  G2
++- keyboard, one colour per hand ------------------+
++--------------------------------------------------+
+  < step   step >   play   speed 60%   sound   loop
+```
+
+- **Basic** shows the sheet and note names. **Advanced** adds the keyboard and playback. One switch changes between them.
+- **Step** with buttons, arrow keys, or a tap on the sheet to jump there.
+- **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
+  **(proposal)**.
+- **Play** at 25-150% of the tempo, sound on or off, looping between two chosen measures.
+- **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
+- **Names:** scientific (G4) or plain (G) **(proposal: plain by default, as in your example)**. Sharps and flats
+  follow the printed note, so a printed Eb is never shown as D#. German names (H/B) are a setting **(proposal)**.
+- Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
+  errors, misses about half of them, and never finds a wrong pitch.
+
+On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
+
+### Correcting
+
+Tap a note, or a measure in edit mode, then change pitch, accidental, length or hand; delete it; or add a note.
+The hand can also be changed for a whole passage, for music where the hands cross or share a staff.
+You can undo each change, and go back to the original scan for a page. Corrections survive reordering pages.
+
+## Rules for turning notes into steps
+
+These decide whether practice feels right, so they are fixed here:
+
+1. A **step** is every moment where at least one shown note starts. Notes belong to the same step when they start at
+   exactly the same musical time, counted in whole units from the MusicXML, never by their position on the image.
+2. A **tied** note is struck once. On later steps it is shown as held, in a lighter colour. If a tie's end can't be
+   matched to a start, treat it as a normal note.
+3. **Grace notes** are shown with the note they lead to, and do not get their own step **(proposal)**.
+4. Each measure lasts as long as its longest staff, not what the time signature says. A misread measure may
+   then play too short or too long, but both hands still start the next one together.
+5. When pages are joined, a page without its own time signature takes the one in force at the end of the previous
+   page. This is worked out when the piece is opened, so reordering never needs a new scan.
+6. **Repeats** and first/second endings are followed by stepping and playback alike in "with repeats" order, and by
+   neither in "as printed" order. The timeline builds both orders from the same notes, and switching keeps the current
+   place. D.S., D.C. and coda jumps are not followed, because homr doesn't report them. The app says so in its help.
+7. A measure is marked "check" if any staff's length differs from the time signature, except the first and last
+   measure of the piece.
+8. **Hands:** in a two-staff part, the upper staff is right and the lower is left unless the user changes it. Staff and
+   hand are stored separately, so a changed hand never moves the note on the sheet. Other parts are "voice", unless
+   the piece has only one single-staff part, which is then shown as the right hand.
+9. When pages are joined, parts are matched by role (hands or voice), not by position, so a piano-only first page
+   joins correctly to pages with a voice. Two or more voices each get their own row.
+10. A note the user adds takes the sheet position of the step it belongs to, or sits evenly between its neighbours.
+11. homr gives no tempo, so playback starts at 100 quarter notes per minute, and the user's choice is saved with the
+   piece **(proposal)**.
+
+## Parts of the app
+
+Each part has one job and a small interface, so each can be tested alone.
+
+| Part | Job | Knows nothing about |
+|---|---|---|
+| Importer | Files, camera and PDFs to page images | scanning |
+| Scanner | Page image to homr's MusicXML with note positions | storage, screens |
+| Score reader | MusicXML to notes per page | where the XML came from |
+| Corrections | Apply a list of edits to a page's notes | screens |
+| Timeline | Pages of notes to steps and playback events, using the rules above | screens, sound |
+| Library | Save and load pieces, pages, corrections; export and import | how notes were read |
+| Player | Play events in time | screens |
+| Views | Library, organiser, practice, editor | Python, models |
+| Device check | Decide which features to offer | everything else |
+
+**Technology (proposal):** TypeScript, Svelte and Vite; IndexedDB for storage; PDF.js for PDFs; Web Audio for sound.
+Sound is a simple built-in tone at first, so no instrument samples add to the download.
+
+### Scanner
+
+Runs in its own Web Worker, so the screen never freezes. Its interface is: start, scan one image, report progress,
+stop. This boundary is what keeps approach B possible.
+
+- PDF pages are rendered at 200 dpi, as in the tests. Photos are used as they are.
+- With a usable GPU, image models run on WebGPU and the decoder on WASM. Otherwise everything runs on WASM.
+  "Usable" means that a trial run of a real model gave the right result, not just that the browser reports a GPU.
+- One page at a time. The worker restarts after every 10 pages **(proposal)**.
+- Uses the looped decoder from Test B1, built by a script in the repository from homr's published model.
+- homr is pinned to one version and kept unmodified. A test guards against the skipped number-model file from Test B2.
+- Title reading is left out. The piece takes its name from the file.
+
+### Data
+
+- **Piece:** id, title, page order, tempo, view settings, created, changed and last exported dates.
+- **Page:** id, image, thumbnail, state, homr's MusicXML exactly as produced, homr version, corrections,
+  checked or not, and the previous scan with its corrections, if there was one.
+
+homr's output is never changed. Corrections are stored separately and applied on top, which makes undo and "back to
+original" simple. If a page is scanned again, the old scan and its corrections are kept as one previous version that the
+user can switch back to. They are not merged into the new scan, since its notes may differ.
+
+Corrections refer to a page by its fixed id and to a note by its place in that scan, so moving pages can't misplace them.
+
+Each change is saved completely or not at all, in one database transaction covering the piece and its pages.
+
+Browsers may delete stored data. The app asks for persistent storage, says when the browser refuses, and offers
+export. An **export file** is one zip per piece with images, MusicXML, corrections, the "checked" marks and a
+format version, but not previous scans. "Export
+everything" is one zip holding all pieces. Import checks the file first and changes nothing if it is damaged or comes
+from a newer version of the app.
+
+## Matching features to the device
+
+| Level | Needs | Features |
+|---|---|---|
+| Practice | A modern browser | Everything except scanning |
+| Slow scan | JSPI, enough storage | Adds scanning, with a time estimate |
+| Full scan | Also a GPU that passes the trial run | Adds full-speed scanning |
+
+Browsers don't report free memory reliably and a tab that runs out simply dies, so checks run in three stages:
+
+1. **Before downloading:** JSPI, WebGPU adapter, threads, free storage, and memory where the browser reports it.
+2. **First scan:** do the GPU trial run, then measure the speed and use it for time estimates. If WebGPU fails, then or
+   later, continue on WASM.
+3. **Crash memory:** write a note with the page and mode before each scan or GPU trial run, and clear it after. If the note is still
+   there on the next visit, the app opens normally with **scanning paused** and asks whether to continue. Only when the
+   same page fails twice in a row in the same mode does it move one mode down: normal GPU, then GPU with smaller
+   batches, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough.
+
+When scanning is off, the app says why, offers to import a piece from another device, and has a "try anyway" button.
+Whether smaller batches save enough memory is untested and is part of step 0.
+
+## Hosting
+
+GitHub Pages, as a PWA that works offline after the first load.
+
+- **Threads:** Pages can't send the two headers that multi-threading needs, so a service worker adds them. The first
+  visit then reloads once. If it doesn't work, scanning still runs on one thread.
+- **Downloads:** the scanner's files are fetched on the first scan, with a size warning and progress, then cached.
+- **Limits:** every model file is under GitHub's 100 MB file limit. The soft limit of about 100 GB a month allows
+  roughly 540 first-time scanner downloads. The model address is one setting, so models can move elsewhere.
+
+## Licence and credits
+
+These are three separate things:
+
+- **homr's code** is AGPL-3.0, with an extra permission that lets separate code calling it use another licence, as long
+  as homr itself stays AGPL, its source is provided and its notice is shown.
+- **The model weights** are CC BY-SA 4.0, and so is our repackaged decoder. The app's own licence doesn't change that.
+- **The training data** has open questions. homr's own licence notes say the weights' licence can't grant rights the
+  training data doesn't give. The Credits screen links to those notes.
+
+The app's own code is published as open source under AGPL-3.0
+**(proposal: the simplest fit with homr)**.
+
+**Everything the app uses is credited**, in two places: a Credits screen that also works offline, and a section in the
+README. Each entry has the name, a link, the licence and the licence text. The list covers:
+
+- homr, with the notice it asks for: "Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0"
+- homr's model weights, with their attribution line, noting that we repackaged the decoder as a loop with the weights unchanged
+- the work homr builds on: oemer, Polyphonic-TrOMR and relieur
+- Pyodide and the Python packages it loads (NumPy, OpenCV, Pillow, typing-extensions)
+- ONNX Runtime Web, PDF.js, Svelte, the service-worker script, and any other library that ships with the app
+- the sample pages, if any are included: sheet-music-photos
+
+The JavaScript part of the list is generated at build time, and the build fails if a shipped library has no licence
+entry. The homr, model and Python entries are kept by hand next to the pinned versions.
+
+Before the first release, the exact homr version, model files and licence of each part are recorded in the repository.
+The app makes no promise about commercial use, which would need a closer look at the training data.
+
+## When things go wrong
+
+| Problem | What happens |
+|---|---|
+| No music found on a page | The page is marked, stays in the piece, and can be deleted or retried |
+| Scan fails | The page shows the reason and a retry; other pages continue |
+| Download interrupted | Resumes with the files already fetched |
+| Storage full | The import stops before saving half a page, and says how much space is needed |
+| Output can't be read | The page is marked failed, and the raw output can be exported for a bug report |
+
+## Testing
+
+- **Score reader and timeline:** the MusicXML from Test A, including the pages with known misreads, plus small
+  hand-written cases for each rule above.
+- **Scanner:** three pages end to end in a real browser, compared with stored homr output on pitch, accidental,
+  length, key and time.
+- **Device check:** faked browser features, a GPU that fails its trial run, and one and two leftover crash notes.
+- **Library:** export and import gives back the same piece, for one piece and for everything. A damaged file, full
+  storage or an interrupted save leaves the library as it was.
+- **Credits:** every shipped library has an entry, and the homr notice is present.
+- **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
+  phone, Firefox and Safari.
+
+## Order of work
+
+0. **Proof of the risky parts:** a short throwaway test on GitHub Pages under the app's real address, published only
+   after you agree to the repository. It answers:
+   - Does the header workaround work there, for the page and the scanner's worker, and also offline?
+   - Can a real tablet scan a page, and how much memory does it take? This needs a tablet to test on.
+   - Do smaller batches save enough memory?
+   - How well does homr read modern typeset PDFs and a harder piano piece?
+
+   If tablets can't scan, they get the Practice level, and the rest of the design stays as it is. If typeset PDFs read
+   badly, we stop and rethink before building.
+1. **Practice view** with the pages already scanned in the tests: notes, steps, keyboard, position band, playback.
+2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
+3. **Corrections** and "check this measure" marks. Then the first public release.
+4. **Guitar** as a separate project with its own design.
+
+Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
+
+## Left to the builder
+
+Visual style, exact layout, component structure, database library, edit gestures, and wording.
