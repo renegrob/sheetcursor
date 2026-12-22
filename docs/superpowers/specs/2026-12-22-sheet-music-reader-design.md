@@ -105,6 +105,8 @@ Neither has the page images or can restore a piece, so neither counts as a backu
 **Adding sheet music** goes in this order, and reading starts only at the end:
 
 1. **Take or choose the pictures**, one page after the other. They form one piece, with a page for each image or PDF page.
+   Taking and choosing are two buttons, because a phone may offer only its gallery when asked for a picture. The camera button
+   shows on touch devices only.
 2. **Check them.** Each picture is judged at once: sharp, small, a bit soft, blurred, blurred in places, too dark or pale, or no
    sheet music seen. A bad one can be replaced on the spot and looked at in full size. This is advice: the user can read
    the page anyway.

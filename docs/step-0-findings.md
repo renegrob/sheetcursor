@@ -308,5 +308,10 @@ GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8).
 - Memory stopped growing after the second page, and nothing crashed with batch 8. So this phone doesn't need batch 2.
 - A page takes about 2.3 to 2.6 times as long as on the laptop with its GPU.
 - Only the number of notes was compared, not each note.
-- Not tried yet: an own photo, an offline visit, other phones, a tablet, Safari.
-- That version didn't keep the screen on, so a phone's screen lock could get in the way of a longer scan. The next one does.
+- An own photo, on the next version (cee50e114d19): the private piano page from above, 470 notes as on the laptop, in
+  119 s with 688 MB. That is about twice the time of a sample page, and nothing crashed. The screen was kept on.
+- A scan of one page in airplane mode worked too, on the user's word; no figures were noted.
+- Not tried yet: other phones, a tablet, Safari.
+- A plain picture field opened only the gallery on this phone, not the camera. The page now has a second button that asks for
+  the camera; it hasn't been tried on a phone yet.
+- Version 5950f9a08bb3 didn't keep the screen on, so a phone's screen lock could get in the way of a longer scan. The next one does.

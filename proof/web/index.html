@@ -19,6 +19,7 @@
   details { margin-top: 1rem; }
   summary { padding: .75rem 0; }
   #log { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; }
+  @media not (pointer: coarse) { #scan-camera { display: none; } }  /* computers ignore "capture" and would only show a file list */
   @media (max-width: 30rem) { .scan button { width: 100%; } }
 </style>
 <h1>SheetCursor scan test</h1>
@@ -28,7 +29,9 @@
 <div class="scan">
   <button id="scan-1" disabled>Scan 1 page</button>
   <button id="scan-4" disabled>Scan 4 pages</button>
-  <button id="scan-own" disabled>Scan my own photo</button>
+  <button id="scan-camera" disabled>Take a photo and scan it</button>
+  <button id="scan-own" disabled>Choose a photo and scan it</button>
+  <input id="camera" type="file" accept="image/*" capture="environment" hidden>
   <input id="photo" type="file" accept="image/*" hidden>
 </div>
 <p><label for="choice">Speed-up with the graphics chip (GPU)</label><br>

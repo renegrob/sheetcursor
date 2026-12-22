@@ -12,7 +12,7 @@ const OWN_PHOTO = "own photo";  // reports get shared, so they never name the fi
 const GPU_CHECK = "GPU check", MIN_AGREE = 0.995;
 const MODEL_COUNT = 6;
 const ASKED_BATCH = /^[1-9]\d*$/.test(query.get("batch")) ? Number(query.get("batch")) : null;
-const SCAN_BUTTONS = ["scan-1", "scan-4", "scan-own", "choice"];
+const SCAN_BUTTONS = ["scan-1", "scan-4", "scan-camera", "scan-own", "choice"];
 
 const within = (ms, promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(fail, ms, "timeout"))]);
 
@@ -194,12 +194,15 @@ if (!jspi) {
 const samples = names => names.map(page => ({page}));
 element("scan-1").onclick = () => scan(samples(ONE_PAGE));
 element("scan-4").onclick = () => scan(samples(FOUR_PAGES));
-element("scan-own").onclick = () => element("photo").click();
-element("photo").onchange = ({target}) => {
-  const [file] = target.files;
-  target.value = "";  // otherwise choosing the same photo again gives no event
-  if (file) scan([{page: OWN_PHOTO, file}]);
-};
+// Phones offer only the gallery for the one and open the camera at once for the other.
+for (const [button, field] of [["scan-own", "photo"], ["scan-camera", "camera"]]) {
+  element(button).onclick = () => element(field).click();
+  element(field).onchange = ({target}) => {
+    const [file] = target.files;
+    target.value = "";  // otherwise choosing the same photo again gives no event
+    if (file) scan([{page: OWN_PHOTO, file}]);
+  };
+}
 element("copy").onclick = copyReport;
 
 const pages = query.get("pages");

@@ -22,8 +22,9 @@ The page needs `proof/site`, built as above. Build it again after every change i
 
     python -c "import sys; sys.path.insert(0, 'proof'); import drive; print(drive.Server(8000).url); input('Enter stops')"
 
-Open the printed address and press one of the scan buttons; nothing large is downloaded before that. "Scan my own photo"
-reads a picture on the device; it is not sent or stored, and the report calls it "own photo". To start a scan with the
+Open the printed address and press one of the scan buttons; nothing large is downloaded before that. "Choose a photo
+and scan it" and, on phones and tablets, "Take a photo and scan it" read a picture on the device; it is not sent or
+stored, and the report calls it "own photo". To start a scan with the
 address, add `?pages=faehrmann-scan.png`. `pages` takes one or more files from the site's `images` folder, separated by
 commas. With `&nosw=1` the page does not start its service worker and scans on one thread, but only in a
 browser that has not installed it on an earlier visit: use a private window, or clear the site data first.

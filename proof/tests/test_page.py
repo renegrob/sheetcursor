@@ -346,7 +346,7 @@ def test_opening_the_page_does_not_start_the_large_download():
     assert r["pages"] == [] and not [name for name in servers[0].requested if size(name) > 1_000_000]
 
 
-def test_same_own_photo_can_be_scanned_again(profile):
+def test_own_photo_from_gallery_or_camera_can_be_scanned_again(profile):
     photo = profile / "photo.png"
     photo.write_bytes(b"the stand-in worker doesn't read it")
     server = drive.Server()
@@ -356,11 +356,20 @@ def test_same_own_photo_can_be_scanned_again(profile):
         chrome.open_tab()
         chrome.call("Page.navigate", url=server.url)
         drive.wait_for_report(chrome, 30, None)
-        for _ in range(2):
+        for button, field in (("scan-own", "photo"), ("scan-own", "photo"), ("scan-camera", "camera"), ("scan-camera", "camera")):
+            opened = chrome.evaluate(f"""(() => {{
+                let opened;
+                const note = event => {{ if (event.target.type === "file") {{ opened = [event.target.id, event.target.getAttribute("capture")]; event.preventDefault(); }} }};
+                addEventListener("click", note);
+                document.getElementById("{button}").click();
+                removeEventListener("click", note);
+                return opened;
+            }})()""")
+            assert opened == [field, "environment" if field == "camera" else None]  # only "environment" goes straight to the camera
             chrome.evaluate("self.report = null")  # only a scan sets it again
             # unlike choose_photo, this leaves it to Chrome whether there is a change event
-            field = chrome.call("Runtime.evaluate", expression="document.querySelector('input[type=file]')")["result"]
-            chrome.call("DOM.setFileInputFiles", files=[str(photo)], objectId=field["objectId"])
+            chosen = chrome.call("Runtime.evaluate", expression=f"document.getElementById('{field}')")["result"]
+            chrome.call("DOM.setFileInputFiles", files=[str(photo)], objectId=chosen["objectId"])
             assert drive.wait_for_report(chrome, 20, None)["pages"][0]["xml"] == "result"
     finally:
         chrome.close()
