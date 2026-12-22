@@ -115,8 +115,8 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Play** at 30-200 beats per minute, sound on or off, looping between two chosen measures.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** scientific (G4) or plain (G) **(proposal: plain by default, as in your example)**. Sharps and flats
-  follow the printed note, so a printed Eb is never shown as D#. German names (H/B) are a setting, and the default when the app is in German
-  **(proposal)**.
+  follow the printed note, so a printed Eb is never shown as D#. German names (H/B) and Do, Re, Mi are settings too. Until the user picks
+  one, German starts with H/B, and French and Italian with Do, Re, Mi **(proposal)**.
 - Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
   errors, misses about half of them, and never finds a wrong pitch.
 - Very low and very high notes carry a "check this note" mark, since homr was most likely never trained on them (see the
@@ -148,7 +148,8 @@ On a phone, the sheet shows only the current line, and the keyboard only the ran
 
 ### Languages
 
-The app starts in English and German **(proposal)**. More languages can be added later as one text file each.
+The app comes in English, German, French and Italian. More languages can be added later as one text file each. A native
+speaker checks each translation before the first public release.
 
 - **Automatic** is the default: the app goes through the browser's preferred languages in order and takes the first one it
   has. Regional variants count as their language, so Swiss German gets German. If none fits, it uses English.
@@ -156,7 +157,7 @@ The app starts in English and German **(proposal)**. More languages can be added
   then wins over the browser. "Automatic" goes back to following it.
 - A text that has no translation yet appears in English, never as an empty spot or a code name. A test lists missing ones.
 - The page tells the browser and screen readers which language it is in. Licence notices stay in their original wording.
-- Texts in other languages are longer, so each layout is checked in German too, on phone size as well.
+- Texts in other languages are longer, so each layout is checked in all four, on phone size as well.
 
 ### About and licences
 
