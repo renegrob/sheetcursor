@@ -47,7 +47,7 @@ It would be a failure if the app:
 | About 98% of notes fully right on two moderately easy songs. Errors were mostly rhythm; denser music had wrong pitches too | Editing is in the first version, for length as well as pitch |
 | All of homr runs in Chrome without rewriting its Python; 15 of 17 pages match native exactly | Scanner = homr's Python in the browser |
 | 16-24 s per normal page with a GPU, 34-35 s without, 73-74 s on one thread | Scan in the background, page by page |
-| About 184 MB first download | Download the scanner only when someone first scans |
+| About 200 MB first download, 220 MB stored | Download the scanner only when someone first scans |
 | About 1-1.2 GB tab memory and 1.4 GB graphics memory | Scanning is optional per device |
 | Tab memory drifts up by about 200 MB over 17 pages | Restart the scanner regularly |
 | homr gives every note an image position: rough vertically, and sometimes halfway to the next note sideways | Mark a vertical band, not single notes, and line it up with the printed note heads |
