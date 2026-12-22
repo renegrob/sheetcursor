@@ -39,9 +39,13 @@ def profile():
 
 
 def test_first_visit_gets_threads_after_one_reload():
-    r = drive.run("pages=taint-p2-scan.png")
+    servers = []
+    r = drive.run("pages=taint-p2-scan.png", before=servers.append)
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 1)
     assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
+    # Chrome stops a service worker that needs over 5 minutes to answer, so large files must not go through it
+    large = {name for name in servers[0].requested if (drive.SITE / name).stat().st_size > 12_000_000}
+    assert len(large) == 5 and large <= servers[0].direct
 
 
 def test_without_service_worker_scans_on_one_thread():
@@ -57,10 +61,17 @@ def test_works_offline_after_one_scan(profile):
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 0)
 
 
-def test_cut_off_download_is_not_kept(profile):
-    first = drive.run("pages=taint-p2-scan.png", profile=profile, before=lambda s: s.truncate("models/numbers_v1.onnx"))
+def test_only_a_cut_off_download_is_repeated(profile):
+    servers, cut = [], "models/numbers_v1.onnx"
+
+    def cut_off(server):
+        servers.append(server)
+        server.truncate(cut)
+    first = drive.run("pages=taint-p2-scan.png", profile=profile, before=cut_off)
     assert first["pages"][0]["error"]
-    assert drive.run("pages=taint-p2-scan.png", profile=profile)["pages"][0]["error"] is None
+    assert drive.run("pages=taint-p2-scan.png", profile=profile, before=servers.append)["pages"][0]["error"] is None
+    again = servers[0].requested & servers[1].requested
+    assert again == {"index.html", "version.js", "sw.js", cut}  # the first three are always checked for a new version
 
 
 def test_new_version_replaces_all_cached_files(profile):

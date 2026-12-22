@@ -20,6 +20,10 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         name = path.removeprefix(PREFIX) or "index.html"
         file = SITE / name
+        if file.is_file():
+            self.server.requested.add(name)
+            if "X-Direct" in self.headers:
+                self.server.direct.add(name)
         body = self.server.replaced.get(name, file.read_bytes() if file.is_file() else None)
         if body is None or not path.startswith(PREFIX):
             return self.send_error(404)
@@ -43,6 +47,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, port: int = 0, headers: bool = False):
         super().__init__(("127.0.0.1", port), Handler)
         self.isolate, self.replaced, self.cut = headers, {}, set()
+        self.requested, self.direct = set(), set()  # files; direct: asked for by the scan worker itself
         self.url = f"http://127.0.0.1:{self.server_port}{PREFIX}"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 

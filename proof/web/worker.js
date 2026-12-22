@@ -1,12 +1,25 @@
 const now = () => performance.now(), log = m => postMessage({log: m});
 const buf = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.arrayBuffer(); };
+// Large files: Chrome stops a service worker that needs over 5 minutes to answer, which breaks slow downloads. So this worker downloads
+// and stores them itself, in the service worker's cache. X-Direct tells the service worker to stay out of it.
+const large = async (url, version) => {
+  const cache = await self.caches?.open("proof-" + version).catch(() => null), kept = await cache?.match(url);
+  if (kept) return kept.arrayBuffer();
+  const r = await fetch(url, {cache: "no-cache", headers: {"X-Direct": "1"}}); if (r.status !== 200) throw new Error(`${r.status} ${url}`);
+  const bytes = await r.arrayBuffer(), length = r.headers.get("Content-Length");
+  // a compressed response gives its compressed length, so that one can't be compared
+  if (length && !r.headers.has("Content-Encoding") && +length !== bytes.byteLength) throw new Error(`${url} is incomplete`);
+  await cache?.put(url, new Response(bytes)).catch(e => console.warn(`Not kept for offline use: ${url}`, e));
+  return bytes;
+};
 onmessage = async ({data: q}) => {
   try { postMessage({done: await main(q)}); } catch (e) { postMessage({done: {error: String(e?.stack || e)}}); }
 };
-async function main({ep = "webgpu", threads = 4, pages, dispose}) {
+async function main({ep = "webgpu", threads = 4, pages, dispose, version}) {
   const out = {ep, threads: +threads, isolated: crossOriginIsolated, dispose: !!dispose, pages: []}, t0 = now();
   const [ort, {loadPyodide}] = await Promise.all([import(ep === "webgpu" ? "./ort/ort.webgpu.min.mjs" : "./ort/ort.wasm.min.mjs"), import("./vendor/pyodide.mjs")]);
   ort.env.wasm.numThreads = +threads; ort.env.logLevel = "error";
+  ort.env.wasm.wasmBinary = await large(ep === "webgpu" ? "ort/ort-wasm-simd-threaded.asyncify.wasm" : "ort/ort-wasm-simd-threaded.wasm", version);
   const py = await loadPyodide({indexURL: "./vendor/"}); out.pyodide_ms = Math.round(now() - t0);
   py.setStdout({batched: () => {}}); py.setStderr({batched: () => {}});
   let t = now(); await py.loadPackage(["numpy", "opencv-python", "pillow", "typing-extensions"], {messageCallback() {}}); out.packages_ms = Math.round(now() - t);
@@ -16,7 +29,7 @@ async function main({ep = "webgpu", threads = 4, pages, dispose}) {
   const sessions = {}; let model = {};
   const add = (k, ms) => { const m = model[k] ??= {ms: 0, calls: 0}; m.ms += ms; m.calls++; };
   const provider = file => /segnet|encoder/.test(file) ? ep : "wasm";
-  const session = async file => sessions[file] ??= await ort.InferenceSession.create(new Uint8Array(await buf(`models/${file}`)), {executionProviders: [provider(file)]});
+  const session = async file => sessions[file] ??= await ort.InferenceSession.create(new Uint8Array(await large(`models/${file}`, version)), {executionProviders: [provider(file)]});
   self.runModel = async (file, args) => {
     const s = await session(file), t = now(), feed = {};
     for (const [k, type, data, dims] of args) feed[k] = new ort.Tensor(type, data, dims);

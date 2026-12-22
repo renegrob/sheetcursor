@@ -43,5 +43,6 @@ self.addEventListener("install", event => { self.skipWaiting(); event.waitUntil(
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(names =>
   Promise.all(names.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n))))));
 self.addEventListener("fetch", event => {
+  if (event.request.headers.has("X-Direct")) return;  // the scan worker downloads and stores large files itself
   if (event.request.method === "GET" && new URL(event.request.url).origin === location.origin) event.respondWith(answer(event));
 });

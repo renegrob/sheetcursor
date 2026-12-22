@@ -33,7 +33,7 @@ function scan(pages, threads) {
     const worker = new Worker("worker.js", {type: "module"});
     worker.onerror = e => done({error: `Worker: ${e.message || "could not be loaded"}`});
     worker.onmessage = ({data}) => data.done ? done(data.done) : show("log", data.log);
-    worker.postMessage({ep: "wasm", threads, pages});
+    worker.postMessage({ep: "wasm", threads, pages, version: VERSION});
   });
 }
 
