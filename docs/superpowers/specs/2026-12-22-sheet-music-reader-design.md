@@ -104,7 +104,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   speed 60%   loop   left|both|right   voice  keyboard  sound
+  |<  play  >|   bar 1   ♩ = 70 --o--   loop   left|both|right   voice  keyboard  sound
 ```
 
 - **Show or hide:** the keyboard and the voice each have their own switch. There is no separate basic or advanced mode.
@@ -112,7 +112,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
 - **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
   **(proposal)**.
-- **Play** at 25-150% of the tempo, sound on or off, looping between two chosen measures.
+- **Play** at 30-200 beats per minute, sound on or off, looping between two chosen measures.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** scientific (G4) or plain (G) **(proposal: plain by default, as in your example)**. Sharps and flats
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) are a setting **(proposal)**.
@@ -135,8 +135,9 @@ controls.
 - The controls use common icons, with a word beside the less obvious ones where there is room, and always a tooltip and
   a name for screen readers.
 - Hands is a choice of three: left, both, right. Sound is a speaker that turns into a crossed-out one.
-- The speed slider always shows a metronome and the word "Speed", and never sits beside the speaker, where it would look
-  like a volume control.
+- Tempo is written as on sheet music, "♩ = 70", next to a metronome icon and its slider, without a percentage or the
+  word "Speed". The note is the beat of the piece: a dotted quarter in 6/8, for example **(proposal)**. The slider never
+  sits beside the speaker, where it would look like a volume control.
 - Edit, "page checked" and settings (note names, playing order) are in the top bar.
 - The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow screen they
   are stacked, right above left, as on the sheet.
