@@ -104,7 +104,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   mute  speed 60%   loop   left|both|right   voice  keyboard
+  |<  play  >|   bar 1   speed 60%   loop   left|both|right   voice  keyboard  sound
 ```
 
 - **Show or hide:** the keyboard and the voice each have their own switch. There is no separate basic or advanced mode.
@@ -135,6 +135,8 @@ controls.
 - The controls use common icons, with a word beside the less obvious ones where there is room, and always a tooltip and
   a name for screen readers.
 - Hands is a choice of three: left, both, right. Sound is a speaker that turns into a crossed-out one.
+- The speed slider always shows a metronome and the word "Speed", and never sits beside the speaker, where it would look
+  like a volume control.
 - Edit, "page checked" and settings (note names, playing order) are in the top bar.
 - The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow screen they
   are stacked, right above left, as on the sheet.
