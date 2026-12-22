@@ -312,6 +312,7 @@ GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8).
   119 s with 688 MB. That is about twice the time of a sample page, and nothing crashed. The screen was kept on.
 - A scan of one page in airplane mode worked too, on the user's word; no figures were noted.
 - Not tried yet: other phones, a tablet, Safari.
-- A plain picture field opened only the gallery on this phone, not the camera. The page now has a second button that asks for
-  the camera; it hasn't been tried on a phone yet.
+- A plain picture field opened only the gallery on this phone, not the camera. Version b8be246b0900
+  has a second button that opens the camera, and it works on this phone: a new photo of the private piano page, which didn't
+  fill the picture, gave 470 notes again, in 117 s with 688 MB. Only the number was compared.
 - Version 5950f9a08bb3 didn't keep the screen on, so a phone's screen lock could get in the way of a longer scan. The next one does.

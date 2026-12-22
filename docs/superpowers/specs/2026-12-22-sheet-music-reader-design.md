@@ -353,7 +353,9 @@ become an optional download later.
 Runs in its own Web Worker, so the screen never freezes. Its interface is: start, scan one image, report progress,
 stop. This boundary is what keeps approach B possible.
 
-- PDF pages are rendered at 200 dpi, as in the tests. Photos are used as they are.
+- PDF pages are rendered at 200 dpi, as in the tests, one after the other, and join the list of pictures. Pictures and PDFs
+  can be mixed. A locked or damaged PDF is named as such in the window. PDF.js loads with the first PDF; the parts we need,
+  with its fonts and image decoders, are about 4 MB. Photos are used as they are.
 - With a usable GPU, image models run on WebGPU and the decoder on WASM. Otherwise everything runs on WASM.
   "Usable" means that a trial run of a real model gave the right result, not just that the browser reports a GPU.
 - One page at a time. The worker restarts after every 10 pages **(proposal)**.
