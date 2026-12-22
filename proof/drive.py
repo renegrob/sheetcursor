@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
             name, folder = name.partition("/")[2], SITE / server.built
         elif not path.startswith(PREFIX) or name.startswith(f"{server.built}/"):
             return name, None
-        if not (folder / name).is_file():
+        if name not in server.replaced and not (folder / name).is_file():
             return name, None
         server.requested.add(name)
         if "X-Direct" in self.headers:
@@ -68,6 +68,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.built = self.version = built_version()
         self.isolate, self.replaced, self.cut = headers, {}, set()
+        self.kill_at = None
         self.requested, self.direct = set(), set()  # files; direct: asked for by the scan worker itself
         self.url = f"http://127.0.0.1:{self.server_port}{PREFIX}"
         threading.Thread(target=self.serve_forever, daemon=True).start()
@@ -80,7 +81,7 @@ class Server(ThreadingHTTPServer):
         self.server_close()
 
     def replace(self, name: str, body: bytes | None) -> None:
-        """Serve this instead of the file; None makes it missing."""
+        """Serve this as the file, which need not exist in the site; None makes it missing."""
         self.replaced[name] = body
 
     def set_version(self, version: str) -> None:
@@ -90,6 +91,10 @@ class Server(ThreadingHTTPServer):
     def truncate(self, name: str) -> None:
         """Break off the download of this file halfway."""
         self.cut.add(name)
+
+    def kill_tab_after(self, status: str) -> None:
+        """Kill the tab, as a tablet short of memory does, once the page's status line contains this text."""
+        self.kill_at = status
 
 
 class Chrome:
@@ -142,6 +147,10 @@ class Chrome:
             return None
         return answer["result"].get("value")
 
+    def kill_tab(self) -> None:
+        """Crash the page's process. A killed page can't answer, so this doesn't wait."""
+        os.write(self.to_chrome, json.dumps({"id": 0, "method": "Page.crash", **self.session}).encode() + b"\0")
+
     def close(self) -> None:
         """End Chrome the normal way, so that it saves the profile."""
         try:
@@ -155,19 +164,34 @@ class Chrome:
         os.close(self.from_chrome)
 
 
+def wait_for_report(chrome: Chrome, limit: int, kill_at: str | None) -> dict:
+    end = time.monotonic() + limit
+    while (report := chrome.evaluate("self.report")) is None:
+        if kill_at and kill_at in (chrome.evaluate("document.getElementById('status')?.textContent") or "").lower():
+            chrome.kill_tab()
+            return {}
+        if time.monotonic() > end:
+            raise TimeoutError(f"No report after {limit} s. The page shows:\n"
+                               f"{chrome.evaluate('document.body?.innerText')}")
+        time.sleep(0.25)
+    return report
+
+
 def run(query: str, *, headers: bool = False, profile: Path | None = None, before=None, limit: int = 180,
-        base_url: str | None = None, quota: int | None = None, inspect: str | None = None) -> dict:
+        base_url: str | None = None, quota: int | None = None, act: str | None = None,
+        inspect: str | None = None) -> dict:
     """Open the page with this query and wait for its report.
 
     `before(server)` can change or stop the server first. `base_url` opens a published site instead of a local
-    server. `quota` limits the storage of the site, in bytes. The value of the JavaScript expression `inspect`
-    is added to the report as "inspected". Runs with the same `profile` are visits to the same address by the same
-    browser.
+    server. `quota` limits the storage of the site, in bytes. The JavaScript `act` does what a person would do once
+    the page is ready; it has to start a scan, whose report is then the one returned. The value of the JavaScript
+    expression `inspect` is added to the report as "inspected". Runs with the same `profile` are visits to the same
+    address by the same browser. The report is empty if `kill_tab_after` ended the page.
     """
     if profile is None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             return run(query, headers=headers, profile=Path(folder), before=before, limit=limit, base_url=base_url,
-                       quota=quota, inspect=inspect)
+                       quota=quota, act=act, inspect=inspect)
     server = None
     if base_url is None:
         port = profile / "port"  # what a browser stores belongs to one address, port included
@@ -183,12 +207,10 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
         if quota is not None:
             chrome.call("Storage.overrideQuotaForOrigin", origin=base_url.removesuffix(PREFIX), quotaSize=quota)
         chrome.call("Page.navigate", url=f"{base_url}?{query}")
-        end = time.monotonic() + limit
-        while (report := chrome.evaluate("self.report")) is None:
-            if time.monotonic() > end:
-                raise TimeoutError(f"No report after {limit} s. The page shows:\n"
-                                   f"{chrome.evaluate('document.body?.innerText')}")
-            time.sleep(0.25)
+        report = wait_for_report(chrome, limit, server and server.kill_at)
+        if act and report:
+            chrome.evaluate(act)
+            report = wait_for_report(chrome, limit, server and server.kill_at)
         if inspect:
             report["inspected"] = chrome.evaluate(inspect)
         return report
