@@ -113,6 +113,17 @@ def test_credits_carry_the_required_acknowledgements(site):
             "All rights reserved.") in text
 
 
+def test_credits_say_that_ffmpeg_is_statically_linked(site):
+    # LGPL 2.1 section 6 asks for a prominent notice: a paragraph of its own, not a list item
+    text = (site / "credits.html").read_text()
+    notice = next((p for p in re.findall(r"<p[ >].*?</p>", text, re.S) if "statically linked" in p), "")
+    for part in ("FFmpeg 4.4.1", "cv2", "GNU Lesser General Public License, version 2.1 or later", "relink",
+                 "Copyright (c) the FFmpeg developers", 'href="licenses/ffmpeg-LGPL.txt"',
+                 "FFmpeg/tree/n4.4.1", "opencv-python-4.11.0.86.tar.gz", "314-20260911/packages/libffmpeg",
+                 "314-20260911/packages/opencv-python", "emscripten/tree/5.0.3"):
+        assert part in notice, part
+
+
 def test_licence_links_stay_on_the_site(site):
     links = re.findall(r'href="(https?://[^"]+)"', (site / "credits.html").read_text())
     assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain|copying|copyright|/licen[cs]es?($|/|\.)", link)]

@@ -9,6 +9,14 @@
 <p>homr model weights by the homr contributors, https://github.com/liebharc/homr, licensed under CC BY-SA 4.0</p>
 <p>This test page is part of SheetCursor, licensed under AGPL-3.0 (see <a href="licenses/homr-LICENSE">homr-LICENSE</a>).
 Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://github.com/renegrob/sheetcursor</a>.</p>
+<h2>FFmpeg (LGPL)</h2>
+<p><b>FFmpeg 4.4.1 is statically linked into OpenCV's cv2 module in the OpenCV package this page ships.</b>
+Copyright (c) the FFmpeg developers. It is covered by the GNU Lesser General Public License, version 2.1 or later
+(<a href="licenses/ffmpeg-LGPL.txt">licence text</a>). You may modify FFmpeg and relink cv2 with your version. To rebuild
+cv2 you need the <a href="https://github.com/FFmpeg/FFmpeg/tree/n4.4.1">FFmpeg n4.4.1 source</a>, the
+<a href="https://files.pythonhosted.org/packages/17/06/68c27a523103dad5837dc5b87e71285280c4f098c60e4fe8a8db6486ab09/opencv-python-4.11.0.86.tar.gz">opencv-python 4.11.0.86 source</a>, the pyodide-recipes 314-20260911 recipes for
+<a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/libffmpeg">libffmpeg</a> and <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages/opencv-python">opencv-python</a>, and
+<a href="https://github.com/emscripten-core/emscripten/tree/5.0.3">Emscripten 5.0.3</a>.</p>
 <h2>What this page ships</h2>
 <ul>
 <li><b><a href="https://github.com/liebharc/homr">homr</a></b>: the scanner, unmodified at commit 36cd065, shipped as <a href="vendor/homr_src.zip">homr_src.zip</a>. Licence: AGPL-3.0 with the homr app permission. Text: <a href="licenses/homr-LICENSE">homr-LICENSE</a>, <a href="licenses/homr-LICENSE_EXCEPTION.md">homr-LICENSE_EXCEPTION.md</a></li>
@@ -48,7 +56,9 @@ Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://
 <li><b><a href="https://github.com/numpy/numpy">NumPy 2.4.6</a></b>. Licence: BSD-3-Clause, with bundled parts under 0BSD, MIT, Zlib and CC0-1.0. Text: <a href="licenses/numpy.txt">numpy.txt</a></li>
 <li><b><a href="https://github.com/opencv/opencv-python">OpenCV 4.11.0</a></b>: with its Python package. Licence: Apache-2.0 (package: MIT). Text: <a href="licenses/opencv_python.txt">opencv_python.txt</a>
 <ul>
-<li>FFmpeg 4.4.1 (<a href="https://github.com/FFmpeg/FFmpeg/tree/n4.4.1">source</a>, <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages">build recipes</a>): LGPL-2.1-or-later, <a href="licenses/ffmpeg-LGPL.txt">ffmpeg-LGPL.txt</a>, <a href="licenses/ffmpeg-LICENSE.txt">ffmpeg-LICENSE.txt</a></li>
+<li>Built into its cv2 module. OpenCV's own third-party file also covers upstream's desktop wheels, so it names
+libraries that are not in this build.</li>
+<li>FFmpeg 4.4.1 (see above): LGPL-2.1-or-later, <a href="licenses/ffmpeg-LGPL.txt">ffmpeg-LGPL.txt</a>, <a href="licenses/ffmpeg-LICENSE.txt">ffmpeg-LICENSE.txt</a></li>
 <li>libjpeg 9f: IJG licence, <a href="licenses/libjpeg.txt">libjpeg.txt</a></li>
 <li>libpng 1.6.55: libpng licence, <a href="licenses/libpng.txt">libpng.txt</a></li>
 <li>libtiff 4.4.0: libtiff licence, <a href="licenses/libtiff.txt">libtiff.txt</a></li>
@@ -61,6 +71,7 @@ Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://
 </ul></li>
 <li><b><a href="https://github.com/python-pillow/Pillow">Pillow 12.2.0</a></b>. Licence: MIT-CMU. Text: <a href="licenses/pillow.txt">pillow.txt</a>
 <ul>
+<li>Built into its modules:</li>
 <li>libjpeg 9f: IJG licence, <a href="licenses/libjpeg.txt">libjpeg.txt</a></li>
 <li>FreeType 2.13.3: FreeType licence, <a href="licenses/freetype-FTL.txt">freetype-FTL.txt</a>, <a href="licenses/freetype.txt">freetype.txt</a></li>
 <li>libtiff 4.4.0: libtiff licence, <a href="licenses/libtiff.txt">libtiff.txt</a></li>
