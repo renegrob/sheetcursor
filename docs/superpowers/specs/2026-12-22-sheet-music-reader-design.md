@@ -138,6 +138,13 @@ practice, because the app can't tell by itself whether a pitch is right.
 Each piece shows **"not backed up"** when it has changed since its last export. **Export everything** saves the whole
 library in one go. After a scan or a round of corrections, the app suggests a backup once, without blocking.
 
+### The built-in example
+
+The library starts with one piece: the first part of Beethoven's "Für Elise", on one page and without the repeats. Its notes are
+already checked, so stepping, playback, the keyboard and the downloads can be tried at once, before the scanner has been
+downloaded. It can be deleted like any other piece. The notes come from the Mutopia Project's edition, which its
+typesetter placed in the public domain. The page is our own drawing, made with Verovio by `examples/fuer_elise.py`.
+
 ### Practice
 
 ```
@@ -306,7 +313,8 @@ These decide whether practice feels right, so they are fixed here:
    piece **(proposal)**.
 
 12. The **metronome** clicks on the beat of the time signature, a dotted quarter in 6/8, and counts anew at the start of
-   each measure. A short first measure counts towards its end, so its last beat leads into the next measure. Clicks and
+   each measure. A short first measure counts towards its end, so its last beat leads into the next measure. It has the
+   number 0, so that measure numbers match the printed ones, and MusicXML marks it as an upbeat. Clicks and
    notes are planned on the same audio clock, a little ahead, so the beat stays even through rests, long notes and loops
    **(proposal)**.
 
@@ -428,6 +436,8 @@ README. Each entry has the name, a link, the licence and the licence text. The l
 - the work homr builds on: oemer, Polyphonic-TrOMR and relieur
 - Pyodide and the Python packages it loads (NumPy, OpenCV, Pillow, typing-extensions)
 - ONNX Runtime Web, PDF.js, Svelte, the service-worker script, and any other library that ships with the app
+- the example piece: "Für Elise", from the Mutopia Project, typeset by Stelios Samelis, public domain; page drawn with
+  Verovio (LGPL-3.0, not shipped), whose music font Leipzig is under the SIL Open Font License
 - the sample pages, if any are included: sheet-music-photos
 
 The JavaScript part of the list is generated at build time, and the build fails if a shipped library has no licence
