@@ -1,9 +1,12 @@
 """The test page in a real browser. Needs google-chrome and a built proof/site."""
+import io
+import json
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 import drive
 from conftest import PROOF
@@ -41,7 +44,20 @@ def size(name):
 
 
 def fake_worker(result):
-    return f'onmessage = () => postMessage({{done: {{pages: [{{xml: "{result}"}}]}}}});'.encode()
+    return f'onmessage = () => postMessage({{done: {{xml: "{result}"}}}});'.encode()
+
+
+def choose_photo(source):
+    """What a person does to scan a photo of their own: here, a file made from an address or a text."""
+    return f"""(async () => {{
+        const files = new DataTransfer(), input = document.querySelector("input[type=file]");
+        files.items.add(new File([{source}], "private name.png", {{type: "image/png"}}));
+        input.files = files.files;
+        input.dispatchEvent(new Event("change"));
+    }})()"""
+
+
+SAMPLE_AS_BLOB = f'await (await fetch("{drive.built_version()}/images/taint-p2-scan.png")).blob()'
 
 
 @pytest.fixture
@@ -54,7 +70,9 @@ def test_first_visit_gets_threads_after_one_reload():
     servers = []
     r = drive.run("pages=taint-p2-scan.png", before=servers.append)
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 1)
-    assert notes(r["pages"][0]["xml"]) == notes(STORED["taint-p2-scan"])
+    page = r["pages"][0]
+    assert notes(page["xml"]) == notes(STORED["taint-p2-scan"])
+    assert page["wasm_mb"] > 100
     # Chrome stops a service worker that needs over 5 minutes to answer, so large files must not go through it
     large = {name for name in servers[0].requested if size(name) > 12_000_000}
     assert len(large) == 5 and large <= servers[0].direct
@@ -134,10 +152,11 @@ def test_old_start_page_whose_files_are_gone_says_so():
 def test_blocked_site_data_still_gives_a_report(profile):
     (profile / "Default").mkdir()
     (profile / "Default/Preferences").write_text('{"profile": {"default_content_setting_values": {"cookies": 2}}}')
-    r = drive.run("pages=taint-p2-scan.png", profile=profile,
+    r = drive.run("pages=taint-p2-scan.png&fakegpu=wrong", profile=profile,
                   inspect="(() => { try { return typeof sessionStorage; } catch (e) { return e.name; } })()")
     assert r["inspected"] == "SecurityError"
     assert (r["threads"], r["reloads"], r["caches"], r["pages"][0]["error"]) == (1, 0, [], None)
+    assert r["gpu"]["trial"] == "none"  # a crash of the trial could not be remembered, so there is none
 
 
 def test_page_without_secure_context_still_gives_a_report(monkeypatch):
@@ -191,3 +210,59 @@ def test_opens_a_site_that_is_already_served():
         assert drive.run("pages=", base_url=server.url)["reloads"] == 1
     finally:
         server.stop()
+
+
+def test_gpu_that_gives_wrong_results_is_not_used():
+    r = drive.run("pages=taint-p2-scan.png&fakegpu=wrong")
+    assert r["gpu"]["adapter"] and r["gpu"]["trial"] == "failed" and r["gpu"]["agree"] < 0.995
+    assert r["mode"] == "wasm" and r["pages"][0]["error"] is None
+
+
+def test_reopening_after_a_killed_tab_waits(profile):
+    drive.run("pages=taint-p2-scan.png", profile=profile, before=lambda s: s.kill_tab_after("scanning"))
+    r = drive.run("pages=taint-p2-scan.png", profile=profile, inspect="document.body.innerText")
+    assert r["crash"] == {"page": "taint-p2-scan.png", "mode": "wasm"} and r["pages"] == []
+    assert r["message"] in r["inspected"] and "taint-p2-scan.png" in r["message"]
+    assert drive.run("", profile=profile)["crash"] is None
+
+
+def test_gpu_trial_that_killed_the_tab_is_not_repeated(profile):
+    drive.run("pages=x&fakegpu=wrong", profile=profile, before=lambda s: s.kill_tab_after("checking"))
+    for crash in ({"page": "GPU check", "mode": "gpu"}, None):
+        r = drive.run("fakegpu=wrong", profile=profile)
+        assert (r["crash"], r["gpu"]["trial"], r["mode"]) == (crash, "failed", "wasm")
+
+
+def test_large_photo_leaves_page_usable():
+    big = io.BytesIO()
+    photo = Image.open(drive.SITE / drive.built_version() / "images/gallagher-p1-photo.jpg")
+    photo.resize((4000, 5600)).save(big, "JPEG")
+    r = drive.run("pages=big-photo.jpg,taint-p2-scan.png",
+                  before=lambda s: s.replace("images/big-photo.jpg", big.getvalue()))
+    assert r["pages"][0]["xml"] or r["pages"][0]["error"]
+    assert r["pages"][1]["error"] is None
+
+
+def test_missing_jspi_is_explained():
+    r = drive.run("pages=taint-p2-scan.png&nojspi=1", inspect="document.body.innerText")
+    assert r["jspi"] is False and r["pages"] == []
+    assert "JSPI" in r["message"] and r["message"] in r["inspected"]
+
+
+def test_own_photo_is_scanned_without_its_name_in_the_report(profile):
+    r = drive.run("", profile=profile, act=choose_photo(SAMPLE_AS_BLOB), inspect="document.body.innerText")
+    page = r["pages"][0]
+    assert page["page"] == "own photo" and notes(page["xml"]) == notes(STORED["taint-p2-scan"])
+    assert f"own photo: {page['notes']} notes" in r["inspected"]
+    assert "private name" not in json.dumps(r)
+
+
+def test_unreadable_own_photo_is_reported():
+    r = drive.run("", act=choose_photo('"not a picture"'), inspect="document.body.innerText")
+    assert r["pages"][0]["error"] and "own photo: could not be read" in r["inspected"]
+
+
+def test_opening_the_page_does_not_start_the_large_download():
+    servers = []
+    r = drive.run("", before=servers.append)
+    assert r["pages"] == [] and not [name for name in servers[0].requested if size(name) > 1_000_000]

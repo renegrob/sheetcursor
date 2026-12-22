@@ -22,17 +22,27 @@ The page needs `proof/site`, built as above. Build it again after every change i
 
     python -c "import sys; sys.path.insert(0, 'proof'); import drive; print(drive.Server(8000).url); input('Enter stops')"
 
-Open the printed address with `?pages=taint-p2-scan.png` added. `pages` takes one or more files from `proof/web/images`,
-separated by commas. With `&nosw=1` the page does not start its service worker and scans on one thread, but only in a
+Open the printed address and press one of the scan buttons; nothing large is downloaded before that. "Scan my own photo"
+reads a picture on the device; it is not sent or stored, and the report calls it "own photo". To start a scan with the
+address, add `?pages=taint-p2-scan.png`. `pages` takes one or more files from the site's `images` folder, separated by
+commas. With `&nosw=1` the page does not start its service worker and scans on one thread, but only in a
 browser that has not installed it on an earlier visit: use a private window, or clear the site data first.
 
 GitHub Pages can't send the headers that threads need, so a service worker (`proof/web/sw.js`) adds them. It also keeps
 the files a scan needs, so the next scan works offline. The first visit reloads the page once.
+With "automatic", the page first tries the GPU on a small piece of a page and uses it only if at least 99.5% of the
+result equals the one without GPU. It remembers the answer until the next version. While it scans, the page keeps a note
+in the browser. If the tab gets killed, the next visit finds the note, says so and waits, even with `pages`.
+
+Two parameters are only for the tests: `fakegpu=wrong` pretends there is a GPU that gives wrong results, and `nojspi=1`
+pretends the browser lacks JSPI, which the scan needs. The tests run without a GPU. To give headless Chrome a real one on
+Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`.
+
 Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
-    python -m pytest proof/tests/test_page.py       # needs google-chrome; about 9 minutes
-    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" |
-        xargs -P5 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 2 minutes
+    python -m pytest proof/tests/test_page.py       # needs google-chrome; about 13 minutes
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo" own_photo |
+        xargs -P8 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 3 minutes
 
 ## Running the step 0 code
 

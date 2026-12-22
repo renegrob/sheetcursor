@@ -3,15 +3,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SheetCursor scan test</title>
+<style>
+  body { font: 1.125rem/1.5 system-ui, sans-serif; color: #1c1c1c; background: #fff; max-width: 42rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: .5rem 0; }
+  h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
+  button, select { font: inherit; min-height: 3.25rem; padding: .5rem 1.25rem; border: 1px solid #1f5f8b; border-radius: .5rem; background: #fff; color: #17496b; }
+  .scan button { background: #1f5f8b; color: #fff; }
+  button:disabled, select:disabled { opacity: .45; }
+  .scan { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0; }
+  #message, #status, #result { white-space: pre-wrap; overflow-wrap: anywhere; }
+  #message { padding: .75rem 1rem; border-left: .3rem solid #b35c00; background: #fff4e5; }
+  #message:empty, #status:empty { display: none; }
+  #status { font-weight: 600; }
+  #result { font: inherit; margin: 0 0 1rem; }
+  details { margin-top: 1rem; }
+  summary { padding: .75rem 0; }
+  #log { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; }
+  @media (max-width: 30rem) { .scan button { width: 100%; } }
+</style>
 <h1>SheetCursor scan test</h1>
-<pre id="log"></pre>
+<p>This page tests whether your device can read sheet music on its own. Your photos stay on this device.</p>
+<p id="download">Downloads about 184 MB. Use Wi-Fi.</p>
+<p id="message" role="alert"></p>
+<div class="scan">
+  <button id="scan-1" disabled>Scan 1 page</button>
+  <button id="scan-5" disabled>Scan 5 pages</button>
+  <button id="scan-own" disabled>Scan my own photo</button>
+  <input id="photo" type="file" accept="image/*" hidden>
+</div>
+<p><label for="choice">Speed-up with the graphics chip (GPU)</label><br>
+<select id="choice" disabled>
+  <option value="auto">automatic</option>
+  <option value="wasm">no GPU</option>
+</select></p>
+<p id="status" role="status">Getting ready…</p>
+<h2>Report</h2>
 <pre id="result"></pre>
+<button id="copy" disabled>Copy report</button>
+<details><summary>Technical details</summary><pre id="log"></pre></details>
 <p><a href="credits.html">Credits and licences</a></p>
 <script type="module">
 // build_site.py puts the version here, so this page only ever starts files of its own version
 import("./__VERSION__/page.js").catch(e => {
   const error = `The page could not start: ${e}\nA new version may just be arriving. Please try again in a few minutes.`;
-  document.getElementById("result").textContent = error;
+  document.getElementById("status").textContent = "";
+  document.getElementById("message").textContent = error;
   self.report = {version: "__VERSION__", error, pages: []};
 });
 </script>
