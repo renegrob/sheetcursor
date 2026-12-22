@@ -152,6 +152,10 @@ controls.
 - The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow screen they
   are stacked, right above left, as on the sheet.
 
+The keyboard keeps its proportions: a white key is at most 1/4.5 as wide as it is long. On a wide screen it is centred
+below the sheet at about the same width, and the note rows line up with it. Where a name is too wide for a black key,
+the sharp or flat goes below it.
+
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
 
 ### Languages
@@ -267,7 +271,12 @@ Each part has one job and a small interface, so each can be tested alone.
 | Device check | Decide which features to offer | everything else |
 
 **Technology (proposal):** TypeScript, Svelte and Vite; IndexedDB for storage; PDF.js for PDFs; Web Audio for sound.
-Sound is a simple built-in tone at first, so no instrument samples add to the download.
+Sound comes from recordings that ship with the app, about 2.2 MB in all: the piano is the small version of "Upright
+Piano KW" from the FreePats project, and the metronome click is a woodblock from the Versilian Community Sample
+Library. Both are CC0. A recorded note also serves its neighbours at a slightly changed speed, each recording is trimmed
+to its first sound so that notes and clicks start together, and long bass notes repeat a part of the recording. Pausing
+lets the notes fade out quickly. Until the recordings are loaded, a simple built-in tone stands in. A larger piano could
+become an optional download later.
 
 ### Scanner
 
@@ -388,7 +397,7 @@ The app makes no promise about commercial use, which would need a closer look at
 - **Device check:** faked browser features, a GPU that fails its trial run, and one and two leftover crash notes.
 - **Library:** export and import gives back the same piece, for one piece and for everything. A damaged file, full
   storage or an interrupted save leaves the library as it was.
-- **Credits:** every shipped library has an entry, and the homr notice is present.
+- **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
   phone, Firefox and Safari.
 
