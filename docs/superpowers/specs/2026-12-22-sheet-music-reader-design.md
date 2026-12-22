@@ -139,11 +139,13 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - **Metronome:** a click on every beat while playing, higher on the first beat of each measure. It has its own switch and
   starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched
   while playing. Stepping by hand doesn't click.
-- **Sustain pedal:** its own button beside the speaker (`P`), remembered for each piece and off at first. The scanner
-  doesn't read pedal marks, so the pedal works by a rule: it is lifted and pressed again at every measure, and within a
-  measure when the bass moves to a lower note or by a step, but not within an eighth note after a change. Notes let go while it is down ring on until it is lifted; a
-  voice part is not affected. The MIDI and MusicXML downloads can
-  carry the same pedal: a checkbox beside them starts with the piece's own setting and counts for that download only. Stepping by hand doesn't use it.
+- **Sustain pedal:** its own button beside the speaker (`P`), off at first. The scanner doesn't read pedal marks, so the
+  pedal works by a rule. While it is on, a choice beside the button says when it is lifted and pressed again: "every bar"
+  or "every bar and new bass note" (the default). The second also changes within a measure when the bass moves to a lower
+  note or by a step, but not within an eighth note after a change. Both settings are remembered for each piece.
+  Notes let go while the pedal is down ring on until it is lifted; a voice part is not affected. Stepping by hand
+  doesn't use it. The MIDI and MusicXML downloads can carry the same pedal: a checkbox beside them starts with the
+  piece's own setting and counts for that download only.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
   the keyboard show only the letter, since their place already tells the octave. Sharps and flats
