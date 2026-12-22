@@ -267,7 +267,7 @@ stop. This boundary is what keeps approach B possible.
 - Lines each step up with the printed notes. homr's own positions are estimates, and one can lie between two notes. The
   scanner groups the note heads that homr locates into columns and matches the steps to them in order, from left to
   right. A step with no column found keeps homr's position. All notes of a step share one position, so showing or hiding
-  a hand or the voice never moves the band. On the mock-up's page this put all 58 steps on their notes; other pages are
+  a hand or the voice never moves the band. On the mock-up's page this put all 57 steps on their notes; other pages are
   not checked yet, and homr finds note heads less reliably in poor photos.
 - Passes on the heights of the note heads that homr locates, for the "check this note" marks. The limit is set from
   test pages with such notes, low and high; so far only low ones were measured.
