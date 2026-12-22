@@ -12,20 +12,68 @@ Its source code is at <a href="https://github.com/renegrob/sheetcursor">https://
 <h2>What this page ships</h2>
 <ul>
 <li><b><a href="https://github.com/liebharc/homr">homr</a></b>: the scanner, unmodified at commit 36cd065, shipped as <a href="vendor/homr_src.zip">homr_src.zip</a>. Licence: AGPL-3.0 with the homr app permission. Text: <a href="licenses/homr-LICENSE">homr-LICENSE</a>, <a href="licenses/homr-LICENSE_EXCEPTION.md">homr-LICENSE_EXCEPTION.md</a></li>
-<li><b><a href="https://github.com/liebharc/homr/releases/tag/onnx_checkpoints">homr model weights</a></b>: the models; the decoder is repackaged as a loop, with unchanged weights. Licence: CC BY-SA 4.0. Text: <a href="licenses/homr-LICENSE_WEIGHTS.md">homr-LICENSE_WEIGHTS.md</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">full text</a></li>
+<li><b><a href="https://github.com/liebharc/homr/releases/tag/onnx_checkpoints">homr model weights</a></b>: the models; the decoder is repackaged as a loop, with unchanged weights. Licence: CC BY-SA 4.0. Text: <a href="licenses/homr-LICENSE_WEIGHTS.md">homr-LICENSE_WEIGHTS.md</a>, <a href="licenses/cc-by-sa-4.0.txt">full text</a></li>
 <li><b><a href="https://github.com/BreezeWhite/oemer">oemer</a></b>: homr's segmentation model is adapted from it. Licence: MIT. Text: <a href="licenses/oemer.txt">oemer.txt</a></li>
 <li><b><a href="https://github.com/NetEase/Polyphonic-TrOMR">Polyphonic-TrOMR</a></b>: homr's symbol recognition is based on it. Licence: Apache-2.0. Text: <a href="licenses/polyphonic-tromr.txt">polyphonic-tromr.txt</a></li>
 <li><b><a href="https://github.com/papoteur-mga/relieur">relieur</a></b>: part of homr is based on it. Licence: Apache-2.0. Text: <a href="licenses/relieur.txt">relieur.txt</a></li>
-<li><b><a href="https://github.com/pyodide/pyodide/tree/314.0.8">Pyodide 314.0.8</a></b>: Python in the browser. Licence: MPL-2.0. Text: <a href="licenses/pyodide.txt">pyodide.txt</a></li>
-<li><b><a href="https://github.com/python/cpython/tree/v3.14.2">CPython 3.14</a></b>: the Python interpreter and standard library inside Pyodide. Licence: PSF-2.0. Text: <a href="licenses/cpython.txt">cpython.txt</a></li>
-<li><b><a href="https://github.com/emscripten-core/emscripten">Emscripten</a></b>: the runtime code of the WebAssembly builds. Licence: MIT or NCSA. Text: <a href="licenses/emscripten.txt">emscripten.txt</a></li>
+<li><b><a href="https://github.com/pyodide/pyodide/tree/314.0.8">Pyodide 314.0.8</a></b>: Python in the browser. Licence: MPL-2.0. Text: <a href="licenses/pyodide.txt">pyodide.txt</a>
+<ul>
+<li>Built into its core, besides CPython and Emscripten below:</li>
+<li>libffi: MIT, <a href="licenses/libffi.txt">libffi.txt</a></li>
+<li>hiwire: MPL-2.0, <a href="licenses/hiwire.txt">hiwire.txt</a></li>
+<li>zlib 1.3.1: zlib licence, <a href="licenses/zlib.txt">zlib.txt</a></li>
+<li>bzip2 1.0.6: bzip2 licence, <a href="licenses/bzip2.txt">bzip2.txt</a></li>
+<li>SQLite 3.39.0: public domain, <a href="licenses/sqlite.txt">sqlite.txt</a></li>
+<li>liblzma (XZ Utils 5.2.2): public domain, <a href="licenses/xz.txt">xz.txt</a></li>
+<li>Zstandard 1.5.7: BSD-3-Clause, <a href="licenses/zstd.txt">zstd.txt</a></li>
+<li>stackframe and error-stack-parser: MIT, <a href="licenses/stackframe.txt">stackframe.txt</a></li>
+</ul></li>
+<li><b><a href="https://github.com/python/cpython/tree/v3.14.2">CPython 3.14</a></b>: the Python interpreter and standard library inside Pyodide. Licence: PSF-2.0. Text: <a href="licenses/cpython.txt">cpython.txt</a>
+<ul>
+<li>Expat 2.7.3: MIT, <a href="licenses/expat.txt">expat.txt</a></li>
+<li>libmpdec: BSD-2-Clause, <a href="licenses/cpython-incorporated.txt">cpython-incorporated.txt</a></li>
+<li>HACL*: MIT, <a href="licenses/hacl.txt">hacl.txt</a></li>
+<li>Other code CPython incorporates: <a href="licenses/cpython-incorporated.txt">cpython-incorporated.txt</a></li>
+</ul></li>
+<li><b><a href="https://github.com/emscripten-core/emscripten">Emscripten</a></b>: the runtime code of the WebAssembly builds. Licence: MIT or NCSA. Text: <a href="licenses/emscripten.txt">emscripten.txt</a>
+<ul>
+<li>musl: MIT, <a href="licenses/musl.txt">musl.txt</a></li>
+<li>libc++: Apache-2.0 with LLVM exceptions, <a href="licenses/libcxx.txt">libcxx.txt</a></li>
+<li>libc++abi: Apache-2.0 with LLVM exceptions, <a href="licenses/libcxxabi.txt">libcxxabi.txt</a></li>
+<li>libunwind: Apache-2.0 with LLVM exceptions, <a href="licenses/libunwind.txt">libunwind.txt</a></li>
+<li>compiler-rt: Apache-2.0 with LLVM exceptions, <a href="licenses/compiler-rt.txt">compiler-rt.txt</a></li>
+<li>MiniLZ4: MIT, <a href="licenses/mini-lz4.txt">mini-lz4.txt</a></li>
+<li>dlmalloc: public domain</li>
+</ul></li>
 <li><b><a href="https://github.com/numpy/numpy">NumPy 2.4.6</a></b>. Licence: BSD-3-Clause, with bundled parts under 0BSD, MIT, Zlib and CC0-1.0. Text: <a href="licenses/numpy.txt">numpy.txt</a></li>
-<li><b><a href="https://github.com/opencv/opencv-python">OpenCV 4.11.0</a></b>: with its Python package. Licence: Apache-2.0 (package: MIT). Text: <a href="licenses/opencv_python.txt">opencv_python.txt</a></li>
-<li><b><a href="https://github.com/python-pillow/Pillow">Pillow 12.2.0</a></b>. Licence: MIT-CMU. Text: <a href="licenses/pillow.txt">pillow.txt</a></li>
+<li><b><a href="https://github.com/opencv/opencv-python">OpenCV 4.11.0</a></b>: with its Python package. Licence: Apache-2.0 (package: MIT). Text: <a href="licenses/opencv_python.txt">opencv_python.txt</a>
+<ul>
+<li>FFmpeg 4.4.1 (<a href="https://github.com/FFmpeg/FFmpeg/tree/n4.4.1">source</a>, <a href="https://github.com/pyodide/pyodide-recipes/tree/314-20260911/packages">build recipes</a>): LGPL-2.1-or-later, <a href="licenses/ffmpeg-LGPL.txt">ffmpeg-LGPL.txt</a>, <a href="licenses/ffmpeg-LICENSE.txt">ffmpeg-LICENSE.txt</a></li>
+<li>libjpeg 9f: IJG licence, <a href="licenses/libjpeg.txt">libjpeg.txt</a></li>
+<li>libpng 1.6.55: libpng licence, <a href="licenses/libpng.txt">libpng.txt</a></li>
+<li>libtiff 4.4.0: libtiff licence, <a href="licenses/libtiff.txt">libtiff.txt</a></li>
+<li>libwebp 1.2.2: BSD-3-Clause, <a href="licenses/libwebp.txt">libwebp.txt</a></li>
+<li>zlib 1.3.1: zlib licence, <a href="licenses/zlib.txt">zlib.txt</a></li>
+<li>Protocol Buffers: BSD-3-Clause, <a href="licenses/protobuf.txt">protobuf.txt</a></li>
+<li>FlatBuffers: Apache-2.0, <a href="licenses/flatbuffers.txt">flatbuffers.txt</a></li>
+<li>ADE 0.1.2e: Apache-2.0, <a href="licenses/ade.txt">ade.txt</a></li>
+<li>SoftFloat (Berkeley, release 3c): BSD-3-Clause, <a href="licenses/softfloat.txt">softfloat.txt</a></li>
+</ul></li>
+<li><b><a href="https://github.com/python-pillow/Pillow">Pillow 12.2.0</a></b>. Licence: MIT-CMU. Text: <a href="licenses/pillow.txt">pillow.txt</a>
+<ul>
+<li>libjpeg 9f: IJG licence, <a href="licenses/libjpeg.txt">libjpeg.txt</a></li>
+<li>FreeType 2.13.3: FreeType licence, <a href="licenses/freetype-FTL.txt">freetype-FTL.txt</a>, <a href="licenses/freetype.txt">freetype.txt</a></li>
+<li>libtiff 4.4.0: libtiff licence, <a href="licenses/libtiff.txt">libtiff.txt</a></li>
+<li>libwebp 1.2.2: BSD-3-Clause, <a href="licenses/libwebp.txt">libwebp.txt</a></li>
+<li>zlib 1.3.1: zlib licence, <a href="licenses/zlib.txt">zlib.txt</a></li>
+</ul></li>
 <li><b><a href="https://github.com/python/typing_extensions">typing_extensions 4.15.0</a></b>. Licence: PSF-2.0. Text: <a href="licenses/typing_extensions.txt">typing_extensions.txt</a></li>
-<li><b><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web 1.31.1</a></b>: runs the models. Licence: MIT. Text: <a href="licenses/onnxruntime.txt">onnxruntime.txt</a>, <a href="licenses/onnxruntime-third-party.txt">onnxruntime-third-party.txt</a></li>
-<li><b><a href="https://github.com/liebharc/sheet-music-photos">sheet-music-photos</a></b>: the five sample pages. Licence: pictures: CC0 1.0; repository code: MIT. Text: <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>, <a href="licenses/sheet-music-photos.txt">sheet-music-photos.txt</a></li>
+<li><b><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web 1.31.1</a></b>: runs the models. Licence: MIT. Text: <a href="licenses/onnxruntime.txt">onnxruntime.txt</a>, <a href="licenses/onnxruntime-third-party.txt">onnxruntime-third-party.txt</a>
+The second file covers the libraries built into it.</li>
+<li><b><a href="https://github.com/liebharc/sheet-music-photos">sheet-music-photos</a></b>: the five sample pages. Licence: pictures: CC0 1.0; repository code: MIT. Text: <a href="licenses/cc0-1.0.txt">CC0 1.0</a>, <a href="licenses/sheet-music-photos.txt">sheet-music-photos.txt</a></li>
 </ul>
+<p>This software is based in part on the work of the Independent JPEG Group.</p>
+<p>Portions of this software are copyright © 2024 The FreeType Project (www.freetype.org). All rights reserved.</p>
 <h2>Training data of the models</h2>
 <p>homr's notes on the training data and its licences: <a href="https://github.com/liebharc/homr/blob/36cd065/LICENSE_FAQ.md#model-weights">on GitHub</a>, <a href="licenses/homr-LICENSE_FAQ.md">copy</a>.</p>
 <h2>Sample pages</h2>

@@ -13,6 +13,7 @@ PROOF = Path(__file__).parent
 # what the two entry points, ort.wasm.min.mjs and ort.webgpu.min.mjs, load
 ORT_FILES = ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm",
              "ort.webgpu.min.mjs", "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]
+TIMEOUT = 60  # seconds without an answer before a download fails
 HOMR_LICENCES = ["LICENSE", "LICENSE_EXCEPTION.md", "LICENSE_WEIGHTS.md", "LICENSE_FAQ.md"]
 
 
@@ -30,7 +31,7 @@ def fetch(name: str, url: str, sha256: str, cache: Path) -> Path:
     """The pinned file, downloaded unless the cache already has it."""
     path = cache / name
     if not (path.exists() and sha256_of(path.read_bytes()) == sha256):
-        with urllib.request.urlopen(url) as response:
+        with urllib.request.urlopen(url, timeout=TIMEOUT) as response:
             data = check(name, response.read(), sha256)
         cache.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -68,6 +69,11 @@ def unpack_model(archive: Path, sha256: str, out: Path) -> None:
         (out / "models" / name).write_bytes(data)
 
 
+def extract_member(archive: Path, member: str, to: Path) -> None:
+    with tarfile.open(archive) as tar:
+        to.write_bytes(tar.extractfile(member).read())
+
+
 def copy_wheel_licences(wheel: Path, out: Path) -> None:
     """Put the licence files a wheel carries into one text per package."""
     with zipfile.ZipFile(wheel) as z:
@@ -83,13 +89,16 @@ def write_version(out: Path) -> None:
 
 
 def build(out: Path, cache: Path) -> None:
-    shutil.rmtree(out, ignore_errors=True)
+    if out.exists():
+        shutil.rmtree(out)
     shutil.copytree(PROOF / "web", out)
     for folder in ("images", "licenses", "models", "ort", "vendor"):
         (out / folder).mkdir(exist_ok=True)
     for name, pin in json.loads((PROOF / "pins.json").read_text()).items():
         path = fetch(name, pin["url"], pin["sha256"], cache)
-        if "to" in pin:
+        if "member" in pin:
+            extract_member(path, pin["member"], out / pin["to"])
+        elif "to" in pin:
             shutil.copyfile(path, out / pin["to"])
         if name.startswith("homr-"):
             pack_homr(path, out)

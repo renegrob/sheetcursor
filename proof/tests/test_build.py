@@ -1,10 +1,11 @@
 import hashlib
+import json
 import re
 import zipfile
 
 import pytest
 
-from build_site import build, fetch
+from build_site import ORT_FILES, build, fetch
 from conftest import PROOF
 
 
@@ -50,6 +51,14 @@ def test_site_has_what_the_worker_loads(site):
         "gallagher-p1-photo.jpg", *(f"taint-p{n}-scan.png" for n in range(1, 5))]
 
 
+def test_site_has_every_pinned_file(site):
+    pins = json.loads((PROOF / "pins.json").read_text())
+    wanted = [pin["to"] for pin in pins.values() if "to" in pin]
+    wheels = [f"vendor/{name}" for name in pins if name.endswith(".whl")]
+    assert len(wheels) == 4
+    assert not [n for n in [*wanted, *wheels, *(f"ort/{n}" for n in ORT_FILES)] if not (site / n).is_file()]
+
+
 def test_homr_source_has_the_files_homr_reads(site):
     names = zipfile.ZipFile(site / "vendor/homr_src.zip").namelist()
     assert "homr/main.py" in names and "homr/transformer/tokenizer_rhythm.json" in names
@@ -72,6 +81,41 @@ def test_credits_name_every_shipped_part(site):
                  "NumPy", "OpenCV", "Pillow", "typing_extensions", "ONNX Runtime", "sheet-music-photos",
                  "https://github.com/renegrob/sheetcursor"):
         assert part in text
+
+
+# compiled into another file, so no package list shows them: licence file of each
+BUILT_IN = {
+    # Pyodide's core
+    "libffi": "libffi.txt", "hiwire": "hiwire.txt", "zlib": "zlib.txt", "bzip2": "bzip2.txt", "SQLite": "sqlite.txt",
+    "liblzma": "xz.txt", "Zstandard": "zstd.txt", "stackframe": "stackframe.txt",
+    # CPython
+    "Expat": "expat.txt", "libmpdec": "cpython-incorporated.txt", "HACL*": "hacl.txt",
+    # Emscripten
+    "musl": "musl.txt", "libc++": "libcxx.txt", "libc++abi": "libcxxabi.txt", "libunwind": "libunwind.txt",
+    "compiler-rt": "compiler-rt.txt", "MiniLZ4": "mini-lz4.txt",
+    # OpenCV and Pillow
+    "FFmpeg": "ffmpeg-LGPL.txt", "libjpeg": "libjpeg.txt", "libpng": "libpng.txt", "libtiff": "libtiff.txt",
+    "libwebp": "libwebp.txt", "FreeType": "freetype-FTL.txt", "Protocol Buffers": "protobuf.txt",
+    "FlatBuffers": "flatbuffers.txt", "ADE": "ade.txt", "SoftFloat": "softfloat.txt",
+}
+
+
+@pytest.mark.parametrize("library", BUILT_IN)
+def test_credits_name_every_built_in_library(site, library):
+    text = (site / "credits.html").read_text()
+    assert f">{library}" in text and f'href="licenses/{BUILT_IN[library]}"' in text
+
+
+def test_credits_carry_the_required_acknowledgements(site):
+    text = (site / "credits.html").read_text()
+    assert "This software is based in part on the work of the Independent JPEG Group." in text
+    assert ("Portions of this software are copyright \u00a9 2024 The FreeType Project (www.freetype.org). "
+            "All rights reserved.") in text
+
+
+def test_licence_links_stay_on_the_site(site):
+    links = re.findall(r'href="(https?://[^"]+)"', (site / "credits.html").read_text())
+    assert not [link for link in links if re.search(r"(?i)legalcode|publicdomain|copying|copyright|/licen[cs]es?($|/|\.)", link)]
 
 
 def test_credits_links_to_licences_work(site):
