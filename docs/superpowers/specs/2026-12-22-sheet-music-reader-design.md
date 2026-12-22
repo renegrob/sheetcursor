@@ -118,7 +118,12 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) are a setting **(proposal)**.
 - Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
   errors, misses about half of them, and never finds a wrong pitch.
-- The piece shows how many measures are marked, such as "3 measures to check". One click jumps to the next one. The app
+- Very low and very high notes carry a "check this note" mark, since homr was most likely never trained on them (see the
+  step 0 findings): in the bass clef from the lowest C down, in the treble clef from the second-highest C up. homr
+  often reads such a note as a nearby one, so the mark can't go by the note it reports. It goes by the height of the
+  printed note head, which another step of homr measures. The help text says that some are missed and some marked notes
+  are right. A note the user has corrected or confirmed loses its mark.
+- The piece shows how many places are marked, such as "3 places to check". One click jumps to the next one. The app
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left, `K` shows the keyboard, `V` the voice,
@@ -234,6 +239,8 @@ stop. This boundary is what keeps approach B possible.
   "Usable" means that a trial run of a real model gave the right result, not just that the browser reports a GPU.
 - One page at a time. The worker restarts after every 10 pages **(proposal)**.
 - Uses the looped decoder from Test B1, built by a script in the repository from homr's published model.
+- Passes on the heights of the note heads that homr locates, for the "check this note" marks. The limit is set from
+  test pages with such notes, low and high; so far only low ones were measured.
 - homr is pinned to one version and kept unmodified. A test guards against the skipped number-model file from Test B2.
 - Title reading is left out. The piece takes its name from the file.
 
@@ -353,7 +360,7 @@ The app makes no promise about commercial use, which would need a closer look at
    badly, we stop and rethink before building.
 1. **Practice view** with the pages already scanned in the tests: notes, steps, keyboard, position band, playback.
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
-3. **Corrections** and "check this measure" marks. Then the first public release.
+3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.
 
 Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
