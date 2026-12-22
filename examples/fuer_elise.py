@@ -17,6 +17,7 @@ import verovio
 
 TITLE, COMPOSER, TEMPO = "Für Elise", "Ludwig van Beethoven", 72
 WIDTH = 1600  # pixels of the page picture
+DIVISIONS = 8  # of a quarter note in the MusicXML file
 LINES_START = (6, 12, 17)  # the bars that begin a new line
 # LilyPond's note names. "TREBLE" and "BASS" change the clef, "|" ends a bar.
 RIGHT_TEXT = """e''16 dis'' | e'' dis'' e'' b' d'' c'' | a'8 r16 c' e' a' | b'8 r16 e' gis' b' | c''8 r16 e' e'' dis'' |
@@ -29,6 +30,10 @@ LEFT_TEXT = """r8 | r4. | a,16 e a r r8 | e,16 e gis r r8 | a,16 e a r r8 |
  c16 g c' r r8 | g,16 g b r r8 | a,16 e a r r8 | e,16 e e' r r TREBLE e' | e'' r r dis'' e'' r |
  r dis'' e'' r r8 | r4. | BASS a,16 e a r r8 | e,16 e gis r r8 | a,16 e a r r8 |
  r4. | a,16 e a r r8 | e,16 e gis r r8 | a,16 e a r"""
+# The bars from whose start the pedal is down, and in which it is let go, an eighth of a quarter before the end. In bars 11 to 13 and 21 the
+# source marks the first of the three times this music comes differently from the last; these are the marks of the last.
+PEDAL = [(2, 2), (3, 3), (4, 4), (6, 6), (7, 7), (9, 9), (10, 10), (11, 11), (12, 13), (16, 16), (17, 17), (18, 18), (20, 20), (21, 21)]
+UP = 11 / 8  # quarters from the start of the bar
 SIXTEENTHS = {"16": 1, "8": 2, "8.": 3, "4": 4, "4.": 6}
 TYPES = {1: "16th", 2: "eighth", 3: "eighth", 4: "quarter", 6: "quarter"}
 
@@ -89,7 +94,7 @@ def notes_xml(bar, b, staff):
             elif not alter and place in raised:
                 sign = "<accidental>natural</accidental>"
                 raised.remove(place)
-        out.append(f"<duration>{length}</duration><voice>{staff}</voice>")
+        out.append(f"<duration>{length * DIVISIONS // 4}</duration><voice>{staff}</voice>")
         if not whole:
             out.append(f"<type>{TYPES[length]}</type>{'<dot/>' if length in (3, 6) else ''}")
         out.append(sign)
@@ -100,12 +105,18 @@ def notes_xml(bar, b, staff):
     return "".join(out)
 
 
+def pedal_xml(b):
+    mark = lambda kind, offset: (f'<direction placement="below"><direction-type><pedal type="{kind}" line="no" sign="yes"/></direction-type>'
+                                 f"<offset>{offset}</offset><staff>2</staff></direction>")
+    return "".join(mark("start", 0) for down, _ in PEDAL if down == b) + "".join(mark("stop", int(UP * DIVISIONS)) for _, up in PEDAL if up == b)
+
+
 def musicxml():
     bars = []
     for b, (right, left) in enumerate(zip(RIGHT, LEFT)):
         start = '<print new-system="yes"/>' if b in LINES_START else ""
         if b == 0:
-            start = ('<attributes><divisions>4</divisions><key><fifths>0</fifths><mode>minor</mode></key>'
+            start = (f'<attributes><divisions>{DIVISIONS}</divisions><key><fifths>0</fifths><mode>minor</mode></key>'
                      '<time><beats>3</beats><beat-type>8</beat-type></time><staves>2</staves>'
                      f'{clef_xml("TREBLE", 1)}{clef_xml("BASS", 2)}</attributes>'
                      '<direction placement="above"><direction-type><words font-weight="bold">Poco moto</words></direction-type>'
@@ -115,8 +126,8 @@ def musicxml():
             start += f"<attributes>{clef_xml(left[0][2], 2)}</attributes>"
         total = sum(length for _, length, _ in right)
         end = '<barline location="right"><bar-style>light-heavy</bar-style></barline>' if b == len(RIGHT) - 1 else ""
-        bars.append(f'<measure number="{b}"{" implicit=\"yes\"" if b == 0 else ""}>{start}{notes_xml(right, b, 1)}'
-                    f"<backup><duration>{total}</duration></backup>{notes_xml(left, b, 2)}{end}</measure>")
+        bars.append(f'<measure number="{b}"{" implicit=\"yes\"" if b == 0 else ""}>{start}{pedal_xml(b)}{notes_xml(right, b, 1)}'
+                    f"<backup><duration>{total * DIVISIONS // 4}</duration></backup>{notes_xml(left, b, 2)}{end}</measure>")
     return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">'
             f"<work><work-title>{escape(TITLE)}</work-title></work>"
             f'<identification><creator type="composer">{COMPOSER}</creator></identification>'
@@ -181,7 +192,8 @@ def piece(svg):
                 at += length / 4
         starts.append(at)
     return {"title": TITLE, "tags": ["Classical"], "tempo": TEMPO, "checked": True, "flag": None, "starts": starts,
-            "pages": [{"file": "page-1.jpg", "w": WIDTH, "h": picture_height(svg)}], "systems": systems, "notes": notes}
+            "pages": [{"file": "page-1.jpg", "w": WIDTH, "h": picture_height(svg)}], "systems": systems, "notes": notes,
+            "pedalMarks": [[starts[down], starts[up] + UP] for down, up in PEDAL]}
 
 
 def bars_by_line(piece):

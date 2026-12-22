@@ -18,6 +18,7 @@ def test_piece_has_the_notes_of_the_score_in_their_places():
     in_score = sum(sum(bar.values()) for hand in score.streams(xml) for bar in hand)
     assert len(piece["notes"]) == in_score == 147
     assert len(piece["starts"]) == sum(len(line["bars"]) - 1 for line in piece["systems"]) + 1
+    assert len(piece["pedalMarks"]) == xml.count('type="start"') == xml.count('type="stop"') == svg.count('class="pedal"') / 2 == 14
     for hand in "RL":
         for line, bars in fuer_elise.bars_by_line(piece):
             places = [n["x"] for n in piece["notes"] if n["h"] == hand and bars[0] <= n["t"] < bars[1]]

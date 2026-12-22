@@ -141,7 +141,7 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 ### The built-in example
 
 The library starts with one piece: the first part of Beethoven's "Für Elise", on one page and without the repeats. Its notes are
-already checked, so stepping, playback, the keyboard and the downloads can be tried at once, before the scanner has been
+already checked and its pedal marks are included, so stepping, playback, the keyboard and the downloads can be tried at once, before the scanner has been
 downloaded. It can be deleted like any other piece. The notes come from the Mutopia Project's edition, which its
 typesetter placed in the public domain. The page is our own drawing, made with Verovio by `examples/fuer_elise.py`.
 
@@ -170,9 +170,12 @@ typesetter placed in the public domain. The page is our own drawing, made with V
 - **Metronome:** a click on every beat while playing, higher on the first beat of each measure. It has its own switch and
   starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched
   while playing. Stepping by hand doesn't click.
-- **Sustain pedal:** its own button beside the speaker (`P`), off at first. The scanner doesn't read pedal marks, so the
-  pedal works by a rule. While it is on, a choice beside the button says when it is lifted and pressed again:
-  - "with the harmony" (the default): when the chord changes, worked out beat by beat from the notes, so that passing notes
+- **Sustain pedal:** its own button beside the speaker (`P`), on at first. If the piece has pedal marks, playback follows
+  them; otherwise a rule decides. The scanner doesn't read pedal marks or words such as "senza Ped." yet, so for now only
+  the built-in example has marks, and scanned sheets get the rule until the user switches the pedal off. While it is on,
+  a choice beside the button says when it is lifted and pressed again:
+  - "as marked on the sheet": only for a piece with marks, and then the default. The pedal stays up where nothing is marked.
+  - "with the harmony" (otherwise the default): when the chord changes, worked out beat by beat from the notes, so that passing notes
     don't count. In one long harmony at least every second measure, and at a bar line also with a new bass note below C3.
   - "every bar"
   - "every bar and new bass note": also within a measure when the bass moves to a lower note or by a step, but not within
