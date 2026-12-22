@@ -304,6 +304,23 @@ def test_four_pages_button_scans_every_sample():
     assert sorted(page["page"] for page in r["pages"]) == sorted(f.name for f in images.iterdir())
 
 
+# While it scans, the page asks for a lit screen, again when the person comes back to it, and lets go at the end.
+@pytest.mark.parametrize("answer, calls, line", [
+    ("({release: async () => calls.push('off')})", ["on", "on", "off"], "Screen: kept on while scanning"),
+    ("Promise.reject(new Error('low battery'))", ["on", "on"], "Screen: can switch off while scanning"),
+])
+def test_screen_stays_on_while_scanning(answer, calls, line):
+    slow_worker = b'onmessage = () => setTimeout(postMessage, 500, {done: {xml: "result"}});'
+    come_back = 'document.dispatchEvent(new Event("visibilitychange"))'
+    r = drive.run("", before=lambda s: s.replace("worker.js", slow_worker), act=f"""(() => {{
+        const calls = self.calls = [];
+        navigator.wakeLock.request = async () => {{ calls.push("on"); return {answer}; }};
+        document.getElementById("scan-1").click();
+        setTimeout(() => {come_back}, 200);
+    }})()""", inspect=f"{come_back}, [self.calls, document.body.innerText]")
+    assert r["inspected"][0] == calls and line in r["inspected"][1]
+
+
 def test_missing_jspi_is_explained():
     r = drive.run("pages=faehrmann-scan.png&nojspi=1", inspect="document.body.innerText")
     assert r["jspi"] is False and r["pages"] == []

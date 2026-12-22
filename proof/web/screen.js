@@ -31,6 +31,7 @@ export function reportText(r) {
     ...(error ? [`GPU problem: ${lastLine(error)}`] : []),
     ...(r.ready_ms ? [`Getting ready took ${Math.round(r.ready_ms / 1000)} seconds`] : []),
     ...(r.crash ? [`Stopped last time at: ${r.crash.page} (${setup(r.crash.mode, r.crash.batch).join(", ")})`] : []),
+    ...(r.screen_on === null ? [] : [`Screen: ${r.screen_on ? "kept on" : "can switch off"} while scanning`]),
     `JSPI: ${r.jspi ? "yes" : "no"}`, `Browser: ${r.browser}`, `Version: ${r.version}`,
     ...(r.warning ? [r.warning] : []),
   ].join("\n");

@@ -1,6 +1,7 @@
 // Page parameters: pages=a.png,b.png scans these images; nosw=1 doesn't start the service worker;
 // batch=2 sets the batch size of the segmentation, with or without a GPU; anything but a positive whole number is ignored.
 // Only for tests: fakegpu=wrong pretends there is a GPU that gives wrong results; nojspi=1 pretends the browser has no JSPI.
+import {stayAwake} from "./awake.js";
 import {copyReport, countNotes, element, enable, log, reportText, setText} from "./screen.js";
 const VERSION = import.meta.url.split("/").at(-2);  // the folder this file is in
 const query = new URLSearchParams(location.search);
@@ -127,6 +128,7 @@ async function scan(jobs) {
   Object.assign(state, {pages: [], ready_ms: null, message: "", batch: chosenBatch ?? ASKED_BATCH});
   setText("message", "");
   let status = "";
+  const screen = stayAwake();
   try {
     state.mode = await chooseMode();
     if (chosenBatch && state.mode === "wasm") state.message = "The GPU can't be used here, so this scan runs without the GPU. ";
@@ -137,6 +139,8 @@ async function scan(jobs) {
     else status = "Finished.";
   } catch (e) { state.message = `The scan stopped: ${e}`; }
   removeNote();
+  state.screen_on = screen.on();
+  screen.release();
   await finish(status);
 }
 
@@ -180,7 +184,7 @@ const {trial = "none", agree = 0, error = null} = store.get(TRIAL) ?? {};
 const jspi = "Suspending" in WebAssembly && !query.has("nojspi");
 const state = {
   isolated: crossOriginIsolated, threads, reloads, version: VERSION, service_worker, warning, caches: [],
-  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", batch: ASKED_BATCH, ready_ms: null, crash, message: "", pages: [],
+  browser: navigator.userAgent, jspi, gpu: {adapter: await hasAdapter(), trial, agree, error}, mode: "wasm", batch: ASKED_BATCH, ready_ms: null, crash, screen_on: null, message: "", pages: [],
 };
 if (state.gpu.adapter && trial === "passed") state.mode = "gpu";
 if (!jspi) {

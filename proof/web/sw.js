@@ -43,7 +43,7 @@ async function answer(event) {
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }
 
-self.addEventListener("install", event => { self.skipWaiting(); event.waitUntil(Promise.all([START_PAGE, FILES + "page.js", FILES + "screen.js"].map(start))); });
+self.addEventListener("install", event => { self.skipWaiting(); event.waitUntil(Promise.all([START_PAGE, FILES + "page.js", FILES + "screen.js", FILES + "awake.js"].map(start))); });
 // other projects on the same github.io address have caches too, so delete only our own
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(names =>
   Promise.all(names.filter(n => n.startsWith(PREFIX) && n !== CACHE).map(n => caches.delete(n))))));
