@@ -160,9 +160,9 @@ the way open, without building anything for it now:
 
 - Stored notes don't depend on an instrument: they keep pitch, spelling, length, staff and part. So a page that was
   already scanned can be shown for another instrument without a new scan.
-- Only the views know about the piano: the keyboard picture and the names "right" and "left". The scanner, score reader,
-  timeline, library and player don't. The keyboard is one view that receives the current step, so a fretboard or a
-  fingering chart can take its place.
+- Piano knowledge stays in two places: the keyboard view, and the rule that turns staves into right and left hand
+  (rule 8 below). The scanner, score reader, library and player don't need it. The keyboard is one view that receives
+  the current step, so a fretboard or a fingering chart can take its place.
 - The instrument will be a view setting of the piece, not part of the scan.
 
 Each instrument gets its own short design. Open points for then: which part of the score to follow; written against
