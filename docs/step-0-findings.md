@@ -215,3 +215,94 @@ setting, on the same computer and in the same way as above.
   look for the cause.
 - "Notes read" is what homr found, right or wrong. We did not check these pages against the print.
 - In the GPU check, on a piece of the Fährmann page, 100% of the labels were the same with and without the GPU.
+
+## The published page (2026-12-22)
+
+https://renegrob.github.io/sheetcursor/, version 5950f9a08bb3, page `faehrmann-scan.png`, no GPU, 4 threads. One run each.
+
+| Visit | Scan | Start to end | Notes |
+|---|---|---|---|
+| Headless Chrome, first visit, with the download | 32.1 s | 49 s | identical to the stored result, in a separate run |
+| The same, offline, right after the first visit | 32.1 s | 39 s | same number |
+| The same, second visit online | 32.3 s | 39 s | same number |
+| Everyday Chrome 159 on Linux | 32 s | not measured | same number |
+
+- GitHub built and published the page in 71 seconds. It arrives cross-origin isolated after one reload, as planned.
+- Everyday Chrome on this Linux laptop offers no GPU to pages, so the automatic mode scans without it.
+- A browser that refuses service workers still opens the page, but with 1 thread and without the offline mode. Seen in the
+  browser built into the Claude app; no scan was made there.
+
+## A phone photo of a printed page (2026-12-22)
+
+A private page, so only numbers: piano, 10 measures, 470 notes, photographed by hand with a phone (3072 x 4080), slightly
+tilted, with a shadow and handwritten note names on it. Scanned on the laptop without the GPU, reduced to 3200 pixels on
+the long side: 31 seconds.
+
+- All 470 notes have the same pitch, start and length as in the scan of the same page from its PDF.
+- Checked by eye against the print, one note is wrong, in both scans: the lowest C of the bass clef, read as A2. This is the
+  known weakness with very low notes. Its measure adds up, so the "check this measure" mark can't find it.
+- The handwriting was not taken for notes.
+
+## How good a photo has to be (2026-12-22)
+
+The same phone photo (470 notes) and a second one (659 notes) were made worse step by step and read again. "Sharpness" is
+the number of edges as steep as the page's own that fit across the page, with the grain taken off.
+
+| Picture | Sharpness | Notes as in the sharp photo |
+|---|---|---|
+| As taken | 1048 | 470 of 470 |
+| 1000 pixels wide | 651 | 470 of 470 |
+| 700 pixels wide | 497 | 470 of 470 |
+| Slight blur (radius 3) | 388 | 429 of 470 |
+| Blur (radius 5) | 257 | 0 of 470 |
+| Second photo as taken | 920 | 659 of 659 |
+| Second photo, blurred (radius 2) | 296 | 73 of 659 |
+| Lower third blurred | 1026, worst tenth 219 | 378 of 470 |
+| Much darker (40 %) | 482 | 470 of 470 |
+| Almost black (20 %) | 145 | 3 of 470 |
+| Strong grain | 437, worst tenth 216 | 470 of 470 |
+
+- Limits: below 330 "blurred", below 450 "a bit soft", worst tenth below 280 "blurred in places", paper darker than 80 of 255
+  "too dark". Every picture that lost notes is caught. The darker and the grainy one are warned about without need.
+- Blur does far more harm than few pixels. A blurred page still gives notes, only wrong ones, so the check must come first.
+- The blur and the grain are artificial, from two photos. Real shaky or badly focused photos still have to be tried.
+- The check takes 1 to 3 seconds per picture on the laptop.
+
+## A guitar page with tab (2026-12-22)
+
+A private page, so only numbers: a phone photo, three lines, each with one normal staff and three tab staves.
+
+- The normal staff was right in all 16 measures (59 notes), compared by eye with the print.
+- The scanner takes the tab staves for staves with a C clef and gives rests and a few invented notes. They can be recognised
+  by that and left out.
+
+## A small screenshot (2026-12-22)
+
+A private page, so only numbers: piano, six flats, 16 measures, a screenshot of only 503 x 731 pixels. All 220 notes and the
+four ties are right, compared by eye with the enlarged picture. Its sharpness is 390, but only because it has few pixels: the
+edges are as steep as they can be. So such a picture gets "small picture" instead of a warning about blur.
+
+## A dense screenshot (2026-12-22)
+
+A private page, so only numbers: piano, five flats, 16 measures, 820 x 1095 pixels, many four-note chords, ties and
+syncopation. Compared by eye with the enlarged picture: 334 of 338 notes are right, and all lengths and ties.
+
+- The four wrong ones are in three right-hand chords with two notes right next to each other: three are one step too low, one
+  lost its flat because the natural sign beside the chord belongs to its neighbour.
+- All three measures add up, so "check this measure" can't find them. Chords with neighbouring notes are a candidate for the
+  "check this note" mark, like very low and very high notes.
+
+## First scan on a phone (2026-12-22)
+
+An Android phone with Chrome 159, on the published page (version 5950f9a08bb3), as reported by the user:
+
+| | Result |
+|---|---|
+| GPU | found, check passed, 100.00% the same |
+| Threads | 4 |
+| Getting ready | 22 s |
+| Fährmann, automatic batch size (8) | 58 s, 259 notes, 632 MB |
+
+- The number of notes is the same as on the laptop. The notes themselves weren't compared.
+- Not tried yet: four pages in a row, an own photo, an offline visit.
+- The page didn't keep the screen on, so the phone's screen lock could get in the way of a longer scan. It does now.

@@ -29,7 +29,8 @@ Nothing is uploaded. There is no account and no server.
 ## Not in the first version
 
 - Instruments other than piano. Piano is the first goal, others follow (see "More instruments later").
-- Tab, chord symbols, handwritten music.
+- Tab, chord symbols, handwritten music. Where a page has tab below normal staves, the tab staves are left out and the app
+  says so.
 - Sync between devices. Moving a piece uses an export file.
 - Listening to the user play, or grading.
 - Editing layout, printing, or being a notation editor.
@@ -101,9 +102,21 @@ Two downloads are for using the notes in other apps:
 
 Neither has the page images or can restore a piece, so neither counts as a backup. The export file is the backup.
 
-Importing several files at once creates one piece, with a page for each image or PDF page **(proposal)**. The page
-organiser shows thumbnails you can drag. You can delete a page, start a new piece from selected pages, or add
-another piece's pages.
+**Adding sheet music** goes in this order, and reading starts only at the end:
+
+1. **Take or choose the pictures**, one page after the other. They form one piece, with a page for each image or PDF page.
+2. **Check them.** Each picture is judged at once: sharp, small, a bit soft, blurred, blurred in places, too dark or pale, or no
+   sheet music seen. A bad one can be replaced on the spot and looked at in full size. This is advice: the user can read
+   the page anyway.
+3. **Put them in order**, by dragging or with the up and down buttons. Pages can be removed. They start sorted by file name.
+4. **Read them.** The app keeps the screen on meanwhile, because a phone that locks its screen can slow a scan down or end it.
+   If the browser doesn't allow that, the app asks the user to keep the screen on. Stopping, closing the window or a failure
+   keeps the pictures, so nothing has to be taken again.
+
+Later, the same organiser can delete a page, start a new piece from selected pages, or add another piece's pages.
+
+The sharpness check measures how steep the edges in the print are against the page width, after taking off the grain. So it
+notices blur and too few pixels alike. The limits come from trials, see the findings.
 
 Each page shows its state: waiting, scanning (with a time estimate), ready, failed (with a retry). You can practise
 the pages that are ready while others are still scanning.
