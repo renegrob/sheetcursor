@@ -95,13 +95,6 @@ def test_without_service_worker_scans_on_one_thread():
     assert r["caches"] == []  # without a service worker nothing would ever delete them
 
 
-def test_works_offline_after_one_scan(profile):
-    drive.run("pages=faehrmann-scan.png", profile=profile)
-    r = drive.run("pages=faehrmann-scan.png", profile=profile, before=lambda s: s.stop())
-    assert r["pages"][0]["error"] is None
-    assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 0)
-
-
 # one file that the scan worker stores and one that the service worker stores
 @pytest.mark.parametrize("cut", ["models/numbers_v1.onnx", WHEEL])
 def test_only_a_cut_off_download_is_repeated(profile, cut):
@@ -254,10 +247,19 @@ def test_no_reload_if_the_server_sends_the_headers():
     assert (r["isolated"], r["threads"], r["reloads"]) == (True, 4, 0)
 
 
-def test_opens_a_site_that_is_already_served():
-    server = drive.Server()
+def test_published_site_works_on_first_second_and_offline_visit(profile):
+    server = drive.Server()  # stands in for GitHub: drive.run gets only the address
+
+    def visit(**how):
+        server.requested.clear()
+        r = drive.run("pages=faehrmann-scan.png", base_url=server.url, profile=profile, **how)
+        assert (r["isolated"], r["threads"]) == (True, 4)
+        assert notes(r["pages"][0]["xml"]) == notes(STORED["faehrmann-scan"])
+        return r["reloads"], set(server.requested)
     try:
-        assert drive.run("pages=", base_url=server.url)["reloads"] == 1
+        assert visit()[0] == 1
+        assert visit() == (0, {"index.html", "version.js", "sw.js"})
+        assert visit(offline=True) == (0, set())  # the server still runs, so this shows that Chrome is offline
     finally:
         server.stop()
 

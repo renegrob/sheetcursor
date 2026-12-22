@@ -182,9 +182,10 @@ graphics memory differed by at most 1 MB between the three runs.
 
 The rows above were measured on the earlier pages, which the site no longer has, so they can't be repeated from it. To
 measure a new page in the same way, call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from
-`proof/drive.py` twice with a GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty folder, the same for both calls. Use
-the second report: the first visit also downloads everything and checks the GPU, which can change the peak a little (560
-instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read `vram_mb` and `renderer_mb`.
+`proof/drive.py` twice with a GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty
+folder, the same for both calls. Use the second report: the first visit also downloads everything and checks the GPU,
+which can change the peak a little (560 instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read
+`vram_mb` and `renderer_mb`.
 
 ## The new sample pages
 

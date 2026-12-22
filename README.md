@@ -46,8 +46,30 @@ Linux, set `CHROME_FLAGS="--use-angle=vulkan --enable-features=Vulkan"`. `drive.
 Everything the page runs or loads is in a folder named after the version, so files of two versions never mix.
 
     python -m pytest proof/tests/test_page.py       # needs google-chrome and psutil; about 15 minutes
-    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or already" "works_offline or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo or four_pages" own_photo batch |
+    printf '%s\n' "first_visit or missing" "on_one_thread or once_if or headers or failed_memory" "published or new_version or an_old_file" cut_off "full_storage or gone or blocked or secure" "wrong_results or killed or large_download" "large_photo or four_pages" own_photo batch |
         xargs -P9 -d '\n' -I{} python -m pytest -q proof/tests/test_page.py -k {}      # the same in parallel, about 4 minutes
+
+## Publishing the test page
+
+Every push to `main` builds the site on GitHub, runs `test_build.py` and, if both succeed, publishes `proof/site` at
+https://renegrob.github.io/sheetcursor/ ([pages.yml](.github/workflows/pages.yml)). This needs, once, "GitHub Actions"
+as the source under Settings > Pages, and the release `sources-step-0` with the source files that
+[credits.html](proof/web/credits.html) links to. GitHub's servers may show the old version for about 10 minutes.
+
+This checks the published page on a first, a second and an offline visit. Each line should show `True 4`, then 1 reload
+on the first visit and 0 on the others, and no error:
+
+    python - <<'END'
+    import sys, tempfile
+    from pathlib import Path
+    sys.path.insert(0, "proof")
+    import drive
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        for offline in (False, False, True):
+            r = drive.run("pages=faehrmann-scan.png", base_url="https://renegrob.github.io/sheetcursor/",
+                          profile=Path(profile), offline=offline, limit=600)
+            print(r.get("isolated"), r.get("threads"), r.get("reloads"), [page["error"] for page in r["pages"]])
+    END
 
 ## Running the step 0 code
 

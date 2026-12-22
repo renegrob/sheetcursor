@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,6 +17,9 @@ import psutil
 
 SITE = Path(__file__).parent / "site"
 PREFIX = "/sheetcursor/"
+# Chrome finds no server at all. The DevTools command for this, Network.emulateNetworkConditions, doesn't stop the
+# requests of a service worker.
+OFFLINE = ["--host-resolver-rules=MAP * ~NOTFOUND"]
 
 
 def built_version() -> str:
@@ -102,11 +106,11 @@ class Server(ThreadingHTTPServer):
 class Chrome:
     """A headless Chrome, driven with the DevTools protocol over a pipe."""
 
-    def __init__(self, profile: Path):
+    def __init__(self, profile: Path, extra_flags: Sequence[str] = ()):
         chrome_in, self.to_chrome = os.pipe()
         self.from_chrome, chrome_out = os.pipe()
         flags = ["--headless=new", "--remote-debugging-pipe", "--no-first-run", f"--user-data-dir={profile}",
-                 *shlex.split(os.environ.get("CHROME_FLAGS", ""))]
+                 *shlex.split(os.environ.get("CHROME_FLAGS", "")), *extra_flags]
         # Chrome expects its end of the pipe as files 3 and 4
         self.process = subprocess.Popen(
             ["bash", "-c", f'exec "$@" 3<&{chrome_in} 4>&{chrome_out}', "bash", "google-chrome", *flags],
@@ -236,12 +240,13 @@ def wait_for_report(chrome: Chrome, limit: int, kill_at: str | None) -> dict:
 
 
 def run(query: str, *, headers: bool = False, profile: Path | None = None, before=None, limit: int = 180,
-        base_url: str | None = None, quota: int | None = None, act: str | None = None,
+        base_url: str | None = None, offline: bool = False, quota: int | None = None, act: str | None = None,
         inspect: str | None = None) -> dict:
     """Open the page with this query and wait for its report.
 
     `before(server)` can change or stop the server first. `base_url` opens a published site instead of a local
-    server. `quota` limits the storage of the site, in bytes. The JavaScript `act` does what a person would do once
+    server; it ends with a slash. `offline` cuts Chrome off from every server, which also works with a published site.
+    `quota` limits the storage of the site, in bytes. The JavaScript `act` does what a person would do once
     the page is ready; it has to start a scan, whose report is then the one returned. The value of the JavaScript
     expression `inspect` is added to the report as "inspected". Runs with the same `profile` are visits to the same
     address by the same browser. The report also gets the peaks of `memory_mb` during the visit. It is
@@ -250,7 +255,7 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
     if profile is None:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             return run(query, headers=headers, profile=Path(folder), before=before, limit=limit, base_url=base_url,
-                       quota=quota, act=act, inspect=inspect)
+                       offline=offline, quota=quota, act=act, inspect=inspect)
     server = None
     if base_url is None:
         port = profile / "port"  # what a browser stores belongs to one address, port included
@@ -261,7 +266,7 @@ def run(query: str, *, headers: bool = False, profile: Path | None = None, befor
     try:
         if before:
             before(server)
-        chrome = Chrome(profile)
+        chrome = Chrome(profile, OFFLINE if offline else [])
         memory = PeakMemory(chrome.process.pid)
         chrome.open_tab()
         if quota is not None:
