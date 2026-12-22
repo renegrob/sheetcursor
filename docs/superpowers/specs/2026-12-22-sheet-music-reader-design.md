@@ -18,8 +18,8 @@ Nothing is uploaded. There is no account and no server.
 
 1. Import a PDF, JPG or PNG, or take a photo, and get readable notes without any server.
 2. Group pages into pieces: reorder, join and split them.
-3. Basic practice: note names (G, D#) for the left and right hand.
-4. Advanced practice: a keyboard with the current keys highlighted, stepping, and playback at a chosen speed,
+3. Practice: note names (G, D#) for the left and right hand.
+4. A keyboard that can be hidden, with the current keys highlighted, stepping, and playback at a chosen speed,
    with or without sound.
 5. Mark the current position on the original sheet.
 6. Correct misread notes.
@@ -104,10 +104,11 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  < step   step >   play   speed 60%   sound   loop
+  |<  play  >|   bar 1   mute  speed 60%   loop   left|both|right   voice  keyboard
 ```
 
-- **Basic** shows the sheet and note names. **Advanced** adds the keyboard and playback. One switch changes between them.
+- **Show or hide:** the keyboard and the voice each have their own switch. There is no separate basic or advanced mode.
+  Without the keyboard, the sheet gets its space. The keyboard starts shown and the voice hidden.
 - **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
 - **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
   **(proposal)**.
@@ -120,11 +121,18 @@ library in one go. After a scan or a round of corrections, the app suggests a ba
 - The piece shows how many measures are marked, such as "3 measures to check". One click jumps to the next one. The app
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
-  pauses, `E` edits, `L` switches the loop, `H` cycles right, left, both. Keys do nothing while the user types in a field.
+  pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left, `K` shows the keyboard, `V` the voice,
+  `M` mutes. Keys do nothing while the user types in a field.
 
-**Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and one row
-of controls. The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow
-screen they are stacked, right above left, as on the sheet. Sound, voice, note names, playing order and "page checked" sit behind a "More" button.
+**Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and the
+controls.
+
+- The controls use common icons, with a word beside the less obvious ones where there is room, and always a tooltip and
+  a name for screen readers.
+- Hands is a choice of three: left, both, right. Sound is a speaker that turns into a crossed-out one.
+- Edit, "page checked" and settings (note names, playing order) are in the top bar.
+- The left hand's names stand on the left and the right hand's on the right, as on the keyboard. On a narrow screen they
+  are stacked, right above left, as on the sheet.
 
 On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
 

@@ -105,7 +105,13 @@ so a script could work out every printed pitch.
 | 1918 | 1918 | 0 | 13 (0.7%) | 1 of 80 |
 
 - **All 13 wrong pitches are very low notes.** The lowest C on the piano (C1) was wrong 8 of 8 times, A0 1 of 1, D1 3 of
-  17 (read as D sharp), and one C2. We don't know the cause yet.
+  17 (read as D sharp), and one C2.
+- **Likely cause: homr was never taught such low notes.** Its training code leaves out music with more than 5 ledger
+  lines, as it counts them. In the bass clef that excludes C1 and everything below, and in the treble clef C7 and
+  everything above. D1 is just inside the limit. The notes were not cut off: they are visible in the image homr reads,
+  and reading with larger margins did not fix them (11 and 18 wrong pitches instead of 13, C1 still wrong every time).
+- homr's separate step that locates note heads does see most of them, and there C1 lies clearly below E1. So the app
+  could mark such notes as "too low to read reliably".
 - The bar check found the one bar with a wrong rhythm, but none of the wrong pitches.
 - Rhythm was only checked by whether bars add up and whether the hands line up, not note by note.
 - The title page has no staves, and homr reports that as an error. The app should skip such pages.
