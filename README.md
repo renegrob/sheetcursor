@@ -105,13 +105,13 @@ inside a folder of your choice; point `SPIKE_DIR` at that folder (default: `../s
 
 ## The built-in example
 
-`examples/fuer_elise.py` makes the piece the app will start with: the page picture, the notes with their places on it,
-and a MusicXML file. It needs `verovio`, `Pillow` and Google Chrome; the test needs only `verovio` and `pytest`. The notes are from the
+`examples/fuer_elise.py` makes the piece the app will start with: the page picture, a MusicXML file of its notes that
+says where they are on it, as a scan would, the places of its lines and bars, and title and tempo. It needs `verovio`, `Pillow` and Google Chrome; the test needs only `verovio` and `pytest`. The notes are from the
 [Mutopia Project's edition](https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly),
 typeset by Stelios Samelis and placed in the public domain.
 
     python -m pytest examples
-    python examples/fuer_elise.py FOLDER
+    python examples/fuer_elise.py app/public/pieces/fuer-elise
 
 ## Licence
 

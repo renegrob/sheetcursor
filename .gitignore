@@ -13,3 +13,4 @@ app/dist/
 app/test-results/
 app/playwright-report/
 site/
+app/.vitest/

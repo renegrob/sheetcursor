@@ -2,7 +2,8 @@
 
 The notes are from the Mutopia Project's edition, typeset by Stelios Samelis after Breitkopf & Härtel, 1888, and placed in the
 public domain: https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly
-The page is drawn anew by Verovio. Run: python examples/fuer_elise.py FOLDER
+The page is drawn anew by Verovio. The notes say where they are on the picture as homr's MusicXML of a scan does.
+Run: python examples/fuer_elise.py app/public/pieces/fuer-elise
 """
 import json
 import re
@@ -74,7 +75,7 @@ def clef_xml(name, staff):
     return f'<clef number="{staff}"><sign>{sign}</sign><line>{line}</line></clef>'
 
 
-def notes_xml(bar, b, staff):
+def notes_xml(bar, b, staff, places):
     out, raised = [], set()
     for i, ((pitch, length, clef), beam) in enumerate(zip(bar, beams(bar))):
         if clef and i:
@@ -101,6 +102,8 @@ def notes_xml(bar, b, staff):
         out.append(f"<staff>{staff}</staff>")
         if beam:
             out.append(f'<beam number="1">{beam}</beam><beam number="2">{beam}</beam>')
+        if places:
+            out.append("<!-- imgpos: {}, {} -->".format(*places[f"n{staff}-{b}-{i}"]))
         out.append("</note>")
     return "".join(out)
 
@@ -111,7 +114,8 @@ def pedal_xml(b):
     return "".join(mark("start", 0) for down, _ in PEDAL if down == b) + "".join(mark("stop", int(UP * DIVISIONS)) for _, up in PEDAL if up == b)
 
 
-def musicxml():
+def musicxml(places=None):
+    """places: {note id: (x, y) in pixels of the picture}, written into the notes as homr does."""
     bars = []
     for b, (right, left) in enumerate(zip(RIGHT, LEFT)):
         start = '<print new-system="yes"/>' if b in LINES_START else ""
@@ -126,8 +130,8 @@ def musicxml():
             start += f"<attributes>{clef_xml(left[0][2], 2)}</attributes>"
         total = sum(length for _, length, _ in right)
         end = '<barline location="right"><bar-style>light-heavy</bar-style></barline>' if b == len(RIGHT) - 1 else ""
-        bars.append(f'<measure number="{b}"{" implicit=\"yes\"" if b == 0 else ""}>{start}{pedal_xml(b)}{notes_xml(right, b, 1)}'
-                    f"<backup><duration>{total * DIVISIONS // 4}</duration></backup>{notes_xml(left, b, 2)}{end}</measure>")
+        bars.append(f'<measure number="{b}"{" implicit=\"yes\"" if b == 0 else ""}>{start}{pedal_xml(b)}{notes_xml(right, b, 1, places)}'
+                    f"<backup><duration>{total * DIVISIONS // 4}</duration></backup>{notes_xml(left, b, 2, places)}{end}</measure>")
     return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">'
             f"<work><work-title>{escape(TITLE)}</work-title></work>"
             f'<identification><creator type="composer">{COMPOSER}</creator></identification>'
@@ -161,16 +165,22 @@ def picture_height(svg):
     return round(WIDTH * height / width)
 
 
-def piece(svg):
-    """The example as the app stores a piece. Places on the page are fractions of its width and height."""
+def example(svg):
+    """-> piece.json, the page's layout and its MusicXML, as the app stores them. The layout's places are fractions
+    of the picture's width and height."""
     tag, page = "{http://www.w3.org/2000/svg}", ET.fromstring(svg)
     inner = next(el for el in page.iter(f"{tag}svg") if el.get("class") == "definition-scale")
     width, height = numbers(inner.get("viewBox"))[2:]
     left, top = numbers(next(el for el in inner.iter(f"{tag}g") if el.get("class") == "page-margin").get("transform"))
-    kind = lambda root, name: [el for el in root.iter(f"{tag}g") if el.get("class") == name]
+    kind = lambda root, *names: [el for el in root.iter(f"{tag}g") if el.get("class") in names]
     x_of, y_of = lambda x: round((x + left) / width, 5), lambda y: round((y + top) / height, 5)
 
-    places = {el.get("id"): numbers(next(kind(el, "notehead")[0].iter(f"{tag}use")).get("transform"))[0] + HEAD for el in kind(inner, "note")}
+    high, places = picture_height(svg), {}
+    for el in kind(inner, "note", "rest", "mRest"):
+        head = kind(el, "notehead")
+        x, y = numbers(next((head[0] if head else el).iter(f"{tag}use")).get("transform"))[:2]
+        places[el.get("id")] = round((x + HEAD + left) / width * WIDTH), round((y + top) / height * high)
+
     systems = []
     for system in kind(inner, "system"):
         lines = [numbers(path.get("d")) for staff in kind(system, "staff") for path in staff.findall(f"{tag}path")]
@@ -178,30 +188,10 @@ def piece(svg):
         for measure in kind(system, "measure"):
             ends.append(max(numbers(path.get("d"))[2] for staff in kind(measure, "staff") for path in staff.findall(f"{tag}path")))
         ys = [y for _, y, *_ in lines]
-        systems.append({"page": 0, "top": y_of(min(ys) - 3.5 * SPACE), "bottom": y_of(max(ys) + 3.5 * SPACE), "bars": [x_of(x) for x in ends]})
+        systems.append({"top": y_of(min(ys) - 3.5 * SPACE), "bottom": y_of(max(ys) + 3.5 * SPACE), "bars": [x_of(x) for x in ends]})
 
-    starts, notes = [0.0], []
-    for b, hands in enumerate(zip(RIGHT, LEFT)):
-        for staff, bar in enumerate(hands, 1):
-            at = starts[b]
-            for i, (pitch, length, _) in enumerate(bar):
-                if pitch:
-                    step, alter, octave = pitch
-                    notes.append({"t": at, "d": length / 4, "h": "RL"[staff - 1], "s": step, "a": alter, "o": octave,
-                                  "x": x_of(places[f"n{staff}-{b}-{i}"]), "tied": 0})
-                at += length / 4
-        starts.append(at)
-    return {"title": TITLE, "tags": ["Classical"], "tempo": TEMPO, "checked": True, "flag": None, "starts": starts,
-            "pages": [{"file": "page-1.jpg", "w": WIDTH, "h": picture_height(svg)}], "systems": systems, "notes": notes,
-            "pedalMarks": [[starts[down], starts[up] + UP] for down, up in PEDAL]}
-
-
-def bars_by_line(piece):
-    """-> each line with the times at which it starts and ends."""
-    b = 0
-    for line in piece["systems"]:
-        first, b = b, b + len(line["bars"]) - 1
-        yield line, (piece["starts"][first], piece["starts"][b])
+    piece = {"title": TITLE, "composer": COMPOSER, "tempo": TEMPO, "pages": ["page-1"]}
+    return piece, {"width": WIDTH, "height": high, "systems": systems}, musicxml(places)
 
 
 def picture(svg, file):
@@ -220,5 +210,7 @@ if __name__ == "__main__":
     folder.mkdir(parents=True, exist_ok=True)
     drawing = draw()
     picture(drawing, folder / "page-1.jpg")
-    (folder / "score.musicxml").write_text(musicxml())
-    (folder / "piece.json").write_text(json.dumps(piece(drawing), ensure_ascii=False))
+    piece, layout, xml = example(drawing)
+    (folder / "page-1.musicxml").write_text(xml)
+    (folder / "page-1.layout.json").write_text(json.dumps(layout))
+    (folder / "piece.json").write_text(json.dumps(piece, ensure_ascii=False))
