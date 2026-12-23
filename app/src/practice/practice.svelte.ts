@@ -1,0 +1,142 @@
+// The state of the practice screen, and what the controls do.
+import {readPage} from "../score/read.ts";
+import type {Layout, Row} from "../score/types.ts";
+import type {Settings} from "../settings/settings.svelte.ts";
+import {defaultRule, type PedalRule} from "../timeline/pedal.ts";
+import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
+import {joinPages, type Timeline} from "../timeline/timeline.ts";
+
+export interface Piece {
+  id: string;
+  title: string;
+  composer?: string;
+  tempo: number;  // quarter notes per minute
+  pages: {picture: string; xml: string; layout: Layout}[];
+}
+export type Hands = "both" | "right" | "left";
+
+const HANDS: Hands[] = ["both", "right", "left"];
+
+/** The lines of a page, with the bars of the page on each: from `from` to before `to`. */
+function linesOf(layout: Layout) {
+  let count = 0;
+  return layout.systems.map(({top, bottom, bars}) => ({top, bottom, from: count, to: count += bars.length - 1}));
+}
+
+export class Practice {
+  readonly piece: Piece;
+  readonly timeline: Timeline;
+  readonly hasVoice: boolean;
+  #settings: Settings;
+  #rows: Row[];  // all that the piece has: R, L, then the voices
+
+  hands = $state<Hands>("both");
+  piano = $state(true);
+  voice = $state(false);
+  loop = $state<{from: number; to: number} | null>(null);  // bar indexes, both included
+  sound = $state(true);
+  metronome = $state(false);
+  #pedal = $state(true);
+  #pedalRule = $state<PedalRule>("harmony");
+  #tempo = $state(100);
+  // The step last gone to. It stays while the shown steps change, so that changing back returns to it.
+  #chosen = $state.raw<Step>();
+
+  readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
+    if (row.startsWith("V")) return this.voice;
+    return !this.piano || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
+  }));
+  readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
+  readonly index: number = $derived.by(() => samePlace(this.steps, this.#chosen));
+
+  constructor(piece: Piece, settings: Settings) {
+    this.piece = piece;
+    this.#settings = settings;
+    this.timeline = joinPages(piece.pages.map(page => readPage(page.xml, page.layout)));
+    this.#rows = [...new Set(this.timeline.notes.map(note => note.row))]
+      .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true}));
+    this.hasVoice = this.#rows.some(row => row.startsWith("V"));
+    this.voice = this.#rows.every(row => row.startsWith("V"));  // else the screen would be empty
+
+    const saved = settings.forPiece(piece.id);
+    this.#tempo = saved.tempo ?? (piece.tempo || 100);
+    this.#pedal = saved.pedal ?? true;
+    const marked = this.timeline.pedal !== null;
+    this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
+  }
+
+  get order() { return this.#settings.order; }
+  set order(order: Order) { this.#settings.order = order; }
+  get tempo() { return this.#tempo; }
+  set tempo(tempo) { this.#tempo = tempo; this.#settings.savePiece(this.piece.id, {tempo}); }
+  get pedal() { return this.#pedal; }
+  set pedal(pedal) { this.#pedal = pedal; this.#settings.savePiece(this.piece.id, {pedal}); }
+  get pedalRule() { return this.#pedalRule; }
+  set pedalRule(pedalRule) { this.#pedalRule = pedalRule; this.#settings.savePiece(this.piece.id, {pedalRule}); }
+
+  get step(): Step | undefined {
+    return this.steps[this.index];
+  }
+
+  /** The printed number of the bar, and which of its steps this is, from 1. */
+  get place(): {bar: number; step: number} | null {
+    const {steps, index} = this, step = steps[index];
+    if (!step) return null;
+    const first = steps.findIndex(other => other.bar === step.bar && other.pass === step.pass);
+    return {bar: this.timeline.bars[step.bar].number, step: index - first + 1};
+  }
+
+  /** The line of the sheet the current step is on. */
+  get line(): {page: number; top: number; bottom: number} | null {
+    if (!this.step) return null;
+    const {page, barOnPage} = this.timeline.bars[this.step.bar];
+    const {top, bottom} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    return {page, top, bottom};
+  }
+
+  select(index: number) {
+    const step = this.steps[index];
+    if (step) this.#chosen = step;
+  }
+
+  forward() { this.#move(1); }
+  back() { this.#move(-1); }
+
+  #move(by: 1 | -1) {
+    const {steps, index} = this;
+    if (!this.loop) return this.select(index + by);
+    const from = Math.min(this.loop.from, this.loop.to), to = Math.max(this.loop.from, this.loop.to);
+    const inside = steps.flatMap((step, i) => step.bar >= from && step.bar <= to ? [i] : []);
+    if (!inside.length) return;
+    const here = inside.indexOf(index);
+    const next = here < 0 ? (by > 0 ? 0 : inside.length - 1) : (here + by + inside.length) % inside.length;
+    this.select(inside[next]);
+  }
+
+  /** To the step at a point of a page's picture, x and y from 0 to 1. */
+  goTo(page: number, x: number, y: number) {
+    const shown = this.piece.pages[page];
+    if (!shown) return;
+    const away = (line: {top: number; bottom: number}) => Math.max(line.top - y, y - line.bottom, 0);
+    const line = linesOf(shown.layout).reduce((best, next) => away(next) < away(best) ? next : best);
+
+    const {bars} = this.timeline, {steps} = this;
+    const before = bars.filter(bar => bar.page < page).length, onPage = bars.filter(bar => bar.page === page).length;
+    const first = before + Math.min(line.from, onPage), end = before + Math.min(line.to, onPage);  // a line can have no bars
+    const printed = steps.filter(step => step.pass === 0);
+    const here = printed.filter(step => step.bar >= first && step.bar < end);
+    const step = here.length ?
+      here.reduce((best, next) => Math.abs(next.x - x) < Math.abs(best.x - x) ? next : best) :
+      printed.find(step => step.bar >= end) ?? printed.findLast(step => step.bar < first);
+    if (step) this.select(steps.indexOf(step));
+  }
+
+  toggleLoop() {
+    const bar = this.step?.bar ?? 0;
+    this.loop = this.loop ? null : {from: bar, to: Math.min(bar + 1, this.timeline.bars.length - 1)};
+  }
+
+  nextHands() {
+    this.hands = HANDS[(HANDS.indexOf(this.hands) + 1) % HANDS.length];
+  }
+}

@@ -1,0 +1,203 @@
+import {describe, expect, test} from "vitest";
+import {commands} from "vitest/browser";
+import {Settings} from "../settings/settings.svelte.ts";
+import {Practice, type Piece} from "./practice.svelte.ts";
+
+// Made-up music: bars of 4/4, two on each line of a picture 1000 wide, so bar 1 is at x 0 to 0.5 and bar 2 at 0.5 to 1.
+// A bar gives the quarters on which each hand plays; the note on quarter q stands q + 1 tenths into the bar.
+type Hand = number[];
+interface Bar { R?: Hand; L?: Hand; repeat?: boolean }
+const usual: Bar = {R: [0, 1], L: [0, 2]};  // with both hands: a step on quarters 0, 1 and 2
+
+function xml(bars: Bar[]) {
+  const hand = (quarters: Hand, staff: number, left: number) => [0, 1, 2, 3].map(q =>
+    `<note>${quarters.includes(q) ? `<!--imgpos: ${left + (q + 1) * 100}, 0--><pitch><step>C</step><octave>${6 - staff}</octave></pitch>` :
+      "<rest/>"}<duration>1</duration><staff>${staff}</staff></note>`).join("");
+  return `<score-partwise><part id="P1">${bars.map((bar, i) => `<measure><attributes><divisions>1</divisions><staves>2</staves></attributes>` +
+    hand(bar.R ?? [], 1, i % 2 * 500) + "<backup><duration>4</duration></backup>" + hand(bar.L ?? [], 2, i % 2 * 500) +
+    (bar.repeat ? `<barline><repeat direction="backward"/></barline>` : "") + "</measure>").join("")}</part></score-partwise>`;
+}
+
+const layout = (lines: number) => ({width: 1000, height: 1000, systems:
+  Array.from({length: lines}, (_, i) => ({top: 0.1 + i * 0.3, bottom: 0.3 + i * 0.3, bars: [0, 0.5, 1]}))});
+
+const piece = (...pages: Bar[][]): Piece => ({id: "made-up", title: "Made up", tempo: 80,
+  pages: pages.map(bars => ({picture: "", xml: xml(bars), layout: layout(Math.ceil(bars.length / 2))}))});
+
+const none = {getItem: () => null, setItem: () => {}} as unknown as Storage;
+const practice = (p: Piece, settings = new Settings(none)) => new Practice(p, settings);
+const four = () => practice(piece([usual, usual, usual, usual]));
+
+/** Bar and quarter of the current step, both from 0. */
+const at = (p: Practice) => p.step && [p.step.bar, (p.step.from - p.timeline.bars[p.step.bar].start) / 10080];
+
+test("Für Elise starts with both hands and the piano, at its own tempo", async () => {
+  const file = (name: string) => commands.readFile(`public/pieces/fuer-elise/${name}`);
+  const p = practice({id: "fuer-elise", title: "Für Elise", tempo: 72, pages: [
+    {picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]});
+  expect([p.hands, p.piano, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "printed", null]);
+  expect([p.sound, p.metronome, p.pedal, p.pedalRule, p.tempo]).toEqual([true, false, true, "sheet", 72]);
+  expect(p.rows).toEqual(["R", "L"]);
+  expect([p.index, p.step, p.place]).toEqual([0, p.steps[0], {bar: 0, step: 1}]);
+});
+
+test("without a tempo it is 100, and without pedal marks the pedal goes with the harmony", () => {
+  const p = practice({...piece([usual]), tempo: 0});
+  expect([p.tempo, p.pedalRule]).toEqual([100, "harmony"]);
+});
+
+test("tempo and pedal are saved for the piece once they are changed", () => {
+  const settings = new Settings(none), p = practice(piece([usual]), settings);
+  expect(settings.forPiece("made-up")).toEqual({});
+  p.tempo = 61.5;
+  p.pedal = false;
+  p.pedalRule = "bass";
+  expect(settings.forPiece("made-up")).toEqual({tempo: 61.5, pedal: false, pedalRule: "bass"});
+  const again = practice(piece([usual]), settings);
+  expect([again.tempo, again.pedal, again.pedalRule]).toEqual([61.5, false, "bass"]);
+});
+
+test("a stored rule for marks counts for nothing in a piece without them", () => {
+  const settings = new Settings(none);
+  settings.savePiece("made-up", {pedalRule: "sheet"});
+  expect(practice(piece([usual]), settings).pedalRule).toBe("harmony");
+});
+
+test("a piece without hands starts with its voices shown, so that the screen isn't empty", () => {
+  const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>C</step><octave>4</octave></pitch>` +
+    "<duration>4</duration></note></measure></part>";
+  const p = practice({...piece(), pages: [{picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]});
+  expect([p.hasVoice, p.voice, p.piano, p.rows, p.steps.length]).toEqual([true, true, true, ["V1", "V2"], 1]);
+});
+
+describe("stepping", () => {
+  test("stops at both ends", () => {
+    const p = practice(piece([usual]));
+    p.back();
+    expect(p.index).toBe(0);
+    for (let i = 0; i < 5; i++) p.forward();
+    expect(p.index).toBe(2);
+    p.back();
+    expect(p.index).toBe(1);
+  });
+
+  test("select goes to a step that exists", () => {
+    const p = four();
+    p.select(4);
+    for (const index of [-1, 12, 1.5]) p.select(index);
+    expect([p.index, p.place]).toEqual([4, {bar: 2, step: 2}]);
+  });
+
+  test("a loop takes the current and the next bar and goes round", () => {
+    const p = four();
+    p.select(5);  // bar 1, quarter 2
+    p.toggleLoop();
+    expect(p.loop).toEqual({from: 1, to: 2});
+    p.select(8);
+    p.forward();
+    expect(at(p)).toEqual([1, 0]);
+    p.back();
+    expect(at(p)).toEqual([2, 2]);
+    p.toggleLoop();
+    p.forward();
+    expect([p.loop, at(p)]).toEqual([null, [3, 0]]);
+  });
+
+  test("a loop in the last bar is that bar", () => {
+    const p = four();
+    p.select(10);
+    p.toggleLoop();
+    expect(p.loop).toEqual({from: 3, to: 3});
+  });
+
+  test("from outside the loop it goes to the loop, whichever way its ends are given", () => {
+    const p = four();
+    p.loop = {from: 2, to: 1};
+    p.forward();
+    expect(at(p)).toEqual([1, 0]);
+    p.select(11);
+    p.back();
+    expect(at(p)).toEqual([2, 2]);
+  });
+});
+
+test("the hands go both, right, left; with the piano hidden both are stepped", () => {
+  const p = four();
+  p.nextHands();
+  expect([p.hands, p.rows]).toEqual(["right", ["R"]]);
+  p.nextHands();
+  expect([p.hands, p.rows]).toEqual(["left", ["L"]]);
+  p.piano = false;
+  expect(p.rows).toEqual(["R", "L"]);
+  p.piano = true;
+  expect([p.hands, p.rows]).toEqual(["left", ["L"]]);
+  p.nextHands();
+  expect(p.hands).toBe("both");
+});
+
+test("a hand without any notes leaves no step, and nothing fails", () => {
+  const p = practice(piece([{R: [0]}, {R: [0]}]));
+  p.select(1);
+  p.hands = "left";
+  expect([p.steps, p.step, p.place, p.line]).toEqual([[], undefined, null, null]);
+  p.forward();
+  p.back();
+  p.goTo(0, 0.5, 0.2);
+  p.toggleLoop();
+  p.forward();
+  expect(p.step).toBeUndefined();
+  p.hands = "both";
+  expect(at(p)).toEqual([1, 0]);
+});
+
+test("changing hands, voice, order or loop keeps the place", () => {
+  const settings = new Settings(none), p = practice(piece([usual, {...usual, repeat: true}, usual]), settings);
+  p.order = "repeats";
+  expect([settings.order, p.steps.length]).toEqual(["repeats", 15]);
+  p.select(8);  // bar 0 again, quarter 2
+  p.hands = "right";  // nothing there: on to the next one
+  expect(at(p)).toEqual([1, 0]);
+  p.hands = "both";  // and back again, as nothing was stepped
+  expect([p.index, at(p)]).toEqual([8, [0, 2]]);
+  p.voice = true;
+  expect(p.index).toBe(8);
+  p.toggleLoop();  // printed order while it is on
+  expect([p.steps.length, at(p)]).toEqual([9, [0, 2]]);
+  p.toggleLoop();
+  expect([p.order, p.index]).toEqual(["repeats", 8]);
+  p.order = "printed";
+  expect(at(p)).toEqual([0, 2]);
+});
+
+describe("a tap on the sheet", () => {
+  test("picks the line nearest to y, then the step nearest to x", () => {
+    const p = practice(piece([usual, usual, usual], [usual]));
+    p.goTo(0, 0.77, 0.42);  // between the lines, nearer to the second
+    expect([at(p), p.line]).toEqual([[2, 2], {page: 0, top: 0.4, bottom: 0.6}]);
+    p.goTo(0, 0.62, 0);
+    expect([at(p), p.line]).toEqual([[1, 0], {page: 0, top: 0.1, bottom: 0.3}]);
+    p.goTo(1, 0.2, 0.9);
+    expect([at(p), p.line, p.place]).toEqual([[3, 1], {page: 1, top: 0.1, bottom: 0.3}, {bar: 4, step: 2}]);
+    p.goTo(2, 0.1, 0.2);
+    expect(at(p)).toEqual([3, 1]);
+  });
+
+  test("takes the first time through a repeat", () => {
+    const p = practice(piece([usual, {...usual, repeat: true}]));
+    p.order = "repeats";
+    p.select(11);
+    p.goTo(0, 0.1, 0.2);
+    expect(p.index).toBe(0);
+  });
+
+  test("on a line without a shown note takes the next one, else the one before", () => {
+    const right = {R: [0]}, left = {L: [0, 1]};
+    const p = practice(piece([left, left, right, right, left, left]));
+    p.hands = "left";
+    p.goTo(0, 0.9, 0.5);
+    expect(at(p)).toEqual([4, 0]);
+    p.hands = "right";
+    p.goTo(0, 0.1, 0.8);
+    expect(at(p)).toEqual([3, 0]);
+  });
+});

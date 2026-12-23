@@ -1,0 +1,39 @@
+import {expect, test} from "vitest";
+import {Settings} from "./settings.svelte.ts";
+
+function memory(entry?: string): Storage {
+  const items = new Map(entry === undefined ? [] : [["sheetcursor-settings", entry]]);
+  return {getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value)} as Storage;
+}
+
+test("settings survive a new Settings, and saving a piece keeps its other values", () => {
+  const storage = memory(), first = new Settings(storage);
+  expect([first.language, first.names, first.order, first.forPiece("a")]).toEqual(["auto", "auto", "printed", {}]);
+  first.language = "de";
+  first.names = "solfege";
+  first.order = "repeats";
+  first.savePiece("a", {tempo: 60, pedal: false});
+  first.savePiece("a", {pedalRule: "bar"});
+  const second = new Settings(storage);
+  expect([second.language, second.names, second.order]).toEqual(["de", "solfege", "repeats"]);
+  expect(second.forPiece("a")).toEqual({tempo: 60, pedal: false, pedalRule: "bar"});
+  expect(second.forPiece("b")).toEqual({});
+});
+
+test("a damaged entry counts as missing", () => {
+  for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("printed");
+  const settings = new Settings(memory(JSON.stringify({
+    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null},
+  })));
+  expect([settings.language, settings.names, settings.order]).toEqual(["auto", "german", "printed"]);
+  expect([settings.forPiece("a"), settings.forPiece("b")]).toEqual([{pedal: true}, {}]);
+});
+
+test("with a storage that throws, values last for the visit", () => {
+  const blocked = () => { throw new DOMException("blocked", "SecurityError"); };
+  const settings = new Settings({getItem: blocked, setItem: blocked} as unknown as Storage);
+  settings.language = "fr";
+  settings.savePiece("a", {tempo: 90});
+  expect(settings.language).toBe("fr");
+  expect(settings.forPiece("a")).toEqual({tempo: 90});
+});
