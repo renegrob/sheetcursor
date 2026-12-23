@@ -31,7 +31,7 @@
   }
 </script>
 
-<section>
+<section data-tour="notes">
   {#each shown as row (row)}
     <div class="row" role="group" aria-label={label(row)} data-row={row}>
       <b>{label(row)}</b>

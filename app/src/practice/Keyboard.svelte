@@ -35,7 +35,7 @@
   const breakable = (name: string) => name.replace(/[♯♭]+|(?<=^[A-H])(is|es|s)+$/, "\u200b$&");
 </script>
 
-<div class="keys" aria-hidden="true">
+<div class="keys" data-tour="notes" aria-hidden="true">
   {#each keys as key (key.midi)}
     {const on = $derived(lit.get(key.midi))}
     <div class={["key", key.black && "black", on?.look]} data-key={key.midi} data-row={on?.note.row}

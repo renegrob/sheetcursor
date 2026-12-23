@@ -23,6 +23,9 @@ A build stops if a library that ends up in the app has no licence text; `virtual
 ([credits.ts](app/scripts/credits.ts)). The app registers no service worker. `app/public/sw.js` only removes the one of
 the scan test page, which used to be at the app's address.
 
+**Help:** the "?" button lists all keys and starts a tour that demonstrates each function with the real controls and then puts
+everything back; the first visit offers it too.
+
 **Languages:** English, German, French and Italian. The app follows the browser until one is chosen in the settings. The
 code has the English texts, inside `t("…")`, or `english("…")` if they reach `t()` through a variable. `de.ts`, `fr.ts` and
 `it.ts` in `app/src/text` translate them; a test finds missing and unused ones.

@@ -9,12 +9,13 @@
   let dialog: HTMLDialogElement;
 
   export const open = () => dialog.showModal();
+  export const close = () => dialog.close();
 </script>
 
 <dialog bind:this={dialog} aria-labelledby={id}>
   <header>
     <h2 {id}>{title}</h2>
-    <button aria-label={t("Close this window")} title={t("Close this window")} onclick={() => dialog.close()}>×</button>
+    <button aria-label={t("Close this window")} title={t("Close this window")} onclick={close}>×</button>
   </header>
   <div>{@render children()}</div>
 </dialog>

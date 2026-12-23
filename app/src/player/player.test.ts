@@ -262,6 +262,17 @@ test("the speaker and the metronome change the volume at once, not the plan", as
   expect([out.times, out.clicks.length, out.silenced]).toEqual([[0, 1], 2, 0]);
 });
 
+test("hush ends a struck step at once, also one that still waits for the sound", async () => {
+  const {out, player: playing} = player(practice(usual));
+  await playing.strike();
+  playing.hush();
+  expect([out.notes.length, out.silenced]).toEqual([2, 1]);
+  void playing.strike();
+  playing.hush();
+  await wait(1);
+  expect(out.notes).toHaveLength(2);
+});
+
 test("stepping by hand pauses, moves and strikes once, without clicks and pedal", async () => {
   const {p, out, player: playing} = player(practice(usual, usual));
   p.pedal = true;

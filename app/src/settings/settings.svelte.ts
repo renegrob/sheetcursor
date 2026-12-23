@@ -25,6 +25,7 @@ export class Settings {
   #language = $state<typeof LANGUAGES[number]>("auto");
   #names = $state<typeof NAMES[number]>("auto");
   #order = $state<Order>("printed");
+  #welcomed = $state(false);
   #pieces: Record<string, PieceSettings> = {};
 
   constructor(storage?: Storage) {
@@ -34,6 +35,7 @@ export class Settings {
       this.#language = oneOf(saved?.language, LANGUAGES) ?? "auto";
       this.#names = oneOf(saved?.names, NAMES) ?? "auto";
       this.#order = oneOf(saved?.order, ORDERS) ?? "printed";
+      this.#welcomed = saved?.welcomed === true;
       this.#pieces = Object.fromEntries(Object.entries(saved?.pieces ?? {}).map(([id, piece]) => [id, soundPiece(piece)]));
     } catch {
       // blocked or not JSON: as if nothing was saved
@@ -46,6 +48,9 @@ export class Settings {
   set names(value) { this.#names = value; this.#save(); }
   get order() { return this.#order; }
   set order(value) { this.#order = value; this.#save(); }
+  /** Whether the tour was started, or its offer closed. */
+  get welcomed() { return this.#welcomed; }
+  set welcomed(value) { this.#welcomed = value; this.#save(); }
 
   forPiece(id: string): PieceSettings {
     return {...this.#pieces[id]};
@@ -59,7 +64,7 @@ export class Settings {
   #save() {
     try {
       this.#storage?.setItem(KEY, JSON.stringify(
-        {language: this.#language, names: this.#names, order: this.#order, pieces: this.#pieces}));
+        {language: this.#language, names: this.#names, order: this.#order, welcomed: this.#welcomed, pieces: this.#pieces}));
     } catch {
       // blocked or full
     }

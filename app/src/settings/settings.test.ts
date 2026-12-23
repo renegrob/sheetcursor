@@ -8,14 +8,15 @@ function memory(entry?: string): Storage {
 
 test("settings survive a new Settings, and saving a piece keeps its other values", () => {
   const storage = memory(), first = new Settings(storage);
-  expect([first.language, first.names, first.order, first.forPiece("a")]).toEqual(["auto", "auto", "printed", {}]);
+  expect([first.language, first.names, first.order, first.welcomed, first.forPiece("a")]).toEqual(["auto", "auto", "printed", false, {}]);
   first.language = "de";
   first.names = "solfege";
   first.order = "repeats";
+  first.welcomed = true;
   first.savePiece("a", {tempo: 60, pedal: false});
   first.savePiece("a", {pedalRule: "bar"});
   const second = new Settings(storage);
-  expect([second.language, second.names, second.order]).toEqual(["de", "solfege", "repeats"]);
+  expect([second.language, second.names, second.order, second.welcomed]).toEqual(["de", "solfege", "repeats", true]);
   expect(second.forPiece("a")).toEqual({tempo: 60, pedal: false, pedalRule: "bar"});
   expect(second.forPiece("b")).toEqual({});
 });

@@ -13,7 +13,7 @@
   let about: Dialog;
 </script>
 
-<button aria-label={t("Settings")} title={t("Settings")} popovertarget="settings"><Icon name="settings" /></button>
+<button data-tour="settings" aria-label={t("Settings")} title={t("Settings")} popovertarget="settings"><Icon name="settings" /></button>
 
 <div id="settings" popover role="group" aria-label={t("Settings")}>
   <label>

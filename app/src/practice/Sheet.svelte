@@ -3,7 +3,7 @@
   import {t} from "../text/i18n.svelte.ts";
   import type {Practice} from "./practice.svelte.ts";
 
-  const {practice}: {practice: Practice} = $props();
+  const {practice, ongoto}: {practice: Practice; ongoto: (page: number, x: number, y: number) => void} = $props();
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
   let scroller: HTMLElement;
@@ -25,7 +25,7 @@
 
   function goTo(event: MouseEvent, page: number) {
     const box = pages[page].getBoundingClientRect();
-    practice.goTo(page, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+    ongoto(page, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
   }
 </script>
 
@@ -44,7 +44,7 @@
           style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
       {/each}
       {#if step && line?.page === i}
-        <div class="band" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
+        <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
       {/if}
     </div>
   {/each}

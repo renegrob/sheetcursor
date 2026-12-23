@@ -1,7 +1,7 @@
 // The state of the practice screen, and what the controls do.
 import {readPage} from "../score/read.ts";
 import {TICKS, type Layout, type Row} from "../score/types.ts";
-import type {Settings} from "../settings/settings.svelte.ts";
+import type {PieceSettings, Settings} from "../settings/settings.svelte.ts";
 import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
@@ -40,6 +40,9 @@ export class Practice {
   #pedal = $state(true);
   #pedalRule = $state<PedalRule>("harmony");
   #tempo = $state(100);
+  readonly slowest: number;  // of the slider, in quarters
+  #trying = false;
+  #triedOrder = $state<Order>();
   // The step last gone to. It stays while the shown steps change, so that changing back returns to it.
   #chosen = $state.raw<Step>();
 
@@ -63,15 +66,19 @@ export class Practice {
 
     const saved = settings.forPiece(piece.id);
     const unit = tempoUnit(this.timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS;  // in quarters
-    const [slowest, fastest] = [30 * unit, 200 * unit];  // as on the slider
-    this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), slowest), fastest);
+    const fastest = 200 * unit;  // as on the slider
+    this.slowest = 30 * unit;
+    this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
     this.#pedal = saved.pedal ?? true;
     const marked = this.timeline.pedal !== null;
     this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
   }
 
-  get order() { return this.#settings.order; }
-  set order(order: Order) { this.#settings.order = order; }
+  get order() { return this.#triedOrder ?? this.#settings.order; }
+  set order(order: Order) {
+    if (this.#trying) this.#triedOrder = order;
+    else this.#settings.order = order;
+  }
   /** Bar indexes, both included; kept in order and within the piece. */
   get loop() { return this.#loop; }
   set loop(loop) {
@@ -79,11 +86,27 @@ export class Practice {
     this.#loop = loop && {from: within(Math.min(loop.from, loop.to)), to: within(Math.max(loop.from, loop.to))};
   }
   get tempo() { return this.#tempo; }
-  set tempo(tempo) { this.#tempo = tempo; this.#settings.savePiece(this.piece.id, {tempo}); }
+  set tempo(tempo) { this.#tempo = tempo; this.#save({tempo}); }
   get pedal() { return this.#pedal; }
-  set pedal(pedal) { this.#pedal = pedal; this.#settings.savePiece(this.piece.id, {pedal}); }
+  set pedal(pedal) { this.#pedal = pedal; this.#save({pedal}); }
   get pedalRule() { return this.#pedalRule; }
-  set pedalRule(pedalRule) { this.#pedalRule = pedalRule; this.#settings.savePiece(this.piece.id, {pedalRule}); }
+  set pedalRule(pedalRule) { this.#pedalRule = pedalRule; this.#save({pedalRule}); }
+
+  #save(values: PieceSettings) {
+    if (!this.#trying) this.#settings.savePiece(this.piece.id, values);
+  }
+
+  /** From now on nothing is saved, until the returned function puts everything back as it is now. */
+  tryOut(): () => void {
+    const {hands, piano, voice, loop, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen;
+    this.#trying = true;
+    return () => {
+      Object.assign(this, {hands, piano, voice, loop, tempo, sound, metronome, pedal, pedalRule});
+      this.#chosen = chosen;
+      this.#triedOrder = undefined;
+      this.#trying = false;
+    };
+  }
 
   get step(): Step | undefined {
     return this.steps[this.index];
@@ -99,8 +122,11 @@ export class Practice {
 
   /** The line of the sheet the current step is on. */
   get line(): {page: number; top: number; bottom: number} | null {
-    if (!this.step) return null;
-    const {page, barOnPage} = this.timeline.bars[this.step.bar];
+    return this.step ? this.lineOf(this.step.bar) : null;
+  }
+
+  lineOf(bar: number): {page: number; top: number; bottom: number} {
+    const {page, barOnPage} = this.timeline.bars[bar];
     const {top, bottom} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
     return {page, top, bottom};
   }

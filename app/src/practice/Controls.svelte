@@ -45,26 +45,26 @@
 
 <div class="controls">
   <span class="group">
-    <button aria-label={t("Step back")} title={t("Step back (left arrow)")} onclick={() => player.back()}><Icon name="back" /></button>
-    <button class="play" aria-label={player.playing ? t("Pause") : t("Play")} title={t("Play or pause (space bar)")}
+    <button data-tour="steps back" aria-label={t("Step back")} title={t("Step back (left arrow)")} onclick={() => player.back()}><Icon name="back" /></button>
+    <button class="play" data-tour="play" aria-label={player.playing ? t("Pause") : t("Play")} title={t("Play or pause (space bar)")}
       onclick={() => player.playing ? player.pause() : player.play()}><Icon name={player.playing ? "pause" : "play"} /></button>
-    <button aria-label={t("Step forward")} title={t("Step forward (right arrow)")} onclick={() => player.forward()}><Icon name="forward" /></button>
+    <button data-tour="steps forward" aria-label={t("Step forward")} title={t("Step forward (right arrow)")} onclick={() => player.forward()}><Icon name="forward" /></button>
   </span>
 
   <span class="place">{place ? t("Bar {bar}, step {step}", place) : ""}</span>
 
   <span class="group">
-    <button class="switch" aria-label={t("Metronome")} aria-pressed={practice.metronome} title={t("Metronome on or off (T)")}
+    <button class="switch" data-tour="tempo metronome" aria-label={t("Metronome")} aria-pressed={practice.metronome} title={t("Metronome on or off (T)")}
       onclick={() => practice.metronome = !practice.metronome}><Icon name="metronome" /></button>
-    <label class="group" title={tempoText}>
+    <label class="group" data-tour="tempo" title={tempoText}>
       <span class="tempo" aria-hidden="true"><TempoNote note={unit.note} /> = {tempo}</span>
       <input type="range" aria-label={t("Tempo")} aria-valuetext={tempoText} min="30" max="200" value={tempo}
         oninput={event => practice.tempo = Number(event.currentTarget.value) * quarters}>
     </label>
   </span>
 
-  <span class="group">
-    <button aria-label={t("Loop")} aria-pressed={!!loop} title={t("Repeat a passage (L)")} onclick={() => practice.toggleLoop()}>
+  <span class="group" data-tour="loop">
+    <button data-tour="loop-button" aria-label={t("Loop")} aria-pressed={!!loop} title={t("Repeat a passage (L)")} onclick={() => practice.toggleLoop()}>
       <Icon name="loop" /><span class="word">{t("Loop")}</span></button>
     {#if loop}
       <span class="group">
@@ -75,22 +75,22 @@
   </span>
 
   {#if practice.piano}
-    <span class="hands" role="group" aria-label={t("Hands")} title={t("Which hand to show and play (H)")}>
+    <span class="hands" data-tour="hands" role="group" aria-label={t("Hands")} title={t("Which hand to show and play (H)")}>
       {#each hands as {value, label}}
-        <button aria-pressed={practice.hands === value} onclick={() => practice.hands = value}>{label}</button>
+        <button data-tour={value} aria-pressed={practice.hands === value} onclick={() => practice.hands = value}>{label}</button>
       {/each}
     </span>
   {/if}
 
   <span class="group last">
     {#if practice.hasVoice}
-      <button class="switch" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
+      <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
         onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
     {/if}
-    <button class="switch" aria-label={t("Piano")} aria-pressed={practice.piano}
+    <button class="switch" data-tour="piano" aria-label={t("Piano")} aria-pressed={practice.piano}
       title={t("Show or hide the piano: notes, hands and keyboard (K)")}
       onclick={() => practice.piano = !practice.piano}><Icon name="piano" /><span class="word">{t("Piano")}</span></button>
-    <button class="switch" aria-label={t("Sustain pedal")} aria-pressed={practice.pedal} title={t("Sustain pedal on or off (P)")}
+    <button class="switch" data-tour="pedal" aria-label={t("Sustain pedal")} aria-pressed={practice.pedal} title={t("Sustain pedal on or off (P)")}
       onclick={() => practice.pedal = !practice.pedal}><Icon name="pedal" /></button>
     {#if practice.pedal}
       <select aria-label={t("When the pedal changes")} title={t("When the pedal changes")} value={practice.pedalRule}

@@ -65,6 +65,13 @@ export class Player {
     this.#letSleep();
   }
 
+  /** Pauses, and ends the sound of a step struck by hand too. */
+  hush() {
+    this.pause();
+    this.#run++;
+    this.#out.silence();
+  }
+
   /** Sounds the current step once. */
   async strike() {
     if (this.#playing || !this.#p.step) return;

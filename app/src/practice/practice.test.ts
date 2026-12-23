@@ -72,6 +72,26 @@ test("tempo and pedal are saved for the piece once they are changed", () => {
   expect([again.tempo, again.pedal, again.pedalRule]).toEqual([61.5, false, "bass"]);
 });
 
+test("what is only tried out is put back and never saved", () => {
+  const settings = new Settings(none), p = practice(piece([usual, usual, usual]), settings);
+  p.tempo = 90;
+  p.loop = {from: 1, to: 2};
+  p.select(4);
+  const state = () => ({at: at(p), hands: p.hands, piano: p.piano, voice: p.voice, loop: p.loop, order: p.order, tempo: p.tempo,
+    sound: p.sound, metronome: p.metronome, pedal: p.pedal, pedalRule: p.pedalRule});
+  const before = state(), saved = () => [settings.order, settings.forPiece("made-up")], savedBefore = saved();
+
+  const putBack = p.tryOut();
+  Object.assign(p, {hands: "left", piano: false, voice: true, loop: null, order: "repeats", tempo: 40,
+    sound: false, metronome: true, pedal: false, pedalRule: "bar"});
+  p.select(0);
+  expect([p.tempo, p.order, p.pedal, saved()]).toEqual([40, "repeats", false, savedBefore]);
+  putBack();
+  expect([state(), saved()]).toEqual([before, savedBefore]);
+  p.tempo = 50;
+  expect(settings.forPiece("made-up").tempo).toBe(50);
+});
+
 test("a stored rule for marks counts for nothing in a piece without them", () => {
   const settings = new Settings(none);
   settings.savePiece("made-up", {pedalRule: "sheet"});

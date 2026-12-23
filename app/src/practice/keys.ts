@@ -19,14 +19,22 @@ const SWITCHES: Partial<Record<string, Action>> = {
   p: p => { p.pedal = !p.pedal; },
 };
 
-/** For `keydown` and `keyup`. */
-export function onKey(e: KeyboardEvent, p: Practice, player: Player): void {
+/** What a key does here, or nothing if the browser needs it itself. */
+function actionOf(e: KeyboardEvent): Action | undefined {
   if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
   const at = e.target instanceof HTMLElement ? e.target : null;
   if (at?.isContentEditable || at?.matches("input:not([type=range]), textarea")) return;
   const step = STEPS[e.key], action = step ?? SWITCHES[e.key.toLowerCase()];
-  if (!action) return;
   if (step ? at?.matches("input, select") : e.key === " " && at?.matches("select")) return;  // a slider or list uses these keys itself
+  return action;
+}
+
+export const practiceKey = (e: KeyboardEvent) => actionOf(e) !== undefined;
+
+/** For `keydown` and `keyup`. */
+export function onKey(e: KeyboardEvent, p: Practice, player: Player): void {
+  const action = actionOf(e);
+  if (!action) return;
   e.preventDefault();  // else the sheet scrolls, or a focused button is pressed: in Firefox only when the key goes up
-  if (e.type === "keydown" && (step || !e.repeat)) action(p, player);
+  if (e.type === "keydown" && (e.key in STEPS || !e.repeat)) action(p, player);
 }
