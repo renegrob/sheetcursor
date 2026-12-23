@@ -1,0 +1,35 @@
+import {expect, test} from "vitest";
+import {mounted, stepWith} from "../../tests/mounted.ts";
+import {note} from "../../tests/pieces.ts";
+import type {Row} from "../score/types.ts";
+import type {Step} from "../timeline/steps.ts";
+import NoteRows from "./NoteRows.svelte";
+
+/** Each row as its label and what stands in it. */
+const rowsOf = (rows: Row[], step?: Step) =>
+  [...mounted(NoteRows, {rows, step, style: "plain"}).querySelectorAll("[role=group]")]
+    .map(row => [...row.children].map(child => child.textContent.trim()));
+
+test("a row per hand, left before right, with the notes from low to high", () => {
+  const step = stepWith({struck: [note(0, 0, 1, "G4"), note(0, 0, 1, "C4"), note(0, 0, 1, "C2", "L")]});
+  expect(rowsOf(["R", "L"], step)).toEqual([["Left", "C2"], ["Right", "C4", "G4"]]);
+});
+
+test("the voice stands above the hands, also where it rests; several voices are numbered", () => {
+  const step = stepWith({struck: [note(0, 0, 1, "C4")]});
+  expect(rowsOf(["R", "L", "V1"], step)).toEqual([["Voice", "rest"], ["Left", "rest"], ["Right", "C4"]]);
+  expect(rowsOf(["V1", "V2"], stepWith({struck: [note(0, 0, 1, "A4", "V2")]}))).toEqual([["Voice 1", "rest"], ["Voice 2", "A4"]]);
+});
+
+test("without a step every row rests", () => {
+  expect(rowsOf(["R", "L"])).toEqual([["Left", "rest"], ["Right", "rest"]]);
+});
+
+test("grace notes come first and say so, held notes come last and look different", () => {
+  const step = stepWith({struck: [note(0, 0, 1, "E5")], held: [note(0, 0, 4, "C4")], grace: [note(0, 0, 0, "D5"), note(0, 0, 0, "C5")]});
+  const notes = [...mounted(NoteRows, {rows: ["R"], step, style: "plain"}).querySelectorAll<HTMLElement>(".note")];
+  expect(notes.map(n => [n.textContent.trim(), n.title])).toEqual([["D5", "grace note"], ["C5", "grace note"], ["E5", ""], ["C4", ""]]);
+  const [, , struck, held] = notes.map(n => getComputedStyle(n));
+  expect(struck.backgroundColor).toBe(struck.borderColor);
+  expect(held.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+});

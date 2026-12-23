@@ -1,0 +1,89 @@
+<!-- The names of the notes of a step, a row for each hand and voice. -->
+<script lang="ts">
+  import {midi} from "../score/read.ts";
+  import type {Row} from "../score/types.ts";
+  import type {Step} from "../timeline/steps.ts";
+  import type {TimedNote} from "../timeline/timeline.ts";
+  import {language, t} from "../text/i18n.svelte.ts";
+  import {fullName, type NameStyle} from "../text/names.ts";
+
+  const {rows, step, style}: {rows: Row[]; step: Step | undefined; style: NameStyle} = $props();
+
+  const voices = $derived(rows.filter(row => row.startsWith("V")));
+  // the left hand stands on the left, as on the keyboard
+  const shown = $derived([...voices, ...(["L", "R"] as const).filter(hand => rows.includes(hand))]);
+
+  function label(row: Row) {
+    if (row === "R") return t("Right");
+    if (row === "L") return t("Left");
+    return voices.length > 1 ? t("Voice {number}", {number: row.slice(1)}) : t("Voice");
+  }
+
+  const upwards = (notes: TimedNote[]) => notes.toSorted((a, b) => midi(a) - midi(b));
+
+  function notesOf(row: Row) {
+    if (!step) return [];
+    return [
+      ...step.grace.map(note => ({note, look: "grace"})),  // in the order they are played
+      ...upwards(step.struck).map(note => ({note, look: "struck"})),
+      ...upwards(step.held).map(note => ({note, look: "held"})),
+    ].filter(({note}) => note.row === row);
+  }
+</script>
+
+<section>
+  {#each shown as row (row)}
+    <div class="row" role="group" aria-label={label(row)} data-row={row}>
+      <b>{label(row)}</b>
+      {#each notesOf(row) as {note, look}}
+        <span class={["note", look]} title={look === "grace" ? t("grace note") : undefined}>{fullName(note, style, language())}</span>
+      {:else}
+        <small>{t("rest")}</small>
+      {/each}
+    </div>
+  {/each}
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 28px;
+    padding: 10px max(var(--side), (100% - var(--keyboard-width)) / 2);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 46px; }
+  .row[data-row="L"] { grid-column: 1; }
+  .row[data-row="R"] { grid-column: 2; }
+  .row[data-row^="V"] { grid-column: 1 / -1; }
+  b { min-width: 52px; color: var(--row); font-size: 15px; }
+  small { color: var(--quiet); font-size: 14px; }
+  .note {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    min-height: 42px;
+    padding: 0 10px;
+    border: 2px solid var(--row);
+    border-radius: 10px;
+    background: var(--row);
+    color: #fff;
+    font-size: 21px;
+    font-weight: 700;
+  }
+  .held { border-style: dashed; background: none; color: var(--row); }
+  .grace { min-width: 34px; min-height: 32px; padding: 0 7px; font-size: 15px; }
+
+  @media (max-width: 680px) {
+    section { grid-template-columns: 1fr; }
+    .row[data-row] { grid-column: 1; }
+    .row[data-row="L"] { order: 1; }  /* below the right hand, as on the sheet */
+  }
+  @media (max-width: 640px) {
+    .row { min-height: 40px; }
+    .note { min-height: 38px; font-size: 18px; }
+    .grace { min-height: 30px; font-size: 14px; }
+  }
+</style>

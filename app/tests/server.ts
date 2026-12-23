@@ -4,7 +4,8 @@ import type {AddressInfo} from "node:net";
 import {extname, join, normalize} from "node:path";
 
 const PREFIX = "/sheetcursor/";
-const TYPES: Record<string, string> = {".css": "text/css", ".html": "text/html", ".js": "text/javascript"};
+const TYPES: Record<string, string> = {".css": "text/css", ".html": "text/html", ".jpg": "image/jpeg", ".js": "text/javascript",
+  ".json": "application/json"};
 
 /** Serves a folder as GitHub Pages does: in a subfolder. `publish` replaces what is there with another folder. */
 export async function serve(folder: string) {

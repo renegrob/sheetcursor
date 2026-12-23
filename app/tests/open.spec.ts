@@ -1,8 +1,8 @@
 import {expect, test} from "@playwright/test";
 import {fileURLToPath} from "node:url";
+import {APP} from "./app.ts";
 import {serve} from "./server.ts";
 
-const APP = fileURLToPath(new URL("../dist", import.meta.url));
 const OLD_PAGE = fileURLToPath(new URL("old-page", import.meta.url));  // sw.js is the old one, unchanged
 
 test("the built app opens from its subfolder and asks only its own address", async ({page}) => {
