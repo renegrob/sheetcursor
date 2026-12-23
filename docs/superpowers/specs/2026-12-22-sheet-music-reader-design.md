@@ -1,6 +1,6 @@
 # SheetCursor: design
 
-Status: approved, 2026-12-22. Part 1, the practice view in `app/`, is built and in final review. Besides it there are the
+Status: approved, 2026-12-22. Part 1, the practice view in `app/`, is built. Besides it there are the
 throwaway tests of [step 0](../../step-0-findings.md) in `proof/`, and a clickable mock-up, which is not in the repository.
 
 Items marked **(proposal)** are my calls, not things you asked for. Change any of them.
@@ -543,7 +543,7 @@ The app makes no promise about commercial use, which would need a closer look at
 
    If tablets can't scan, they get the Practice level, and the rest of the design stays as it is. If typeset PDFs read
    badly, we stop and rethink before building.
-1. **Practice view** with the built-in example: notes, steps, keyboard, position band, playback. **Built, in final review.**
+1. **Practice view** with the built-in example: notes, steps, keyboard, position band, playback. **Built.**
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **Playing along** with a MIDI keyboard.

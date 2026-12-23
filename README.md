@@ -6,7 +6,7 @@ your place on the sheet. Nothing is uploaded. Reading your own PDFs and photos, 
 - The app: https://renegrob.github.io/sheetcursor/
 - The scan test page, which tests whether your device can read sheet music: https://renegrob.github.io/sheetcursor/scan-test/
 
-Status: part 1, the [practice view](docs/superpowers/plans/2026-12-22-practice-view.md), is built and in final review.
+Status: part 1, the [practice view](docs/superpowers/plans/2026-12-22-practice-view.md), is built.
 [Step 0](docs/superpowers/plans/2026-12-22-step-0-proof.md), a short test of the risky parts in `proof/`, is done:
 [the approach works](docs/step-0-findings.md). Its test page stays online until the app can scan. The full design is in
 [docs](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md).
@@ -21,7 +21,7 @@ It opens a built-in example, the first part of Beethoven's "Für Elise".
 - **Practises** a passage in a loop, both hands or one, with the sustain pedal as marked or set by a rule.
 - **Speaks** English, German, French and Italian, and writes notes as C D E, German (H, B) or Do Re Mi.
 - **Helps** with a "?" button: all keys, and a tour that shows each function with the real controls.
-- **Fits phones:** there the sheet shows the current line, and the keyboard the octaves it needs.
+- **Fits phones:** there the sheet shows the current line and the next ones that fit, and the keyboard the octaves it needs.
 
 Still to come: reading your own sheets, a library for them, correcting misread notes, playing along with a MIDI
 keyboard, and more instruments.
