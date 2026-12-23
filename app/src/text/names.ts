@@ -1,9 +1,15 @@
 // Names of notes. They follow the printed sharp or flat, so an E flat is never called D sharp.
 import type {Note} from "../score/types.ts";
+import type {Language} from "./i18n.svelte.ts";
 
 export type NameStyle = "plain" | "german" | "solfege";
 export type Pitch = Pick<Note, "step" | "alter" | "octave">;
 
+/** What the user picked, or else what is usual in the language. */
+export const styleFor = (picked: NameStyle | "auto", language: Language): NameStyle =>
+  picked === "auto" ? USUAL[language] : picked;
+
+const USUAL: Record<Language, NameStyle> = {en: "plain", de: "german", fr: "solfege", it: "solfege"};
 const SOLFEGE = {C: "Do", D: "Re", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si"};
 
 const signs = (alter: number) => (alter > 0 ? "♯" : "♭").repeat(Math.abs(alter));

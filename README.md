@@ -4,7 +4,7 @@ A free web app that helps people read sheet music. It reads PDFs and photos on y
 and keys to play. Nothing is uploaded.
 
 Status: the app is being built. The [practice view](docs/superpowers/plans/2026-12-22-practice-view.md) comes first: it
-opens a built-in example, steps through it and plays it, but can't scan or open other sheets yet.
+opens a built-in example, steps through it and plays it, in four languages, but can't scan or open other sheets yet.
 [Step 0](docs/superpowers/plans/2026-12-22-step-0-proof.md), a short test of the risky parts in `proof/`, is done:
 [the approach works](docs/step-0-findings.md). Its test page stays online until the app can scan. The full design is in
 [docs](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md).
@@ -22,6 +22,13 @@ It is in `app/`, built with Svelte and Vite. It needs Node.js 26.15.1 and, for t
 A build stops if a library that ends up in the app has no licence text; `virtual:credits` lists them for the app
 ([credits.ts](app/scripts/credits.ts)). The app registers no service worker. `app/public/sw.js` only removes the one of
 the scan test page, which used to be at the app's address.
+
+**Languages:** English, German, French and Italian. The app follows the browser until one is chosen in the settings. The
+code has the English texts, inside `t("…")`, or `english("…")` if they reach `t()` through a variable. `de.ts`, `fr.ts` and
+`it.ts` in `app/src/text` translate them; a test finds missing and unused ones.
+
+**Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano,
+`V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal.
 
 ## Building the test site
 
@@ -115,4 +122,7 @@ typeset by Stelios Samelis and placed in the public domain.
 
 ## Licence
 
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE), without any warranty. The app shows everything it uses, with the licence texts, under Settings >
+About and licences. What isn't a JavaScript library is listed in [credits.ts](app/src/settings/credits.ts): the recordings
+Upright Piano KW (FreePats) and VCSL, both CC0 1.0, "Für Elise" from the Mutopia Project, typeset by Stelios Samelis, public
+domain, and the music font Leipzig, SIL Open Font License 1.1.

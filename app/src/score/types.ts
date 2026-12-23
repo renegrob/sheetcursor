@@ -37,4 +37,6 @@ export interface Layout { width: number; height: number; systems: {top: number; 
 
 export class ScoreError extends Error {
   override name = "ScoreError";
+  /** `text` is marked with english(), and shown to people through t() with the values. */
+  constructor(readonly text: string, readonly values: Record<string, number> = {}) { super(text); }
 }

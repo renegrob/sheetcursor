@@ -3,15 +3,17 @@
   import {Practice as PracticeState, type Piece} from "./practice/practice.svelte.ts";
   import {ScoreError} from "./score/types.ts";
   import {Settings} from "./settings/settings.svelte.ts";
-  import {t} from "./text/i18n.svelte.ts";
+  import {followLanguage, language, t} from "./text/i18n.svelte.ts";
 
-  class DownloadError extends Error {}
+  class DownloadError extends Error {}  // its message is the file
 
   const settings = new Settings();
+  followLanguage(() => settings.language);
+  $effect(() => { document.documentElement.lang = language(); });
 
   async function download(folder: string, file: string): Promise<Response> {
     const response = await fetch(folder + file).catch(() => null);
-    if (!response?.ok) throw new DownloadError(t("{file} could not be downloaded", {file}));
+    if (!response?.ok) throw new DownloadError(file);
     return response;
   }
 
@@ -27,7 +29,8 @@
   }
 
   function reasonFor(error: unknown): string {
-    if (error instanceof ScoreError || error instanceof DownloadError) return error.message;
+    if (error instanceof ScoreError) return t(error.text, error.values);
+    if (error instanceof DownloadError) return t("{file} could not be downloaded", {file: error.message});
     console.error(error);
     return t("its files are damaged");
   }

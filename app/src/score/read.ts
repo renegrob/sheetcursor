@@ -1,5 +1,6 @@
 // Reads homr's MusicXML of one page.
 import {placeSteps} from "./places.ts";
+import {english} from "../text/english.ts";
 import {ScoreError, TICKS, type Bar, type Layout, type Meter, type Note, type PageScore, type Row} from "./types.ts";
 
 export {ScoreError};
@@ -22,9 +23,9 @@ interface Draft {
 
 export function readPage(xml: string, layout: Layout): PageScore {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.querySelector("parsererror")) throw new ScoreError("not readable as XML");
+  if (doc.querySelector("parsererror")) throw new ScoreError(english("not readable as XML"));
   const parts = [...doc.querySelectorAll("score-partwise > part")];
-  if (!parts.some(part => part.querySelector("measure"))) throw new ScoreError("no part with a bar");
+  if (!parts.some(part => part.querySelector("measure"))) throw new ScoreError(english("no part with a bar"));
 
   const drafts: Draft[] = [], notes: Note[] = [], pedal: PageScore["pedal"] = [];
   const rows = rowsOf(parts);

@@ -3,10 +3,14 @@
   import {onDestroy, untrack} from "svelte";
   import {AudioOutput} from "../player/audio.ts";
   import {Player} from "../player/player.svelte.ts";
+  import SettingsMenu from "../settings/Settings.svelte";
   import type {Settings} from "../settings/settings.svelte.ts";
+  import {language} from "../text/i18n.svelte.ts";
+  import {styleFor} from "../text/names.ts";
   import Controls from "./Controls.svelte";
   import Keyboard from "./Keyboard.svelte";
   import {keysFor} from "./keyboard.ts";
+  import {onKey} from "./keys.ts";
   import NoteRows from "./NoteRows.svelte";
   import type {Practice} from "./practice.svelte.ts";
   import Sheet from "./Sheet.svelte";
@@ -16,28 +20,24 @@
   const player = untrack(() => new Player(practice, new AudioOutput("sounds/")));  // the screen is for one piece
   onDestroy(() => player.close());
 
-  const style = $derived(settings.names === "auto" ? "plain" : settings.names);
+  const style = $derived(styleFor(settings.names, language()));
   const notes = $derived(practice.timeline.notes);
   const whiteKeys = $derived(keysFor(notes).filter(key => !key.black).length);
   // without the piano both hands are still stepped, but not shown
   const rows = $derived(practice.rows.filter(row => practice.piano || row.startsWith("V")));
 
-  function onkeydown(event: KeyboardEvent) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;  // they use the arrows too
-    if (event.key === "ArrowRight") player.forward();
-    else if (event.key === "ArrowLeft") player.back();
-    else return;
-    event.preventDefault();  // else the sheet scrolls too
-  }
+  const onkey = (event: KeyboardEvent) => onKey(event, practice, player);
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window onkeydown={onkey} onkeyup={onkey} />
 
 <main style:--white-keys={whiteKeys}>
   <header>
-    <h1>{practice.piece.title}</h1>
-    {#if practice.piece.composer}<small>{practice.piece.composer}</small>{/if}
+    <div>
+      <h1>{practice.piece.title}</h1>
+      {#if practice.piece.composer}<small>{practice.piece.composer}</small>{/if}
+    </div>
+    <SettingsMenu {settings} />
   </header>
   <Sheet {practice} />
   {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
@@ -57,19 +57,19 @@
   }
   header {
     display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 12px var(--side);
+    align-items: center;
+    gap: 8px;
+    padding: 8px var(--side);
     border-bottom: 1px solid var(--line);
     background: var(--surface);
   }
+  header div { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
   h1, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h1 { margin: 0; font-size: 19px; line-height: 1.3; }
   small { color: var(--quiet); font-size: 14px; }
 
   @media (max-width: 640px) {
     main { --keyboard-height: 84px; }
-    header { padding-block: 8px; }
     h1 { font-size: 17px; }
   }
 </style>

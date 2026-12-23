@@ -1,4 +1,5 @@
 // Where the band stands for each moment of a page. homr's positions are rough, so they are tidied up.
+import {english} from "../text/english.ts";
 import {ScoreError, type Layout, type Note, type PageScore} from "./types.ts";
 
 const APART = 0.003;  // the least distance between two moments of a bar
@@ -7,7 +8,7 @@ const APART = 0.003;  // the least distance between two moments of a bar
 export function placeSteps(page: PageScore, layout: Layout): PageScore {
   const lines = layout.systems.flatMap(system => system.bars.slice(1).map((right, i) => [system.bars[i], right]));
   if (page.bars.length > lines.length) {
-    throw new ScoreError(`${page.bars.length} bars, but the layout has only ${lines.length}`);
+    throw new ScoreError(english("{bars} bars, but the layout has only {places}"), {bars: page.bars.length, places: lines.length});
   }
   const notes = page.notes.map(note => ({...note}));
   page.bars.forEach((_, bar) => {

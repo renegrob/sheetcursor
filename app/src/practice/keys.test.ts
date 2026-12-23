@@ -1,0 +1,86 @@
+import {beforeEach, expect, onTestFinished, test} from "vitest";
+import type {Player} from "../player/player.svelte.ts";
+import {onKey} from "./keys.ts";
+import type {Practice} from "./practice.svelte.ts";
+
+let did: string[], practice: Practice, player: Player;
+
+beforeEach(() => {
+  did = [];
+  const say = (what: string) => () => { did.push(what); };
+  practice = {piano: true, voice: false, hasVoice: true, metronome: false, sound: true, pedal: true,
+    toggleLoop: say("loop"), nextHands: say("hands")} as unknown as Practice;
+  player = {playing: false, play: say("play"), pause: say("pause"), forward: say("forward"), back: say("back")} as unknown as Player;
+});
+
+/** Presses a key on an element, given as HTML, and says whether the browser's own use of the key was stopped. */
+function press(key: string, html = "<p></p>", more: KeyboardEventInit = {}, type = "keydown") {
+  const box = document.body.appendChild(document.createElement("div"));
+  box.innerHTML = html;
+  const listen = (event: Event) => onKey(event as KeyboardEvent, practice, player);
+  addEventListener(type, listen);
+  onTestFinished(() => { box.remove(); });
+  const event = new KeyboardEvent(type, {key, bubbles: true, cancelable: true, ...more});
+  box.firstElementChild!.dispatchEvent(event);
+  removeEventListener(type, listen);
+  box.remove();
+  return event.defaultPrevented;
+}
+
+const switches = () => {
+  const {piano, voice, metronome, sound, pedal} = practice;
+  return {piano, voice, metronome, sound, pedal};
+};
+
+test("keys that step, play, loop and change hands", () => {
+  for (const key of ["ArrowRight", "PageDown", "ArrowLeft", "PageUp", " ", "l", "h"]) expect(press(key)).toBe(true);
+  expect(did).toEqual(["forward", "forward", "back", "back", "play", "loop", "hands"]);
+  practice.piano = false;
+  press("h");  // no hands to choose from
+  expect(did).toHaveLength(7);
+  Object.assign(player, {playing: true});
+  press(" ");
+  expect(did.at(-1)).toBe("pause");
+});
+
+test.each([["k", "piano"], ["v", "voice"], ["m", "sound"], ["t", "metronome"], ["p", "pedal"]] as const)("%s switches the %s, also as a capital", (key, name) => {
+  const before = switches();
+  press(key);
+  expect(switches()).toEqual({...before, [name]: !before[name]});
+  press(key.toUpperCase());
+  expect(switches()).toEqual(before);
+});
+
+test("without a voice its key does nothing", () => {
+  practice = {...practice, hasVoice: false} as Practice;
+  press("v");
+  expect(practice.voice).toBe(false);
+});
+
+test("a key held down goes on stepping, but switches once", () => {
+  for (const key of ["ArrowRight", "l", " "]) expect(press(key, undefined, {repeat: true})).toBe(true);
+  expect(did).toEqual(["forward"]);
+});
+
+test("nothing happens in a text field, with Ctrl, Alt or Meta, with other keys, or while a dialog is open", () => {
+  const before = switches();
+  for (const key of ["ArrowRight", " ", "l", "m"]) {
+    for (const field of ["<input>", "<textarea></textarea>", "<p contenteditable></p>", "<dialog open></dialog>"]) expect(press(key, field)).toBe(false);
+    for (const held of ["ctrlKey", "altKey", "metaKey"]) expect(press(key, undefined, {[held]: true})).toBe(false);
+  }
+  expect(press("Enter")).toBe(false);
+  expect([did, switches()]).toEqual([[], before]);
+});
+
+test("a slider or list keeps its arrow and page keys, and leaves the others to the app", () => {
+  for (const field of [`<input type="range">`, "<select></select>"]) {
+    for (const key of ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"]) expect(press(key, field)).toBe(false);
+    expect(press("l", field)).toBe(true);
+  }
+  expect(did).toEqual(["loop", "loop"]);
+});
+
+test("releasing the space bar on a button doesn't press it either, as it would in Firefox", () => {
+  expect(press(" ", "<button></button>", {}, "keyup")).toBe(true);
+  expect(did).toEqual([]);
+});
