@@ -49,6 +49,17 @@ test("a browser that is too old is told so, in its language", async ({browser}) 
   }
 });
 
+test("the old address of the test page's credits leads to the new one", async ({page}) => {
+  const server = await serve(APP);
+  try {
+    await page.route("**/scan-test/credits.html", route => route.fulfill({contentType: "text/html", body: "the credits"}));
+    await page.goto(`${server.url}credits.html`);
+    await expect(page).toHaveURL(`${server.url}scan-test/credits.html`);
+  } finally {
+    server.stop();
+  }
+});
+
 // The test page lived at this address before. Its service worker and its files are still in those browsers.
 test("a browser with the old test page's service worker gets the app and loses that worker", async ({page}) => {
   const server = await serve(OLD_PAGE);

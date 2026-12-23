@@ -125,6 +125,11 @@ export class Practice {
     return {bar: this.timeline.bars[step.bar].number, step: index - first + 1};
   }
 
+  /** The line a bar is on, with its page. */
+  #lineWith({page, barOnPage}: Timeline["bars"][number]) {
+    return {page, ...linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!};
+  }
+
   /** The line of the sheet the current step is on. */
   get line(): {page: number; top: number; bottom: number} | null {
     return this.step ? this.lineOf(this.step.bar) : null;
@@ -133,25 +138,23 @@ export class Practice {
   /** The notes that sound on that line. */
   get lineNotes(): TimedNote[] {
     if (!this.step) return [];
-    const {bars, notes} = this.timeline, {page, barOnPage} = bars[this.step.bar];
-    const {from, to} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    const {bars, notes} = this.timeline, {page, from, to} = this.#lineWith(bars[this.step.bar]);
     const onLine = bars.filter(bar => bar.page === page && bar.barOnPage >= from && bar.barOnPage < to);
     const start = onLine[0].start, last = onLine.at(-1)!, end = last.start + last.length;
     return notes.filter(note => note.start < end && note.end > start);
   }
 
   lineOf(bar: number): {page: number; top: number; bottom: number} {
-    const {page, barOnPage} = this.timeline.bars[bar];
-    const {top, bottom} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    const {page, top, bottom} = this.#lineWith(this.timeline.bars[bar]);
     return {page, top, bottom};
   }
 
   /** Where the bars of the loop are on the sheet. */
   get loopPlaces(): {page: number; top: number; bottom: number; left: number; right: number}[] {
     if (!this.loop) return [];
-    return this.timeline.bars.slice(this.loop.from, this.loop.to + 1).map(({page, barOnPage}) => {
-      const {top, bottom, from, edges} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
-      return {page, top, bottom, left: edges[barOnPage - from], right: edges[barOnPage - from + 1]};
+    return this.timeline.bars.slice(this.loop.from, this.loop.to + 1).map(bar => {
+      const {page, top, bottom, from, edges} = this.#lineWith(bar), onLine = bar.barOnPage - from;
+      return {page, top, bottom, left: edges[onLine], right: edges[onLine + 1]};
     });
   }
 
