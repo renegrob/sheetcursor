@@ -188,8 +188,9 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   while playing. Stepping by hand doesn't click.
 - **Sustain pedal:** its own button beside the speaker (`P`), on at first. If the piece has pedal marks, playback follows
   them; otherwise a rule decides. The scanner doesn't read pedal marks or words such as "senza Ped." yet, so for now only
-  the built-in example has marks, and scanned sheets get the rule until the user switches the pedal off. While it is on,
-  a choice beside the button says when it is lifted and pressed again:
+  the built-in example has marks, and scanned sheets get the rule until the user switches the pedal off. A small
+  arrow on the button opens a short menu that says when it is lifted and pressed again. The controls themselves show only the
+  button, since this is rarely changed:
   - "as marked on the sheet": only for a piece with marks, and then the default. The pedal stays up where nothing is marked.
   - "with the harmony" (otherwise the default): when the chord changes, worked out beat by beat from the notes, so that passing notes
     don't count. In one long harmony at least every second measure, and at a bar line also with a new bass note below C3.
