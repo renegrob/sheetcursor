@@ -25,7 +25,8 @@ export function onKey(e: KeyboardEvent, p: Practice, player: Player): void {
   const at = e.target instanceof HTMLElement ? e.target : null;
   if (at?.isContentEditable || at?.matches("input:not([type=range]), textarea")) return;
   const step = STEPS[e.key], action = step ?? SWITCHES[e.key.toLowerCase()];
-  if (!action || step && at?.matches("input, select")) return;  // a slider or list uses these keys itself
+  if (!action) return;
+  if (step ? at?.matches("input, select") : e.key === " " && at?.matches("select")) return;  // a slider or list uses these keys itself
   e.preventDefault();  // else the sheet scrolls, or a focused button is pressed: in Firefox only when the key goes up
   if (e.type === "keydown" && (step || !e.repeat)) action(p, player);
 }

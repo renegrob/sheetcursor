@@ -80,6 +80,13 @@ test("a slider or list keeps its arrow and page keys, and leaves the others to t
   expect(did).toEqual(["loop", "loop"]);
 });
 
+test("the space bar opens a focused list instead of playing, but plays on a slider", () => {
+  for (const type of ["keydown", "keyup"]) expect(press(" ", "<select></select>", {}, type)).toBe(false);
+  expect(did).toEqual([]);
+  expect(press(" ", `<input type="range">`)).toBe(true);
+  expect(did).toEqual(["play"]);
+});
+
 test("releasing the space bar on a button doesn't press it either, as it would in Firefox", () => {
   expect(press(" ", "<button></button>", {}, "keyup")).toBe(true);
   expect(did).toEqual([]);
