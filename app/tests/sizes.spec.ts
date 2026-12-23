@@ -275,13 +275,18 @@ test("names stand on lit keys only where they fit", async ({page}) => {
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("ArrowRight");
       const names = await page.evaluate(() => [...document.querySelectorAll(".key span")].map(name => {
-        const key = name.parentElement!.getBoundingClientRect(), text = document.createRange();
+        const key = name.parentElement!, box = key.getBoundingClientRect(), text = document.createRange();
         text.selectNodeContents(name);
         const lines = [...text.getClientRects()];
-        return {shown: name.checkVisibility({visibilityProperty: true}), inside: lines.every(line => line.left >= key.left - 0.5 && line.right <= key.right + 0.5)};
+        return {
+          shown: name.checkVisibility({visibilityProperty: true}),
+          inside: lines.every(line => line.left >= box.left - 0.5 && line.right <= box.right + 0.5),
+          spare: key.clientWidth - Math.max(...lines.map(line => line.width)),
+        };
       }));
-      for (const {shown, inside} of names) {
-        expect(shown).toBe(inside);
+      for (const {shown, inside, spare} of names) {
+        if (shown) expect(inside).toBe(true);
+        else expect(spare).toBeLessThan(2);  // the app measures in whole pixels, so a name that only just fits may be hidden
         seen.add(shown);
       }
     }
