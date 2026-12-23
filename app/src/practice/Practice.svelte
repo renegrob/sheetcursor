@@ -16,6 +16,7 @@
   import {keysFor} from "./keyboard.ts";
   import {onKey} from "./keys.ts";
   import NoteRows from "./NoteRows.svelte";
+  import {phone} from "./phone.ts";
   import type {Practice} from "./practice.svelte.ts";
   import Sheet from "./Sheet.svelte";
 
@@ -26,7 +27,7 @@
   onDestroy(() => { tour.stop(); player.close(); });
 
   const style = $derived(styleFor(settings.names, language()));
-  const notes = $derived(practice.timeline.notes);
+  const notes = $derived(phone.current ? practice.lineNotes : practice.timeline.notes);  // whose octaves the keyboard shows
   const whiteKeys = $derived(keysFor(notes).filter(key => !key.black).length);
   // without the piano both hands are still stepped, but not shown
   const rows = $derived(practice.rows.filter(row => practice.piano || row.startsWith("V")));
@@ -60,8 +61,10 @@
     {#if !settings.welcomed}<Welcome start={() => startTour()} close={() => settings.welcomed = true} />{/if}
   </div>
   <Sheet {practice} ongoto={goTo} />
-  {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
-  {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
+  <div class="notes">
+    {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
+    {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
+  </div>
   <Controls {practice} {player} />
 </main>
 {#if tour.topic}<TourCard {tour} topic={tour.topic} />{/if}
@@ -74,7 +77,7 @@
     height: 100dvh;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(120px, 1fr);  /* the rows below come and go, and are as high as they need */
+    grid-template-rows: auto minmax(max(120px, 25dvh), 1fr);  /* the rows below come and go, and are as high as they need */
   }
   header {
     display: flex;
@@ -89,8 +92,15 @@
   h1 { margin: 0; font-size: 19px; line-height: 1.3; }
   small { color: var(--quiet); font-size: 14px; }
 
-  @media (max-width: 640px) {
-    main { --keyboard-height: 84px; }
-    h1 { font-size: 17px; }
+  @media (width < 680px), (height < 500px) {
+    main { --side: 8px; --keyboard-height: clamp(72px, 30vh - 110px, 150px); grid-template-rows: auto minmax(25dvh, 1fr); }
+    header { padding-block: 2px; }
+    header > div { flex-direction: column; gap: 0; }
+    h1 { max-width: 100%; font-size: 17px; }
+    small { max-width: 100%; font-size: 13px; line-height: 1.3; }
+  }
+  @media (height < 500px) and (width >= 560px) {
+    main { --keyboard-height: 76px; }
+    .notes { display: flex; border-top: 1px solid var(--line); background: var(--surface); }
   }
 </style>

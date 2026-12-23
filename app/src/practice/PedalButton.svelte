@@ -81,11 +81,14 @@
     .split .arrow { width: 44px; }
   }
 
+  @media (width < 360px) {
+    .split button { width: 44px; }
+  }
+
   [popover] {
     --width: min(300px, 100vw - 16px);
     inset: auto auto auto clamp(8px, var(--right) - var(--width), 100vw - var(--width) - 8px);
     width: var(--width);
-    max-height: calc(100dvh - 70px);
     padding: 12px 8px 8px;
   }
   p { margin: 0; padding: 0 8px 6px; color: var(--quiet); font-size: 14px; }

@@ -5,7 +5,7 @@ import type {PieceSettings, Settings} from "../settings/settings.svelte.ts";
 import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
-import {joinPages, type Timeline} from "../timeline/timeline.ts";
+import {joinPages, type TimedNote, type Timeline} from "../timeline/timeline.ts";
 
 export interface Piece {
   id: string;
@@ -28,11 +28,12 @@ export class Practice {
   readonly piece: Piece;
   readonly timeline: Timeline;
   readonly hasVoice: boolean;
+  readonly hasPiano: boolean;
   #settings: Settings;
   #rows: Row[];  // all that the piece has: R, L, then the voices
 
   hands = $state<Hands>("both");
-  piano = $state(true);
+  #piano = $state(true);
   voice = $state(false);
   #loop = $state<{from: number; to: number} | null>(null);
   sound = $state(true);
@@ -62,7 +63,8 @@ export class Practice {
     this.#rows = [...new Set(this.timeline.notes.map(note => note.row))]
       .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true}));
     this.hasVoice = this.#rows.some(row => row.startsWith("V"));
-    this.voice = this.#rows.every(row => row.startsWith("V"));  // else the screen would be empty
+    this.hasPiano = this.#rows.some(row => !row.startsWith("V"));
+    this.voice = !this.hasPiano;  // else the screen would be empty
 
     const saved = settings.forPiece(piece.id);
     const unit = tempoUnit(this.timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS;  // in quarters
@@ -79,6 +81,9 @@ export class Practice {
     if (this.#trying) this.#triedOrder = order;
     else this.#settings.order = order;
   }
+  /** Whether the names, the choice of hands and the keyboard are shown. Never without a part for the piano. */
+  get piano() { return this.#piano && this.hasPiano; }
+  set piano(piano) { this.#piano = piano; }
   /** Bar indexes, both included; kept in order and within the piece. */
   get loop() { return this.#loop; }
   set loop(loop) {
@@ -123,6 +128,16 @@ export class Practice {
   /** The line of the sheet the current step is on. */
   get line(): {page: number; top: number; bottom: number} | null {
     return this.step ? this.lineOf(this.step.bar) : null;
+  }
+
+  /** The notes that sound on that line. */
+  get lineNotes(): TimedNote[] {
+    if (!this.step) return [];
+    const {bars, notes} = this.timeline, {page, barOnPage} = bars[this.step.bar];
+    const {from, to} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    const onLine = bars.filter(bar => bar.page === page && bar.barOnPage >= from && bar.barOnPage < to);
+    const start = onLine[0].start, last = onLine.at(-1)!, end = last.start + last.length;
+    return notes.filter(note => note.start < end && note.end > start);
   }
 
   lineOf(bar: number): {page: number; top: number; bottom: number} {

@@ -31,11 +31,20 @@
     return lit;
   });
 
+  let keyboard: HTMLElement, width = $state(0);
+  // a name that doesn't fit its key, even broken, is not shown; the note rows have all names
+  $effect(() => {
+    void [width, keys, lit, style, language()];
+    for (const name of keyboard.querySelectorAll("span")) {
+      name.style.visibility = name.scrollWidth > name.parentElement!.offsetWidth ? "hidden" : "";
+    }
+  });
+
   /** A name too wide for its key may break before the sharp or flat. */
   const breakable = (name: string) => name.replace(/[♯♭]+|(?<=^[A-H])(is|es|s)+$/, "\u200b$&");
 </script>
 
-<div class="keys" data-tour="notes" aria-hidden="true">
+<div class="keys" data-tour="notes" aria-hidden="true" bind:this={keyboard} bind:clientWidth={width}>
   {#each keys as key (key.midi)}
     {const on = $derived(lit.get(key.midi))}
     <div class={["key", key.black && "black", on?.look]} data-key={key.midi} data-row={on?.note.row}
@@ -80,7 +89,7 @@
   .held { background: color-mix(in srgb, var(--row) 38%, #fff); border-color: var(--row); color: var(--text); }
   span { min-width: 0; }
 
-  @media (max-width: 760px) {
-    span { display: none; }  /* the keys are too narrow for names */
+  @media (height < 500px) and (width >= 560px) {  /* beside the names */
+    .keys { flex: 0 1 var(--keyboard-width); width: auto; min-width: 0; margin: 0 var(--side) 0 auto; }
   }
 </style>

@@ -250,4 +250,7 @@ test("a picture that fails to load gives its reason, and the rest can be used", 
   await expect(page.getByRole("alert")).toHaveText("Page 1 can't be shown: its picture could not be loaded.");
   await button(page, "Step forward").click();
   await expect(group(page, "Right")).toHaveText(/D♯5$/);
+  await page.setViewportSize({width: 390, height: 844});  // where only a part of the page is shown
+  for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("alert")).toBeInViewport({ratio: 1});
 });

@@ -77,14 +77,17 @@
   .held { border-style: dashed; background: none; color: var(--row); }
   .grace { min-width: 34px; min-height: 32px; padding: 0 7px; font-size: 15px; }
 
-  @media (max-width: 680px) {
-    section { grid-template-columns: 1fr; }
+  @media (width < 680px), (height < 500px) {
+    section { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 4px var(--side); }
+    .row { min-height: 42px; gap: 6px; }
+    .note { min-width: 40px; min-height: 36px; padding: 0 8px; font-size: 18px; }
+    .grace { min-width: 30px; min-height: 28px; font-size: 14px; }
     .row[data-row] { grid-column: 1; }
     .row[data-row="L"] { order: 1; }  /* below the right hand, as on the sheet */
   }
-  @media (max-width: 640px) {
-    .row { min-height: 40px; }
-    .note { min-height: 38px; font-size: 18px; }
-    .grace { min-height: 30px; font-size: 14px; }
+  @media (height < 500px) and (width >= 560px) {  /* beside the keyboard */
+    section { flex: 1 0 34%; align-content: center; padding-block: 0; border-top: 0; }
+    .row { min-height: 38px; }
+    .note { min-height: 34px; }
   }
 </style>

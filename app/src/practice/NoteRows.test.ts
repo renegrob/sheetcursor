@@ -1,4 +1,5 @@
 import {expect, test} from "vitest";
+import {page} from "vitest/browser";
 import {mounted, stepWith} from "../../tests/mounted.ts";
 import {note} from "../../tests/pieces.ts";
 import type {Row} from "../score/types.ts";
@@ -34,7 +35,8 @@ test("grace notes come first and say so, held notes come last and look different
   expect(held.backgroundColor).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("the rows are 600 pixels wide even above a narrow keyboard", () => {
+test("the rows are 600 pixels wide even above a narrow keyboard", async () => {
+  await page.viewport(1200, 800);  // no phone
   const target = mounted(NoteRows, {rows: ["R", "L"], style: "plain", step: undefined});
   target.style.cssText = "width: 1000px; --side: 16px; --keyboard-width: 300px";
   const [left, right] = [...target.querySelectorAll("[role=group]")].map(row => row.getBoundingClientRect());

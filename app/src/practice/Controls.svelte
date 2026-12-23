@@ -37,7 +37,7 @@
   </select>
 {/snippet}
 
-<div class="controls">
+<div class={["controls", loop && "looping"]}>
   <span class="group">
     <button data-tour="steps back" aria-label={t("Step back")} title={t("Step back (left arrow)")} onclick={() => player.back()}><Icon name="back" /></button>
     <button class="play" data-tour="play" aria-label={player.playing ? t("Pause") : t("Play")} title={t("Play or pause (space bar)")}
@@ -62,9 +62,21 @@
       <Icon name="loop" /><span class="word">{t("Loop")}</span></button>
     {#if loop}
       <span class="group">
-        {t("bars")} {@render barList(t("Loop from bar"), loop.from, loopFrom)}
+        <span class="unit">{t("bars")}</span> {@render barList(t("Loop from bar"), loop.from, loopFrom)}
         {t("to")} {@render barList(t("Loop to bar"), loop.to, loopTo)}
       </span>
+    {/if}
+  </span>
+
+  <span class="group">
+    {#if practice.hasVoice}
+      <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
+        onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
+    {/if}
+    {#if practice.hasPiano}
+      <button class="switch" data-tour="piano" aria-label={t("Piano")} aria-pressed={practice.piano}
+        title={t("Show or hide the piano: notes, hands and keyboard (K)")}
+        onclick={() => practice.piano = !practice.piano}><Icon name="piano" /><span class="word">{t("Piano")}</span></button>
     {/if}
   </span>
 
@@ -76,14 +88,7 @@
     </span>
   {/if}
 
-  <span class="group last">
-    {#if practice.hasVoice}
-      <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
-        onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
-    {/if}
-    <button class="switch" data-tour="piano" aria-label={t("Piano")} aria-pressed={practice.piano}
-      title={t("Show or hide the piano: notes, hands and keyboard (K)")}
-      onclick={() => practice.piano = !practice.piano}><Icon name="piano" /><span class="word">{t("Piano")}</span></button>
+  <span class="group">
     <PedalButton {practice} />
     <button aria-label={practice.sound ? t("Mute the notes") : t("Turn the notes on")} title={t("Sound of the notes on or off (M)")}
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
@@ -103,7 +108,6 @@
     background: var(--panel);
   }
   .group { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .last { flex-wrap: wrap; justify-content: center; }
   .place { min-width: 124px; text-align: center; }
   .tempo { display: inline-flex; align-items: center; gap: 5px; min-width: 64px; white-space: nowrap; }
   input { width: 110px; height: 44px; accent-color: var(--text); cursor: pointer; }
@@ -123,13 +127,27 @@
   .hands button:focus-visible { outline-offset: -4px; }  /* else it is cut off */
   .hands button[aria-pressed="true"]:focus-visible { outline-color: var(--band); }
 
-  @media (max-width: 1000px) {
+  @media (width < 1600px) {  /* the ends of the loop need the room */
+    .looping { gap: 8px 13px; }
+    .looping .word { display: none; }
+  }
+  @media (width < 1360px) {
     .controls { gap: 8px 12px; }
     .word { display: none; }
   }
-  @media (max-width: 640px) {
-    .controls { padding-block: 6px; }
-    .place { min-width: 0; font-size: 14px; }
-    input { width: 84px; }
+  @media (width < 680px), (height < 500px) {
+    .controls { gap: 4px 6px; padding-block: 4px; }
+    .group { gap: 6px; }
+    .place { min-width: 100px; font-size: 14px; }
+    button, select { min-width: 44px; padding: 0 6px; font-size: 14px; }
+    .hands button { padding: 0 8px; }
+    .play { min-width: 60px; }
+    .tempo { min-width: 60px; font-size: 14px; }
+    input { width: 80px; }
+  }
+  @media (width < 360px) {
+    .controls { gap: 4px; padding-inline: 4px; }
+    .unit { display: none; }
+    .hands button { padding: 0 3px; font-size: 12px; }
   }
 </style>

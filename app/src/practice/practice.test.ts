@@ -98,11 +98,27 @@ test("a stored rule for marks counts for nothing in a piece without them", () =>
   expect(practice(piece([usual]), settings).pedalRule).toBe("harmony");
 });
 
-test("a piece without hands starts with its voices shown, so that the screen isn't empty", () => {
+test("a piece without hands starts with its voices shown, so that the screen isn't empty, and has no piano", () => {
   const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>C</step><octave>4</octave></pitch>` +
     "<duration>4</duration></note></measure></part>";
   const p = practice({...piece(), pages: [{picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]});
-  expect([p.hasVoice, p.voice, p.piano, p.rows, p.steps.length]).toEqual([true, true, true, ["V1", "V2"], 1]);
+  expect([p.hasVoice, p.voice, p.hasPiano, p.piano, p.rows, p.steps.length]).toEqual([true, true, false, false, ["V1", "V2"], 1]);
+  p.piano = true;
+  expect(p.piano).toBe(false);
+});
+
+test("the notes of the current line are those that sound on it, also when tied from the line before", () => {
+  const music = piece([{R: [0]}, {R: [3]}, {R: [0]}, {L: [2]}], [{R: [3]}]);
+  const notes = music.pages[0].xml.split("<pitch>");  // the second is tied to the third
+  notes[2] = notes[2].replace("<staff>", `<tie type="start"/><staff>`);
+  notes[3] = notes[3].replace("<staff>", `<tie type="stop"/><staff>`);
+  music.pages[0].xml = notes.join("<pitch>");
+  const p = practice(music), bars = () => p.lineNotes.map(note => note.bar);
+  expect(bars()).toEqual([0, 1]);
+  p.select(2);  // the left hand in bar 3
+  expect(bars()).toEqual([1, 3]);
+  p.select(3);
+  expect(bars()).toEqual([4]);
 });
 
 describe("stepping", () => {

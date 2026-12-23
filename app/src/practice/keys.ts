@@ -12,7 +12,7 @@ const SWITCHES: Partial<Record<string, Action>> = {
   " ": (_, player) => { if (player.playing) player.pause(); else void player.play(); },
   l: p => p.toggleLoop(),
   h: p => { if (p.piano) p.nextHands(); },
-  k: p => { p.piano = !p.piano; },
+  k: p => { if (p.hasPiano) p.piano = !p.piano; },
   v: p => { if (p.hasVoice) p.voice = !p.voice; },
   m: p => { p.sound = !p.sound; },
   t: p => { p.metronome = !p.metronome; },

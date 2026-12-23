@@ -214,6 +214,7 @@ export const TOPICS: Topic[] = [
     id: "room", target: "piano",
     title: english("More room for the sheet"),
     text: english("Hide the names and the keyboard when you no longer need them. The sheet gets the space."),
+    fits: p => p.hasPiano,
     async show(p, _player, wait, press) {
       ready(p);
       p.piano = true;

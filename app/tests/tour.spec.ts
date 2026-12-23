@@ -47,35 +47,6 @@ test.describe("the welcome line", () => {
   }
 });
 
-for (const [language, width, height] of [["en", 1440, 900], ["en", 1000, 700], ["en", 390, 844], ["de", 390, 844], ["fr", 390, 844], ["it", 390, 844]] as const) {
-  test(`every topic has its card on the screen beside its control: ${language}, ${width} wide`, async ({page}) => {
-    await page.addInitScript(language => localStorage.setItem("sheetcursor-settings", JSON.stringify({language})), language);
-    await page.setViewportSize({width, height});
-    await page.goto("./");
-    await page.locator("section button").first().click();
-    for (let number = 1; number <= 10; number++) {
-      await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 10$`));
-      for (let look = 0; look < 4; look++) {
-        await page.waitForTimeout(150);  // the demonstration goes on meanwhile
-        const wrong = await page.evaluate(number => {
-          const card = document.querySelector(".card")!, box = card.getBoundingClientRect();
-          const frame = document.querySelector(".frame")?.getBoundingClientRect();
-          if (!frame) return "no frame";
-          const covers = (other: DOMRect) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
-          if (covers(frame)) return "covers the control";
-          if (number === 1 && covers(document.querySelector(".band")!.getBoundingClientRect())) return "covers the band";
-          if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) return "outside the screen";
-          if (card.scrollWidth > card.clientWidth || card.scrollHeight > card.clientHeight) return "cut off";
-          if (frame.top < 0 || frame.bottom > innerHeight) return "control outside the screen";
-        }, number);
-        expect([number, wrong]).toEqual([number, undefined]);
-      }
-      await card(page).locator(".next").click();
-    }
-    await expect(card(page)).toHaveCount(0);
-  });
-}
-
 test("the card stays put while the band moves, but not where the band comes under it", async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto("./");

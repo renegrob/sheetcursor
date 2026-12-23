@@ -3,7 +3,7 @@
   import {onMount, untrack} from "svelte";
   import {practiceKey} from "../practice/keys.ts";
   import {t} from "../text/i18n.svelte.ts";
-  import {placeCard, type Box} from "./card.ts";
+  import {hasRoom, placeCard, type Box} from "./card.ts";
   import type {Topic} from "./topics.ts";
   import type {Tour} from "./tour.svelte.ts";
 
@@ -40,15 +40,16 @@
     const {target} = topic;
     let request: number, placed = false, seen = false;
     const look = () => {
-      const marked = controls(target), box = around(marked);
+      const marked = controls(target), size = card.getBoundingClientRect(), screen = {width: innerWidth, height: innerHeight};
+      let box = around(marked);
+      if (box && !hasRoom(size, screen, box)) box = around(marked.slice(0, 1));  // of names and keys only the names
       if (marked.length && !seen) {
         seen = true;
         if (target !== "place") marked[0].scrollIntoView({block: "nearest"});  // the sheet scrolls by itself
       }
       if (JSON.stringify(box) !== JSON.stringify(frame)) frame = box;
-      const free = [box, currentLine(), around(controls("notes"))].filter(box => box !== null);
-      const {width, height} = card.getBoundingClientRect();
-      const next = placeCard({width, height}, {width: innerWidth, height: innerHeight}, free, placed ? place : undefined);
+      const free = [box, around(controls("place")), currentLine(), around(controls("notes"))].filter(box => box !== null);
+      const next = placeCard(size, screen, free, placed ? place : undefined);
       placed = true;
       if (next.left !== place.left || next.top !== place.top) place = next;
       request = requestAnimationFrame(look);
@@ -212,8 +213,16 @@
   @media (prefers-reduced-motion: no-preference) {
     :global([data-tour]) { transition: scale 0.12s; }
   }
-  @media (max-width: 640px) {
+  @media (width < 680px), (height < 500px) {
     .card { padding: 8px 12px 10px; }
     p { margin-bottom: 8px; }
+  }
+  @media (height < 600px) {  /* little room, so the number and the title share a line, and the buttons too */
+    .card { width: min(560px, 100vw - 16px); }
+    small, h2 { display: inline; font-size: 15px; line-height: 1.3; }
+    small::after { content: " · "; }
+    p { margin: 2px 0 6px; font-size: 14px; line-height: 1.3; }
+    .buttons button { padding: 0 4px; font-size: 14px; }
+    .buttons .end { position: static; }
   }
 </style>

@@ -8,7 +8,7 @@ let did: string[], practice: Practice, player: Player;
 beforeEach(() => {
   did = [];
   const say = (what: string) => () => { did.push(what); };
-  practice = {piano: true, voice: false, hasVoice: true, metronome: false, sound: true, pedal: true,
+  practice = {piano: true, hasPiano: true, voice: false, hasVoice: true, metronome: false, sound: true, pedal: true,
     toggleLoop: say("loop"), nextHands: say("hands")} as unknown as Practice;
   player = {playing: false, play: say("play"), pause: say("pause"), forward: say("forward"), back: say("back")} as unknown as Player;
 });

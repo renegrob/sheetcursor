@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {placeCard, type Box} from "./card.ts";
+import {hasRoom, placeCard, type Box} from "./card.ts";
 
 const box = (left: number, top: number, width: number, height: number): Box => ({left, top, right: left + width, bottom: top + height});
 const desktop = {width: 1400, height: 900}, phone = {width: 390, height: 840}, size = {width: 340, height: 200};
@@ -22,9 +22,10 @@ test("where there isn't, the control matters more", () => {
   expect(covers(placeCard(size, desktop, [button, ...rest]), button)).toBe(false);
 });
 
-test("it stays where it is while it is in nobody's way", () => {
+test("it stays where it is while it leaves the control free, whatever else comes under it", () => {
   const now = {left: 900, top: 300};
   expect(placeCard(size, desktop, [box(100, 100, 60, 44)], now)).toEqual(now);
+  expect(placeCard(size, desktop, [box(100, 100, 60, 44), box(950, 350, 60, 44)], now)).toEqual(now);
   expect(placeCard(size, desktop, [box(950, 350, 60, 44)], now)).not.toEqual(now);
   expect(placeCard(size, {width: 1000, height: 900}, [box(100, 100, 60, 44)], now)).not.toEqual(now);
 });
@@ -33,4 +34,17 @@ test("on a phone it takes the free edge", () => {
   const wide = {width: 374, height: 200};
   expect(placeCard(wide, phone, [box(0, 60, 390, 100)])).toEqual({left: 8, top: 632});
   expect(placeCard(wide, phone, [box(0, 780, 390, 44)])).toEqual({left: 8, top: 8});
+});
+
+test("on a phone it leaves the edge if something else is there", () => {
+  const wide = {width: 374, height: 200}, button = box(0, 780, 390, 44), band = box(20, 60, 14, 70);
+  const at = placeCard(wide, phone, [button, band]);
+  expect([covers(at, button, wide), covers(at, band, wide)]).toEqual([false, false]);
+});
+
+test("there is room for the card if it fits on one side of the control", () => {
+  const low = {width: 667, height: 375}, card = {width: 360, height: 150};
+  expect(hasRoom(card, low, box(0, 180, 667, 100))).toBe(true);
+  expect(hasRoom(card, low, box(0, 120, 667, 150))).toBe(false);
+  expect(hasRoom(card, low, box(400, 0, 267, 375))).toBe(true);
 });

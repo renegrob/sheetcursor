@@ -171,7 +171,7 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   metronome  ♩ = 70 --o--   loop   left|both|right   voice  piano  sound
+  |<  play  >|   bar 1   metronome  ♩ = 70 --o--   loop   voice  piano   left|both|right   pedal  sound
 ```
 
 - **Show or hide:** the piano and the voice each have their own switch. There is no separate basic or advanced mode.
@@ -239,7 +239,9 @@ The keyboard keeps its proportions: a white key is at most 1/4.5 as wide as it i
 below the sheet at about the same width, and the note rows line up with it. Where a name is too wide for a black key,
 the sharp or flat goes below it.
 
-On a phone, the sheet shows only the current line, and the keyboard only the range in use **(proposal)**.
+On a phone (narrower than 680 pixels or lower than 500), the sheet shows only the current line, as wide as the window, and
+the keyboard only the octaves of that line **(proposal)**. When it is held sideways, the names stand beside the keyboard.
+A key shows its name only where it fits.
 
 ### Help and the tour
 

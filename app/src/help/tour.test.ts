@@ -126,7 +126,7 @@ describe("the demonstrations", () => {
     ["Für Elise", elise, "place steps notes play tempo hands loop pedal room keys"],
     ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room keys"],
     ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room keys"],
-    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop room keys"],
+    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop keys"],
   ];
 
   test.each(PIECES)("%s: each takes at most 8 seconds, leaves no sound, no change and nothing saved", async (_, piece, ids) => {

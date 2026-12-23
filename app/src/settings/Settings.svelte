@@ -53,6 +53,9 @@
     width: min(300px, 100vw - 2 * var(--side));
     padding: 16px;
   }
+  @media (width < 680px), (height < 500px) {
+    #settings { top: 50px; }
+  }
   #settings:popover-open { display: grid; gap: 12px; }
   label { display: grid; gap: 4px; color: var(--quiet); font-size: 14px; }
   select { width: 100%; color: var(--text); font-size: 16px; }
