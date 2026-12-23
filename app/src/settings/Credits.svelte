@@ -9,7 +9,7 @@
     <li>
       <a href={link} target="_blank" rel="noreferrer">{name}</a>
       {#if about}<p>{t(about)}</p>{/if}
-      <p class="licence">{t("Licence")}: {t(licence)}</p>
+      <p class="licence">{t("Licence: {licence}", {licence: t(licence)})}</p>
       {#if text}
         <details>
           <summary>{t("Licence text")}</summary>

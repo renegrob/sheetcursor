@@ -59,6 +59,7 @@ export default {
   "About SheetCursor": "À propos de SheetCursor",
   "Shows which notes and keys to play, and helps you practise. Nothing you do here is sent anywhere.": "Montre quelles notes et quelles touches jouer et vous aide à travailler. Rien de ce que vous faites ici n’est envoyé.",
   "Licence": "Licence",
+  "Licence: {licence}": "Licence : {licence}",
   "Free software under the GNU AGPL 3.0, without any warranty.": "Logiciel libre sous licence GNU AGPL 3.0, sans aucune garantie.",
   "Source code": "Code source",
   "Licence text": "Texte de la licence",

@@ -47,6 +47,11 @@ describe("the translations", () => {
     for (const [english, text] of Object.entries(texts)) expect([english, values(text)]).toEqual([english, values(english)]);
   });
 
+  test("punctuation is part of the texts, as French has a no-break space before a colon", () => {
+    expect([...code.matchAll(/\bt\([^)]*\)+\}\s*[:;.!?].*/g)].map(([text]) => text)).toEqual([]);
+    expect(Object.values(fr).filter(text => /[^\u00a0][:;!?]/.test(text))).toEqual([]);
+  });
+
   test("German is written as in Switzerland", () => {
     expect(Object.values(de).filter(text => /[ß„“”]/.test(text))).toEqual([]);
   });
