@@ -2,7 +2,7 @@
 import {readPage} from "../score/read.ts";
 import type {Layout, Row} from "../score/types.ts";
 import type {Settings} from "../settings/settings.svelte.ts";
-import {defaultRule, type PedalRule} from "../timeline/pedal.ts";
+import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
 import {joinPages, type Timeline} from "../timeline/timeline.ts";
 
@@ -48,6 +48,8 @@ export class Practice {
   }));
   readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
   readonly index: number = $derived.by(() => samePlace(this.steps, this.#chosen));
+  /** From when to when the sustain pedal is down, in printed time. */
+  readonly pedalSpans: [number, number][] = $derived.by(() => this.pedal ? pedalSpans(this.timeline, this.pedalRule) : []);
 
   constructor(piece: Piece, settings: Settings) {
     this.piece = piece;

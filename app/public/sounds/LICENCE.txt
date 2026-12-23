@@ -1,0 +1,13 @@
+The recordings in this folder are in the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+piano-*.flac
+  "Upright Piano KW" from the FreePats project
+  https://freepats.zenvoid.org/
+
+woodblock.flac
+  A woodblock from the Versilian Community Sample Library (VCSL)
+  https://github.com/sgossner/VCSL
+
+The recordings were trimmed for this app. The number in a file's name is the MIDI number of its note, and sounds.json
+gives the part, in seconds, that is repeated while a long note lasts.
