@@ -7,7 +7,8 @@ import type {Sound} from "./plan.ts";
 import {Player} from "./player.svelte.ts";
 
 // Made-up music in 4/4: for each bar the quarters on which each hand plays, all of them quarter notes.
-interface Bar { R?: number[]; L?: number[]; repeat?: boolean }
+interface Bar { R?: number[]; L?: number[]; repeat?: boolean; grace?: boolean }  // grace: before the first note
+const graced = "<note><grace/><pitch><step>D</step><octave>5</octave></pitch><staff>1</staff></note>";
 const usual: Bar = {R: [0, 1], L: [0, 2]};  // both hands: a step on quarters 0, 1 and 2
 
 function practice(...bars: Bar[]) {
@@ -15,7 +16,7 @@ function practice(...bars: Bar[]) {
     `<note>${quarters.includes(q) ? `<pitch><step>C</step><octave>${6 - staff}</octave></pitch>` : "<rest/>"}` +
     `<duration>1</duration><staff>${staff}</staff></note>`).join("");
   const xml = `<score-partwise><part id="P1">${bars.map(b => "<measure><attributes><divisions>1</divisions><staves>2</staves></attributes>" +
-    `${hand(b.R, 1)}<backup><duration>4</duration></backup>${hand(b.L, 2)}` +
+    `${b.grace ? graced : ""}${hand(b.R, 1)}<backup><duration>4</duration></backup>${hand(b.L, 2)}` +
     `${b.repeat ? `<barline><repeat direction="backward"/></barline>` : ""}</measure>`).join("")}</part></score-partwise>`;
   const layout = {width: 1000, height: 1000, systems: [{top: 0, bottom: 1, bars: bars.map((_, i) => i / bars.length).concat(1)}]};
   const p = new Practice({id: "made-up", title: "Made up", tempo: 60, pages: [{picture: "", xml, layout}]},
@@ -29,13 +30,17 @@ class Paper implements Output {
   notes: {at: number; length: number; midi: number}[] = [];
   clicks: number[] = [];
   volumes: boolean[][] = [];
+  stretched: number[][] = [];
   silenced = 0;
+  closed = false;
   constructor(public ready: () => Promise<void> = async () => {}) {}
   now() { return performance.now() / 1000; }
   note(s: Sound, at: number) { this.notes.push({at, length: s.until - s.at, midi: s.midi}); }
   click(_first: boolean, at: number) { this.clicks.push(at); }
   volume(notes: boolean, clicks: boolean) { this.volumes.push([notes, clicks]); }
+  stretch(from: number, factor: number) { this.stretched.push([from - this.notes[0].at, factor]); }
   silence() { this.silenced++; }
+  close() { this.closed = true; }
   /** When there was something to hear, in seconds after the first note. */
   get times() { return [...new Set(this.notes.map(n => Math.round((n.at - this.notes[0].at) * 1000) / 1000))]; }
 }
@@ -127,6 +132,7 @@ test("a new tempo counts from the next step on", async () => {
   p.tempo = 120;
   await wait(3);
   expect(out.times).toEqual([0, 1, 1.5]);
+  expect(out.stretched.map(([from, factor]) => [Math.round(from * 1000) / 1000, factor])).toEqual([[1, 0.5]]);  // what rings on
 });
 
 test.each<[Hands, number[]]>([
@@ -162,12 +168,12 @@ test("a new order goes on from the same place", async () => {
   expect([p.index, out.times]).toEqual([1, [0, 1]]);
 });
 
-test("a loop switched on elsewhere is entered at the next step", async () => {
-  const {p, player: playing} = player(practice(usual, usual, usual));
+test("a loop switched on elsewhere is entered at the next step, without the old notes and with its own grace note", async () => {
+  const {p, out, player: playing} = player(practice(usual, usual, {...usual, grace: true}));
   await playing.play();
   p.loop = {from: 2, to: 2};
-  await wait(1.1);
-  expect(p.index).toBe(6);
+  await wait(1.2);
+  expect([p.index, out.silenced, out.times]).toEqual([6, 1, [0, 1, 1.08]]);
 });
 
 test("going to another place while playing goes on from there at once, without the old notes", async () => {
@@ -269,6 +275,23 @@ test("if the sound fails it goes on silently", async () => {
   expect([playing.silent, playing.playing]).toEqual([true, true]);
   await wait(1);
   expect(p.index).toBeGreaterThan(0);
+  playing.pause();
+  expect(playing.silent).toBe(false);
+});
+
+test("of the steps struck while the sound isn't ready only the last one sounds, and none after a second", async () => {
+  let answer = () => {};
+  const {out, player: playing} = player(practice(usual), new Paper(() => new Promise(done => { const before = answer; answer = () => { before(); done(); }; })));
+  playing.forward();
+  playing.forward();
+  answer();
+  await wait(0);
+  expect(out.notes.length).toBe(1);
+  playing.back();
+  await wait(1.1);
+  answer();
+  await wait(0);
+  expect(out.notes.length).toBe(1);
 });
 
 test("pausing before the sound is ready keeps it paused", async () => {
@@ -287,4 +310,16 @@ test("it pauses when the page is hidden", async () => {
   document.dispatchEvent(new Event("visibilitychange"));
   hidden.mockRestore();
   expect(playing.playing).toBe(false);
+});
+
+test("it keeps the screen on while playing, and closes the sound at the end", async () => {
+  const release = vi.fn(async () => {});
+  const request = vi.spyOn(navigator.wakeLock, "request").mockResolvedValue({release} as unknown as WakeLockSentinel);
+  const {out, player: playing} = player(practice(usual));
+  expect(request).not.toHaveBeenCalled();
+  await playing.play();
+  expect([request.mock.calls.length, release.mock.calls.length]).toEqual([1, 0]);
+  playing.close();
+  request.mockRestore();
+  expect([playing.playing, release.mock.calls.length, out.closed]).toEqual([false, 1, true]);
 });

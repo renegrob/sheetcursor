@@ -1,10 +1,10 @@
 // Plays the piece: plans one step after the other a little ahead, and moves the place along.
-import type {Practice} from "../practice/practice.svelte.ts";
 import {untrack} from "svelte";
+import type {Practice} from "../practice/practice.svelte.ts";
 import {samePlace, type Step} from "../timeline/steps.ts";
 import type {Output} from "./audio.ts";
 import {stayAwake} from "./awake.ts";
-import {planFrom, strikeStep, type Place} from "./plan.ts";
+import {onward, planFrom, strikeStep, type Place, type Plan} from "./plan.ts";
 
 const EARLY = 0.06;  // seconds a step is planned ahead, so that a late timer doesn't shift it
 const PATIENCE = 1000;  // milliseconds to wait for the sound
@@ -14,8 +14,9 @@ export class Player {
   #out: Output;
   #playing = $state(false);
   #silent = $state(false);
-  #run = 0;  // counts the starts, to tell a start that was paused while it waited for the sound
+  #run = 0;  // counts what the user starts and stops, to drop what still waited for the sound
   #at = 0;  // when the next plan begins
+  #tempo = 0;  // of what was planned last
   #here?: Step;  // the step the player went to last; undefined while it doesn't play
   #timer?: ReturnType<typeof setTimeout>;
   #letSleep = () => {};
@@ -43,8 +44,9 @@ export class Player {
     const run = ++this.#run;
     this.#playing = true;
     this.#letSleep = stayAwake();
-    await this.#sound();
-    if (!this.#playing || run !== this.#run) return;
+    const heard = await this.#answer(() => { if (run === this.#run) this.#silent = false; });
+    if (run !== this.#run) return;
+    this.#silent = !heard;
     const start = this.#start();
     if (!start) return this.pause();
     this.#begin(start);
@@ -52,7 +54,8 @@ export class Player {
 
   pause() {
     if (!this.#playing) return;
-    this.#playing = false;
+    this.#run++;
+    this.#playing = this.#silent = false;
     this.#here = undefined;
     clearTimeout(this.#timer);
     this.#out.silence();
@@ -60,14 +63,12 @@ export class Player {
   }
 
   /** Sounds the current step once. */
-  strike() {
-    const {step} = this.#p;
-    if (!step) return;
-    this.#out.ready().then(() => {
-      if (this.#playing || this.#p.step !== step) return;  // the sound came too late
-      const at = this.#out.now();
-      for (const note of strikeStep(this.#p, this.#p.index)) this.#out.note(note, at + note.at);
-    }, () => {});
+  async strike() {
+    if (this.#playing || !this.#p.step) return;
+    const run = ++this.#run;
+    if (!await this.#answer() || run !== this.#run || !this.#p.step) return;
+    const at = this.#out.now();
+    for (const note of strikeStep(this.#p, this.#p.index)) this.#out.note(note, at + note.at);
   }
 
   forward() { this.#stepTo(() => this.#p.forward()); }
@@ -77,6 +78,7 @@ export class Player {
   close() {
     this.pause();
     this.#stopEffects();
+    this.#out.close();
     document.removeEventListener("visibilitychange", this.#pauseHidden);
   }
 
@@ -87,22 +89,17 @@ export class Player {
     this.pause();
     const before = this.#p.step;
     move();
-    if (this.#p.step !== before || this.#p.loop) this.strike();  // at either end of the piece nothing moves
+    if (this.#p.step !== before || this.#p.loop) void this.strike();  // at either end of the piece nothing moves
   }
 
-  /** Waits for the sound, but not for long. */
-  async #sound() {
-    const ready = this.#out.ready().then(() => { this.#silent = false; });
+  /** Whether the sound is ready within a second. `ready` is called also if that takes longer. */
+  async #answer(ready = () => {}) {
     let timer: ReturnType<typeof setTimeout>;
-    const late = new Promise((_, fail) => { timer = setTimeout(fail, PATIENCE); });
-    try {
-      await Promise.race([ready, late]);
-    } catch {
-      this.#silent = true;
-      ready.catch(() => {});  // it may still fail later
-    } finally {
-      clearTimeout(timer!);
-    }
+    const late = new Promise<boolean>(done => { timer = setTimeout(() => done(false), PATIENCE); });
+    const answered = this.#out.ready().then(() => { ready(); return true; }, () => false);
+    const heard = await Promise.race([answered, late]);
+    clearTimeout(timer!);
+    return heard;
   }
 
   #inLoop = (step: Step) => {
@@ -133,21 +130,32 @@ export class Player {
 
   #begin(step: Step) {
     this.#at = this.#out.now() + EARLY;
-    this.#goOn(step, true);
+    this.#tempo = this.#p.tempo;
+    this.#plan(step, true);
   }
 
-  /** Plans what comes from `place` on, and calls itself again shortly before that ends. */
-  #goOn(place: Place, first = false) {
+  /** Goes on where the last plan ended. The user may have changed anything since. */
+  #goOn(last: Plan) {
+    const p = this.#p, out = this.#out, place = onward(p, last.end);
+    if (!place) return this.pause();
+    if (p.tempo !== this.#tempo) out.stretch(this.#at, this.#tempo / p.tempo);  // the notes that ring on
+    this.#tempo = p.tempo;
+    const jump = place.bar !== last.next?.bar || place.from !== last.next.from;
+    if (jump) out.silence();
+    this.#at = Math.max(this.#at, out.now());  // after a long halt go on from now, instead of catching up
+    this.#plan(place, jump);
+  }
+
+  /** Plans what comes from `place` on. `first`: nothing was planned to lead there. */
+  #plan(place: Place, first: boolean) {
     const p = this.#p, out = this.#out, plan = planFrom(p, place, first);
-    if (!plan) return this.pause();
     if (plan.step !== null) {
       this.#here = p.steps[plan.step];
       p.select(plan.step);
     }
-    this.#at = Math.max(this.#at, out.now());  // after a long halt go on from now, instead of catching up
     for (const note of plan.notes) out.note(note, this.#at + note.at);
     for (const click of plan.clicks) out.click(click.first, this.#at + click.at);
     this.#at += plan.seconds;
-    this.#timer = setTimeout(() => this.#goOn(plan.end), (this.#at - EARLY - out.now()) * 1000);
+    this.#timer = setTimeout(() => this.#goOn(plan), (this.#at - EARLY - out.now()) * 1000);
   }
 }

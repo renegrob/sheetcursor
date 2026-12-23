@@ -3,7 +3,7 @@ import {bar, note, page} from "../../tests/pieces.ts";
 import {TICKS, type Bar, type Note, type Row} from "../score/types.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
 import {joinPages} from "../timeline/timeline.ts";
-import {planFrom, strikeStep, type Place, type Plan, type Playable} from "./plan.ts";
+import {onward, planFrom, strikeStep, type Place, type Plan, type Playable} from "./plan.ts";
 
 const C4 = 60, D4 = 62, E4 = 64, G4 = 67;
 
@@ -22,11 +22,12 @@ function planStep(p: Playable, index: number, first = false) {
   let place: Place = p.steps[index];
   for (let start = true; ; start = false) {
     const plan = planFrom(p, place, start && first);
-    if (!plan || (!start && plan.step !== null)) return {...whole, next: plan && plan.step};
+    if (!start && plan.step !== null) return {...whole, next: plan.step};
     whole.notes.push(...plan.notes.map(n => ({...n, at: whole.seconds + n.at, until: whole.seconds + n.until})));
     whole.clicks.push(...plan.clicks.map(c => ({...c, at: whole.seconds + c.at})));
     whole.seconds += plan.seconds;
-    place = plan.end;
+    if (!plan.next) return {...whole, next: null};
+    place = plan.next;
   }
 }
 
@@ -78,12 +79,12 @@ describe("a loop", () => {
 
   test("is entered at its start from a place outside", () => {
     const p = piece(bars, notes, {loop: {from: 1, to: 2}});
-    expect(planFrom(p, p.steps[3])).toMatchObject({step: null, seconds: 1, end: {bar: 1, from: 5 * TICKS}});
+    expect(onward(p, p.steps[3])).toEqual({bar: 1, pass: 0, from: 4 * TICKS});
   });
 
   test("without a step inside has nothing to play", () => {
     const p = piece([bar(), bar()], [note(0, 0, 1)], {loop: {from: 1, to: 1}});
-    expect(planFrom(p, p.steps[0])).toBeNull();
+    expect(onward(p, p.steps[0])).toBeNull();
   });
 });
 

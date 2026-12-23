@@ -15,18 +15,14 @@ export interface Plan {
   notes: Sound[];
   clicks: {at: number; first: boolean}[];
   seconds: number;
-  end: Place;  // where to go on
+  end: Place;
+  next: Place | null;  // where it goes on if nothing is changed until then
 }
 
 const GRACE = 0.08;  // seconds for each grace note
 
-/**
- * null when nothing is left to play. Grace notes sound at the end of what comes before their step. With `first` nothing
- * did, so the plan begins with the step's own ones.
- */
-export function planFrom(p: Playable, from: Place, first = false): Plan | null {
-  const place = onward(p, from);
-  if (!place) return null;
+/** Grace notes sound at the end of what comes before their step. With `first` nothing did, so the plan begins with its own. */
+export function planFrom(p: Playable, place: Place, first = false): Plan {
   const step = stepAt(p, place), next = p.steps.find(s => sameBar(s, place) && s.from > place.from);
   const end = {...place, from: next?.from ?? barEnd(p, place.bar)};
   const lead = step && first ? graceCount(step) * GRACE : 0, seconds = lead + duration(p, end.from - place.from);
@@ -37,7 +33,7 @@ export function planFrom(p: Playable, from: Place, first = false): Plan | null {
   if (step && first) notes.unshift(...graceNotes(p, step, lead, GRACE, true));
   const ahead = onward(p, end), following = ahead && stepAt(p, ahead);
   if (following) notes.push(...graceNotes(p, following, seconds, Math.min(GRACE, (seconds - lead) / (graceCount(following) + 1)), true));
-  return {step: step ? p.steps.indexOf(step) : null, notes, clicks, seconds, end};
+  return {step: step ? p.steps.indexOf(step) : null, notes, clicks, seconds, end, next: ahead};
 }
 
 /** One step struck by hand: with its grace notes, without the pedal. */
@@ -102,7 +98,7 @@ function nextJump(p: Playable, step: Step) {
 }
 
 /** The place itself, or at the end of its bar or outside the loop the start of the bar that follows. null at the end. */
-function onward(p: Playable, place: Place): Place | null {
+export function onward(p: Playable, place: Place): Place | null {
   const {steps, loop, timeline: {bars}} = p, visits = visitsOf(p), here = visitOf(visits, place);
   if (here >= 0 && place.from < barEnd(p, place.bar)) return {...visits[here], from: place.from};
   const next = visits[here + 1] ?? (loop ? visits[0] : undefined);

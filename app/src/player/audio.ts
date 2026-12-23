@@ -7,7 +7,9 @@ export interface Output {
   note(s: Sound, at: number): void;  // at: on the clock of now()
   click(first: boolean, at: number): void;
   volume(notes: boolean, clicks: boolean): void;
+  stretch(from: number, factor: number): void;  // what still sounds after `from` lasts longer or shorter from there on
   silence(): void;
+  close(): void;
 }
 
 interface Recording { midi: number; buffer: AudioBuffer; loop?: [number, number] }
@@ -37,10 +39,30 @@ interface Tone {
   recording?: {buffer: AudioBuffer; rate: number; loop?: [number, number]};
   frequency: number;  // of the simple tone
   length: number;
+  least: number;  // it sounds at least this long
   loudness: number;
   fade: number;
 }
-interface Voice { source: AudioScheduledSourceNode; gain: GainNode; at: number }
+interface Voice {
+  source: AudioScheduledSourceNode;
+  gain: AudioParam;
+  at: number;
+  end: number;  // in the music
+  least: number;
+  release: number;  // when it begins to fade out
+  fade: number;
+  loudness: number;
+  simple?: {at: number; level: number};  // a simple tone gets quieter from here until its release
+}
+
+const ATTACK = 0.005, QUIET = 0.001;
+
+/** How loud a voice is at a time. Not every browser can tell while the loudness changes. */
+function levelOf({at, release, fade, loudness, simple}: Voice, time: number) {
+  if (!simple) return time < release ? loudness : loudness * Math.exp((release - time) / fade);
+  if (time < simple.at) return simple.level * Math.max(0, time - at) / ATTACK;
+  return simple.level * (QUIET / simple.level) ** Math.min(1, (time - simple.at) / (release - simple.at));
+}
 
 /** Plays into an audio context, at times of its clock. */
 export class Mixer {
@@ -64,7 +86,7 @@ export class Mixer {
     const nearest = this.#sounds.piano?.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
     this.#play(this.#notes, at, {
       recording: nearest && {...nearest, rate: 2 ** ((midi - nearest.midi) / 12)},
-      frequency: 440 * 2 ** ((midi - 69) / 12), length: Math.max(0.25, length), loudness: 0.25, fade: 0.12,
+      frequency: 440 * 2 ** ((midi - 69) / 12), length, least: 0.25, loudness: 0.25, fade: 0.12,
     });
   }
 
@@ -72,7 +94,7 @@ export class Mixer {
     const {wood} = this.#sounds;
     this.#play(this.#clicks, at, {
       recording: wood && {buffer: wood, rate: first ? 1.33 : 1},
-      frequency: first ? 1760 : 1175, length: 0.2, loudness: first ? 0.7 : 0.5, fade: 0.02,
+      frequency: first ? 1760 : 1175, length: 0, least: 0.2, loudness: first ? 0.7 : 0.5, fade: 0.02,
     });
   }
 
@@ -81,21 +103,45 @@ export class Mixer {
     this.#clicks.gain.value = Number(clicks);
   }
 
+  stretch(from: number, factor: number) {
+    const now = this.#context.currentTime;
+    for (const voice of this.#voices) {
+      if (voice.end <= from) continue;
+      const {source, gain, at, least, simple, fade} = voice, before = voice.release;
+      const start = simple && Math.max(now, simple.at), level = levelOf(voice, start ?? now);
+      voice.end = from + (voice.end - from) * factor;
+      voice.release = Math.max(now, at + least, voice.end);
+      if (simple) {
+        gain.cancelScheduledValues(start!);
+        if (now < simple.at) gain.linearRampToValueAtTime(level, simple.at);
+        else gain.setValueAtTime(level, now);
+        voice.simple = {at: start!, level};
+        gain.exponentialRampToValueAtTime(QUIET, voice.release);
+      } else {
+        gain.cancelScheduledValues(before);
+        gain.setTargetAtTime(0, voice.release, fade);
+      }
+      source.stop(voice.release + 6 * fade);
+    }
+  }
+
   /** Lifts the keys: what sounds fades out quickly, what is planned doesn't come. */
   silence() {
     const now = this.#context.currentTime;
-    for (const {source, gain, at} of this.#voices) {
-      if (at > now) source.stop();
+    for (const voice of this.#voices) {
+      if (voice.at > now) voice.source.stop();
       else {
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setTargetAtTime(0, now, 0.06);
+        voice.gain.cancelScheduledValues(now);
+        voice.gain.setValueAtTime(levelOf(voice, now), now);
+        voice.gain.setTargetAtTime(0, now, 0.06);
       }
     }
     this.#voices.clear();
   }
 
-  #play(to: GainNode, planned: number, {recording, frequency, length, loudness, fade}: Tone) {
-    const context = this.#context, at = Math.max(context.currentTime, planned), gain = context.createGain();
+  #play(to: GainNode, planned: number, {recording, frequency, length, least, loudness, fade}: Tone) {
+    const context = this.#context, at = Math.max(context.currentTime, planned), node = context.createGain(), {gain} = node;
+    const end = at + length, release = at + Math.max(least, length);
     let source: AudioBufferSourceNode | OscillatorNode;
     if (recording) {
       source = context.createBufferSource();
@@ -105,20 +151,21 @@ export class Mixer {
         source.loop = true;
         [source.loopStart, source.loopEnd] = recording.loop;
       }
-      gain.gain.setValueAtTime(loudness, at);
-      gain.gain.setTargetAtTime(0, at + length, fade);
+      gain.setValueAtTime(loudness, at);
+      gain.setTargetAtTime(0, release, fade);
     } else {
       source = context.createOscillator();
       source.type = "triangle";
       source.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(loudness / 2, at + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+      gain.setValueAtTime(0, at);
+      gain.linearRampToValueAtTime(loudness / 2, at + ATTACK);
+      gain.exponentialRampToValueAtTime(QUIET, release);
     }
-    source.connect(gain).connect(to);
+    source.connect(node).connect(to);
     source.start(at);
-    source.stop(at + length + 6 * fade);
-    const voice = {source, gain, at};
+    source.stop(release + 6 * fade);
+    const voice: Voice = {source, gain, at, end, least, release, fade, loudness,
+      simple: recording ? undefined : {at: at + ATTACK, level: loudness / 2}};
     this.#voices.add(voice);
     source.onended = () => this.#voices.delete(voice);
   }
@@ -167,8 +214,17 @@ export class AudioOutput implements Output {
     this.#mixer?.volume(notes, clicks);
   }
 
+  stretch(from: number, factor: number) {
+    const shift = this.#measure();
+    if (shift !== null) this.#mixer!.stretch(from + shift, factor);
+  }
+
   silence() {
     this.#mixer?.silence();
+  }
+
+  close() {
+    if (this.#context?.state !== "closed") void this.#context?.close();
   }
 
   /** null while the audio clock stands still; notes planned then would all sound at once later. */

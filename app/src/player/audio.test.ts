@@ -1,4 +1,4 @@
-import {expect, test} from "vitest";
+import {describe, expect, test} from "vitest";
 import {userEvent} from "vitest/browser";
 import {AudioOutput, Mixer, loadSounds, type Sounds} from "./audio.ts";
 
@@ -51,6 +51,33 @@ test("silence ends what sounds and what is planned", async () => {
   expect(loudest(planned, 0, 2)).toBe(0);
 });
 
+test("silence never makes a simple tone louder", async () => {
+  const samples = await listen({}, mixer => mixer.note(69, 0, 0.6), mixer => mixer.silence());
+  expect(loudest(samples, 0.49, 0.5)).toBeGreaterThan(0);
+  expect(loudest(samples, 0.505, 0.52)).toBeLessThanOrEqual(loudest(samples, 0.49, 0.5));
+});
+
+describe("when the tempo changes, a note that rings on ends later or sooner", () => {
+  // a steady tone, so that only the release makes it quieter
+  const steady = new AudioBuffer({length: 3 * RATE, sampleRate: RATE});
+  steady.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(2 * Math.PI * 440 * i / RATE); });
+  const recorded: Sounds = {piano: [{midi: 69, buffer: steady}]};
+
+  // the simple tone is quiet as soon as it ends, the recording fades out
+  test.each([["a recording", recorded, 1.3], ["a simple tone", {}, 1.05]])("%s", async (_, sounds, late) => {
+    const ending = (length: number, factor: number) =>
+      listen(sounds, mixer => mixer.note(69, 0, length), mixer => mixer.stretch(0.6, factor));
+    const usual = await ending(1, 1), longer = await ending(1, 2), shorter = await ending(1.8, 0.25);  // to 1, 1.4 and 0.9
+    expect(loudest(longer, late, late + 0.1)).toBeGreaterThan(2 * loudest(usual, late, late + 0.1));
+    expect(loudest(shorter, 1.65, 2)).toBeLessThan(0.002);
+  });
+
+  test("but not one that is over by then", async () => {
+    const samples = await listen(recorded, mixer => mixer.note(69, 0.45, 0.1), mixer => mixer.stretch(0.6, 6));
+    expect(loudest(samples, 1.5, 2)).toBeLessThan(0.001);
+  });
+});
+
 test("notes and clicks have a volume each", async () => {
   const samples = await listen({}, mixer => { mixer.volume(false, true); mixer.note(60, 0, 1); mixer.click(false, 1.5); });
   expect(loudest(samples, 0, 1.4)).toBe(0);
@@ -75,4 +102,6 @@ test("the clock runs evenly before there is sound, and on as it starts", async (
     await pause();
     expect(strayed()).toBeLessThan(0.04);  // the audio clock moves in small jumps
   }
+  out.close();
+  out.note({at: 0, until: 1, midi: 60}, out.now());  // nothing to hear, but no harm
 });
