@@ -28,8 +28,17 @@ test("without a step every row rests", () => {
 test("grace notes come first and say so, held notes come last and look different", () => {
   const step = stepWith({struck: [note(0, 0, 1, "E5")], held: [note(0, 0, 4, "C4")], grace: [note(0, 0, 0, "D5"), note(0, 0, 0, "C5")]});
   const notes = [...mounted(NoteRows, {rows: ["R"], step, style: "plain"}).querySelectorAll<HTMLElement>(".note")];
-  expect(notes.map(n => [n.textContent.trim(), n.title])).toEqual([["D5", "grace note"], ["C5", "grace note"], ["E5", ""], ["C4", ""]]);
+  expect(notes.map(n => [n.textContent.replace(/\s+/g, " "), n.title])).toEqual([["D5 grace note", "grace note"], ["C5 grace note", "grace note"], ["E5", ""], ["C4 held", ""]]);
   const [, , struck, held] = notes.map(n => getComputedStyle(n));
   expect(struck.backgroundColor).toBe(struck.borderColor);
   expect(held.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+});
+
+test("the rows are 600 pixels wide even above a narrow keyboard", () => {
+  const target = mounted(NoteRows, {rows: ["R", "L"], style: "plain", step: undefined});
+  target.style.cssText = "width: 1000px; --side: 16px; --keyboard-width: 300px";
+  const [left, right] = [...target.querySelectorAll("[role=group]")].map(row => row.getBoundingClientRect());
+  expect(Math.max(left.right, right.right) - left.left).toBeCloseTo(600);
+  target.style.width = "400px";
+  expect(target.querySelector("[role=group]")!.getBoundingClientRect().width).toBeLessThanOrEqual(400 - 32);
 });

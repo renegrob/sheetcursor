@@ -1,0 +1,195 @@
+import type {Page} from "@playwright/test";
+import {fileURLToPath} from "node:url";
+import {expect, test} from "./app.ts";
+
+test.use({contextOptions: {reducedMotion: "reduce"}});
+
+const PAGE = "**/pieces/fuer-elise/page-1";
+const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+const button = (page: Page, name: string) => page.getByRole("button", {name, exact: true});
+const group = (page: Page, name: string) => page.getByRole("group", {name, exact: true});
+const pressed = (page: Page, name: string) => button(page, name).getAttribute("aria-pressed");
+const list = (page: Page, name: string) => page.getByRole("combobox", {name});
+const chosen = (page: Page, name: string) => list(page, name).locator("option:checked").textContent();
+
+/** A page with a voice, and without pedal marks, in place of the example. */
+async function openWithVoice(page: Page) {
+  await page.route(`${PAGE}.jpg`, route => route.fulfill({path: file("../../proof/web/images/faehrmann-scan.png")}));
+  await page.route(`${PAGE}.layout.json`, route => route.fulfill({path: file("pages/faehrmann.layout.json")}));
+  await page.route(`${PAGE}.musicxml`, route => route.fulfill({path: file("../../proof/tests/stored/faehrmann-scan.musicxml")}));
+  await page.goto("./");
+}
+
+/** The example in another time signature. */
+async function openIn(page: Page, beats: number, beatType: number) {
+  await page.route(`${PAGE}.musicxml`, async route => {
+    const response = await route.fetch(), body = (await response.text())
+      .replace(/<beats>\d+<\/beats>\s*<beat-type>\d+<\/beat-type>/g, `<beats>${beats}</beats><beat-type>${beatType}</beat-type>`);
+    await route.fulfill({response, body});
+  });
+  await page.goto("./");
+}
+
+test("every control has a name, a tooltip and enough height, and nothing is out of reach", async ({page}) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({width, height});
+    await page.goto("./");
+    await button(page, "Loop").click();
+    const controls = page.locator(".controls").locator("button, select, input");
+    await expect(controls).toHaveCount(15);
+    for (const control of await controls.all()) {
+      await expect(control).toHaveAccessibleName(/\w/);
+      expect(await control.evaluate(el => el.closest("[title]")?.getAttribute("title"))).toBeTruthy();
+      await control.scrollIntoViewIfNeeded();
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect([box.x >= 0, box.x + box.width <= width, box.y + box.height <= height]).toEqual([true, true, true]);
+    }
+  }
+});
+
+test("the place is told by bar and step", async ({page}) => {
+  await page.goto("./");
+  await expect(page.getByText("Bar 0, step 1", {exact: true})).toBeVisible();
+  await button(page, "Step forward").click();
+  await button(page, "Step forward").click();
+  await expect(page.getByText("Bar 1, step 1", {exact: true})).toBeVisible();
+});
+
+test("the switches tell their state", async ({page}) => {
+  await page.goto("./");
+  for (const [name, on] of [["Metronome", "false"], ["Loop", "false"], ["Piano", "true"], ["Sustain pedal", "true"]]) {
+    expect(await pressed(page, name)).toBe(on);
+    await button(page, name).click();
+    expect(await pressed(page, name)).toBe(on === "true" ? "false" : "true");
+  }
+  await expect(button(page, "Voice")).toHaveCount(0);
+  await button(page, "Mute the notes").click();
+  await button(page, "Turn the notes on").click();
+  await expect(button(page, "Mute the notes")).toBeVisible();
+});
+
+test("the tempo is given in quarter notes", async ({page}) => {
+  await page.goto("./");
+  const slider = page.getByRole("slider", {name: "Tempo"});
+  await expect(slider).toHaveAttribute("aria-valuetext", "72 quarter notes per minute");
+  expect([await slider.getAttribute("min"), await slider.getAttribute("max")]).toEqual(["30", "200"]);
+  await expect(page.getByText("= 72")).toBeVisible();
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", "73 quarter notes per minute");
+  await expect(page.getByText("= 73")).toBeVisible();
+});
+
+for (const [beats, beatType, shown, text] of [[6, 8, 48, "dotted quarter"], [2, 2, 36, "half"]] as const) {
+  test(`in ${beats}/${beatType} the tempo is given in ${text} notes`, async ({page}) => {
+    await openIn(page, beats, beatType);
+    const slider = page.getByRole("slider", {name: "Tempo"});
+    await expect(slider).toHaveAttribute("aria-valuetext", `${shown} ${text} notes per minute`);
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", `200 ${text} notes per minute`);
+  });
+}
+
+test("a loop shades its bars, and its ends move each other along", async ({page}) => {
+  await page.goto("./");
+  await expect(list(page, "Loop from bar")).toHaveCount(0);
+  await button(page, "Loop").click();
+  const ends = async () => [await chosen(page, "Loop from bar"), await chosen(page, "Loop to bar")];
+  expect(await ends()).toEqual(["0", "1"]);
+  await expect(page.locator(".loop-bar")).toHaveCount(2);
+  await list(page, "Loop from bar").selectOption("4");
+  expect(await ends()).toEqual(["4", "4"]);
+  await list(page, "Loop to bar").selectOption("7");  // bars 4 and 5 end the first line
+  expect(await ends()).toEqual(["4", "7"]);
+  await expect(page.locator(".loop-bar")).toHaveCount(4);
+  await list(page, "Loop to bar").selectOption("2");
+  expect(await ends()).toEqual(["2", "2"]);
+
+  // the shade lies over its bar, between the bar lines of the layout
+  const {left, right} = await page.locator(".loop-bar").evaluate(bar => {
+    const box = bar.getBoundingClientRect(), sheet = bar.parentElement!.getBoundingClientRect();
+    return {left: (box.left - sheet.left) / sheet.width, right: (box.right - sheet.left) / sheet.width};
+  });
+  expect([left, right].map(x => Number(x.toFixed(3)))).toEqual([0.34, 0.474]);
+  await button(page, "Loop").click();
+  await expect(page.locator(".loop-bar")).toHaveCount(0);
+});
+
+test("one hand can be shown alone", async ({page}) => {
+  await page.goto("./");
+  const hands = group(page, "Hands");
+  await expect(hands.getByRole("button")).toHaveText(["Left", "Both", "Right"]);
+  await expect(hands.getByRole("button", {pressed: true})).toHaveText("Both");
+  await button(page, "Left").click();
+  await expect(hands.getByRole("button", {pressed: true})).toHaveText("Left");
+  await expect(group(page, "Right")).toHaveCount(0);
+  await expect(group(page, "Left")).toBeVisible();
+});
+
+test("without the piano its rows, hands and keyboard are gone and the sheet has the space", async ({page}) => {
+  await page.goto("./");
+  const height = async () => (await page.locator(".scroller").boundingBox())!.height;
+  const before = await height();
+  await button(page, "Piano").click();
+  for (const gone of [group(page, "Left"), group(page, "Right"), group(page, "Hands"), page.locator(".keys")]) await expect(gone).toHaveCount(0);
+  expect(await height()).toBeGreaterThan(before + 200);
+  await button(page, "Piano").click();
+  await expect(group(page, "Hands")).toBeVisible();
+});
+
+test("the pedal's rules are offered while it is on", async ({page}) => {
+  await page.goto("./");
+  const rules = list(page, "When the pedal changes");
+  await expect(rules.locator("option")).toHaveText(["as marked on the sheet", "with the harmony", "every bar", "every bar and new bass note"]);
+  expect(await chosen(page, "When the pedal changes")).toBe("as marked on the sheet");
+  await rules.selectOption("every bar");
+  await button(page, "Sustain pedal").click();
+  await expect(rules).toHaveCount(0);
+  await button(page, "Sustain pedal").click();
+  expect(await chosen(page, "When the pedal changes")).toBe("every bar");
+});
+
+test("the voice has a row of its own, also where it rests, and stays without the piano", async ({page}) => {
+  await openWithVoice(page);
+  await expect(list(page, "When the pedal changes").locator("option").first()).toHaveText("with the harmony");  // no marks
+  await expect(group(page, "Voice")).toHaveCount(0);
+  await button(page, "Voice").click();
+  expect(await pressed(page, "Voice")).toBe("true");
+  const voice = group(page, "Voice"), seen = new Set<string>();
+  for (let i = 0; i < 60 && seen.size < 2; i++) {
+    seen.add(await voice.getByText("rest", {exact: true}).count() ? "rest" : "note");
+    await page.keyboard.press("ArrowRight");
+  }
+  expect([...seen].sort()).toEqual(["note", "rest"]);
+  await button(page, "Piano").click();
+  await expect(voice).toBeVisible();
+  await button(page, "Voice").click();
+  await expect(voice).toHaveCount(0);
+});
+
+test("a note says when it is held or a grace note, not only by its look", async ({page}) => {
+  await openWithVoice(page);
+  const held = page.locator(".note.held").first();
+  for (let i = 0; i < 60 && !await held.count(); i++) await page.keyboard.press("ArrowRight");
+  await expect(held).toHaveText(/held$/);
+});
+
+test("without sound it says so", async ({page}) => {
+  await page.addInitScript(() => { AudioContext.prototype.resume = () => new Promise(() => {}); });
+  await page.goto("./");
+  const message = page.getByText("No sound: the recordings can't be played here.");
+  await expect(message).toHaveCount(0);
+  await button(page, "Play").click();
+  await expect(message).toBeVisible();
+  await button(page, "Pause").click();
+  await expect(message).toHaveCount(0);
+});
+
+test("a picture that fails to load gives its reason, and the rest can be used", async ({page}) => {
+  await page.route(`${PAGE}.jpg`, route => route.abort());
+  await page.goto("./");
+  await expect(page.getByRole("alert")).toHaveText("Page 1 can't be shown: its picture could not be loaded.");
+  await button(page, "Step forward").click();
+  await expect(group(page, "Right")).toHaveText(/D♯5$/);
+});

@@ -3,8 +3,8 @@
 A free web app that helps people read sheet music. It reads PDFs and photos on your own device and shows which notes
 and keys to play. Nothing is uploaded.
 
-Status: the app is being built and so far only opens with its name. The
-[practice view](docs/superpowers/plans/2026-12-22-practice-view.md) comes first.
+Status: the app is being built. The [practice view](docs/superpowers/plans/2026-12-22-practice-view.md) comes first: it
+opens a built-in example, steps through it and plays it, but can't scan or open other sheets yet.
 [Step 0](docs/superpowers/plans/2026-12-22-step-0-proof.md), a short test of the risky parts in `proof/`, is done:
 [the approach works](docs/step-0-findings.md). Its test page stays online until the app can scan. The full design is in
 [docs](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md).

@@ -158,6 +158,17 @@ test("a hand without any notes leaves no step, and nothing fails", () => {
   expect(at(p)).toEqual([1, 0]);
 });
 
+test("the bars of a loop have their places on the pages", () => {
+  const p = practice(piece([usual, usual, usual], [usual]));
+  expect(p.loopPlaces).toEqual([]);
+  p.loop = {from: 1, to: 3};
+  expect(p.loopPlaces).toEqual([
+    {page: 0, top: 0.1, bottom: 0.3, left: 0.5, right: 1},
+    {page: 0, top: 0.4, bottom: 0.6, left: 0, right: 0.5},
+    {page: 1, top: 0.1, bottom: 0.3, left: 0, right: 0.5},
+  ]);
+});
+
 test("changing hands, voice, order or loop keeps the place", () => {
   const settings = new Settings(none), p = practice(piece([usual, {...usual, repeat: true}, usual]), settings);
   p.order = "repeats";

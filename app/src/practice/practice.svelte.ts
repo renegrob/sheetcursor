@@ -17,10 +17,10 @@ export type Hands = "both" | "right" | "left";
 
 const HANDS: Hands[] = ["both", "right", "left"];
 
-/** The lines of a page, with the bars of the page on each: from `from` to before `to`. */
+/** The lines of a page with their bar lines, and with the bars of the page on each: from `from` to before `to`. */
 function linesOf(layout: Layout) {
   let count = 0;
-  return layout.systems.map(({top, bottom, bars}) => ({top, bottom, from: count, to: count += bars.length - 1}));
+  return layout.systems.map(({top, bottom, bars}) => ({top, bottom, from: count, to: count += bars.length - 1, edges: bars}));
 }
 
 export class Practice {
@@ -100,6 +100,15 @@ export class Practice {
     const {page, barOnPage} = this.timeline.bars[this.step.bar];
     const {top, bottom} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
     return {page, top, bottom};
+  }
+
+  /** Where the bars of the loop are on the sheet. */
+  get loopPlaces(): {page: number; top: number; bottom: number; left: number; right: number}[] {
+    if (!this.loop) return [];
+    return this.timeline.bars.slice(this.loop.from, this.loop.to + 1).map(({page, barOnPage}) => {
+      const {top, bottom, from, edges} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+      return {page, top, bottom, left: edges[barOnPage - from], right: edges[barOnPage - from + 1]};
+    });
   }
 
   select(index: number) {

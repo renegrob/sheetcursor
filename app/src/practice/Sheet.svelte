@@ -8,6 +8,7 @@
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
   let scroller: HTMLElement;
   const pages: HTMLElement[] = $state([]);
+  const failed: boolean[] = $state([]);  // the pages without their picture
 
   const step = $derived(practice.step), line = $derived(practice.line);
 
@@ -31,9 +32,17 @@
 <div class="scroller" bind:this={scroller}>
   {#each practice.piece.pages as {picture, layout}, i}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
-    <div class="page" bind:this={pages[i]} onclick={event => goTo(event, i)}>
-      <img src={picture} width={layout.width} height={layout.height}
-        alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
+    <div class="page" bind:this={pages[i]} style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
+      {#if failed[i]}
+        <p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: i + 1})}</p>
+      {:else}
+        <img src={picture} width={layout.width} height={layout.height} onerror={() => failed[i] = true}
+          alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
+      {/if}
+      {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}
+        <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
+          style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
+      {/each}
       {#if step && line?.page === i}
         <div class="band" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
       {/if}
@@ -53,6 +62,8 @@
   }
   .page + .page { margin-top: 14px; }
   img { display: block; width: 100%; height: auto; }
+  p { margin: 0; padding: 24px; }
+  .loop-bar { position: absolute; background: #18181b14; pointer-events: none; }
   .band {
     position: absolute;
     width: 3.6%;

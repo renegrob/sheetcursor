@@ -24,6 +24,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;  // they use the arrows too
     if (event.key === "ArrowRight") player.forward();
     else if (event.key === "ArrowLeft") player.back();
     else return;
@@ -41,7 +42,7 @@
   <Sheet {practice} />
   {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
   {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
-  <Controls {player} />
+  <Controls {practice} {player} />
 </main>
 
 <style>

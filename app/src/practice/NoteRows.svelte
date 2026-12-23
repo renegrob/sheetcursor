@@ -36,7 +36,8 @@
     <div class="row" role="group" aria-label={label(row)} data-row={row}>
       <b>{label(row)}</b>
       {#each notesOf(row) as {note, look}}
-        <span class={["note", look]} title={look === "grace" ? t("grace note") : undefined}>{fullName(note, style, language())}</span>
+        <span class={["note", look]} title={look === "grace" ? t("grace note") : undefined}>{fullName(note, style, language())}{#if look !== "struck"}
+          <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}</span>
       {:else}
         <small>{t("rest")}</small>
       {/each}
@@ -49,7 +50,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px 28px;
-    padding: 10px max(var(--side), (100% - var(--keyboard-width)) / 2);
+    padding: 10px max(var(--side), (100% - max(600px, var(--keyboard-width))) / 2);
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
