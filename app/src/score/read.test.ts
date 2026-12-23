@@ -69,11 +69,25 @@ describe("time", () => {
     expect(page.notes.every(n => Number.isInteger(n.at) && Number.isInteger(n.length))).toBe(true);
   });
 
+  test("grace notes, also as a chord, take the time they stand at; at the end of a bar that is its length", () => {
+    const grace = (step: string, more = "") =>
+      `<note><grace/>${more}<pitch><step>${step}</step><octave>4</octave></pitch></note>`;
+    const page = read([attributes(1) + note("C", 1) + grace("D") + grace("E", "<chord/>") + note("F", 1) + grace("G")]);
+    expect(page.notes.map(n => [n.step, n.at / TICKS, n.length / TICKS, n.graceTo])).toEqual(
+      [["C", 0, 1, undefined], ["D", 1, 0, TICKS], ["E", 1, 0, TICKS], ["F", 1, 1, undefined], ["G", 2, 0, 2 * TICKS]]);
+    expect(page.bars[0].length).toBe(2 * TICKS);
+  });
+
   test("a bar lasts as long as its longest staff; an empty one takes the time signature in force", () => {
     const page = read([attributes(1, time("4")) + note("C", 1) + move("backup", 1) + note("D", 2), rest(3), "",
       attributes(1, time("3+2", 8)) + ""]);
     expect(page.bars.map(b => b.length / TICKS)).toEqual([2, 3, 4, 4]);
     expect(page.bars.map(b => b.meter)).toEqual([{beats: 4, beatType: 4}, null, null, null]);
+  });
+
+  test.each([["0", 4], ["2.5", 4], ["3", 0], ["3", 3], ["3", 64]])("%s/%s is no time signature", (beats, type) => {
+    const page = read([attributes(1, time(beats, type))]);
+    expect(page.bars[0]).toMatchObject({meter: null, length: 4 * TICKS});
   });
 
   test("pedal marks, with offset and change", () => {
@@ -84,10 +98,10 @@ describe("time", () => {
 });
 
 test("ties and positions on the picture", () => {
-  const page = read([attributes(1) + note("C", 1, `<tie type="start"/>`).replace("</note>", "<!-- imgpos: 100, 40 --></note>") +
+  const page = read([attributes(1) + note("C", 1, `<tie type="start"/>`).replace("</note>", "<!-- imgpos: 50, 40 --></note>") +
     note("C", 1, `<tie type="stop"/>`)]);
   expect(page.notes.map(n => [n.tieStart, n.tieStop])).toEqual([[true, false], [false, true]]);
-  expect(page.notes[0].x).toBe(0.1);
+  expect(page.notes[0].x).toBe(0.05);
 });
 
 describe("rows", () => {

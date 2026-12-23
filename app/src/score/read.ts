@@ -53,7 +53,7 @@ export function readPage(xml: string, layout: Layout): PageScore {
           }
         } else if (el.tagName === "note") {
           const grace = el.querySelector("grace") !== null;
-          const start = el.querySelector("chord") ? previous : now;
+          const start = !grace && el.querySelector("chord") ? previous : now;
           const end = start + (grace ? 0 : ticks(el, "duration"));
           if (!el.querySelector("chord") && !grace) [previous, now] = [start, end];
           draft.end = Math.max(draft.end, end);
@@ -90,12 +90,12 @@ function rowsOf(parts: Element[]): ((staff: number) => Row)[] {
   });
 }
 
-/** Null without a time signature that reads as one number over another. */
+/** Null without a time signature of a whole number of beats over a note value from a whole to a 32nd. */
 function meterOf(attributes: Element): Meter | null {
   const time = attributes.querySelector("time");
   if (!time || time.querySelectorAll("beats").length !== 1) return null;
   const beats = Number(text(time, "beats")), beatType = Number(text(time, "beat-type"));
-  return Number.isInteger(beats) && Number.isInteger(beatType) && beats > 0 && beatType > 0 ? {beats, beatType} : null;
+  return Number.isInteger(beats) && beats > 0 && [1, 2, 4, 8, 16, 32].includes(beatType) ? {beats, beatType} : null;
 }
 
 function readBarline(barline: Element, draft: Draft) {

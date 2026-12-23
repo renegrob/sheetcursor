@@ -17,6 +17,18 @@ test("notes that start together get the middle one of their positions", () => {
   expect(places(page(1, [0, 0, 0.2], [0, 0, 0.35], [0, 0, 0.22]))).toEqual(["0.220", "0.220", "0.220"]);
 });
 
+test("grace notes don't move a step, unless it has only them", () => {
+  const notes = page(1, [0, 0, 0.2], [0, 0, 0.3], [0, 1, 0.4]);
+  notes.notes[0].graceTo = 0;
+  notes.notes[2].graceTo = 1;
+  expect(places(notes)).toEqual(["0.300", "0.300", "0.400"]);
+});
+
+test("a position far off stays in its bar and leaves room for the later steps", () => {
+  expect(places(page(1, [0, 0, 0.9], [0, 1, 0.2], [0, 2, 0.3]))).toEqual(["0.494", "0.497", "0.500"]);
+  expect(places(page(1, [0, 0, 0.01], [0, 1, null], [0, 2, 0.3]))).toEqual(["0.100", "0.200", "0.300"]);
+});
+
 test("positions within a bar always grow; each bar starts anew", () => {
   expect(places(page(3, [0, 0, 0.3], [0, 1, 0.25], [0, 2, 0.3], [1, 0, 0.6], [2, 0, 0.25])))
     .toEqual(["0.300", "0.303", "0.306", "0.600", "0.250"]);

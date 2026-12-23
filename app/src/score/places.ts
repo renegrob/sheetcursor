@@ -12,17 +12,22 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
   const notes = page.notes.map(note => ({...note}));
   page.bars.forEach((_, bar) => {
     const starts = [...Map.groupBy(notes.filter(n => n.bar === bar), n => n.at)].sort(([a], [b]) => a - b).map(([, together]) => together);
-    const xs = fill(starts.map(middle), ...lines[bar] as [number, number]);
+    const [left, right] = lines[bar];
+    const seen = starts.map(middle).map(x => x === null ? null : Math.min(Math.max(x, left), right));
+    const xs = fill(seen, left, right);
+    for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + APART);
     starts.forEach((together, i) => {
-      if (i) xs[i] = Math.max(xs[i], xs[i - 1] + APART);
-      for (const note of together) note.x = xs[i];
+      const x = Math.min(xs[i], right - APART * (xs.length - 1 - i));  // room for the later ones
+      for (const note of together) note.x = x;
     });
   });
   return {...page, notes};
 }
 
+/** Grace notes stand before their step, so they count only where there is nothing else. */
 function middle(notes: Note[]) {
-  const xs = notes.flatMap(n => n.x ?? []).sort((a, b) => a - b);
+  const main = notes.filter(n => n.graceTo === undefined);
+  const xs = (main.length ? main : notes).flatMap(n => n.x ?? []).sort((a, b) => a - b);
   return xs.length ? xs[(xs.length - 1) >> 1] : null;
 }
 

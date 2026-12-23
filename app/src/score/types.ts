@@ -15,7 +15,8 @@ export interface Note {
   octave: number;
   tieStart: boolean;
   tieStop: boolean;
-  graceTo?: number;  // only on grace notes: `at` of the note it leads to
+  // Only on grace notes: `at` of the note it leads to. At the end of a bar, both are the bar's length, the next one's start.
+  graceTo?: number;
   x: number | null;
 }
 
