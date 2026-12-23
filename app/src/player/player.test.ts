@@ -170,14 +170,49 @@ test("a loop switched on elsewhere is entered at the next step", async () => {
   expect(p.index).toBe(6);
 });
 
-test("going to another place while playing goes on from there, without the old notes", async () => {
+test("going to another place while playing goes on from there at once, without the old notes", async () => {
   const {p, out, player: playing} = player(practice(usual, usual, usual));
   await playing.play();
-  p.select(6);
-  await wait(1.5);
-  expect([playing.playing, out.silenced, p.index, out.times]).toEqual([true, 1, 6, [0, 1]]);
+  await wait(0.5);
+  p.select(8);  // the last step, for two seconds
+  await wait(0.1);
+  expect([out.silenced, out.times]).toEqual([1, [0, 0.5]]);
+  p.select(5);  // the last one of bar 2, for two seconds too
+  await wait(0.1);
+  expect([out.silenced, out.times]).toEqual([2, [0, 0.5, 0.6]]);
+  await wait(2);
+  expect([playing.playing, out.silenced, p.index, out.times]).toEqual([true, 2, 6, [0, 0.5, 0.6, 2.6]]);
+});
+
+test("going out of the loop while playing goes to the loop's start", async () => {
+  const {p, player: playing} = player(practice(usual, usual, usual));
+  p.loop = {from: 1, to: 1};
+  await playing.play();
+  await wait(1.1);
+  p.select(8);
+  await wait(0.1);
+  expect([playing.playing, p.index]).toEqual([true, 3]);
+});
+
+test("a loop switched off during its last step is left behind, in time", async () => {
+  const {p, out, player: playing} = player(practice(usual, {R: [1, 2]}, usual));
+  p.loop = {from: 1, to: 1};
+  p.select(4);  // quarter 2 of bar 2; the loop would go on after 3 quarters, the next bar begins after 2
+  await playing.play();
+  p.loop = null;
+  await wait(2.5);
+  expect([p.index, out.times]).toEqual([5, [0, 2]]);
+});
+
+test("another hand switched on during the last step of the first one goes on", async () => {
+  const {p, out, player: playing} = player(practice({R: [0], L: [0]}, {}, {L: [1]}));
+  p.hands = "right";
+  p.select(0);
+  void playing.play();
   await wait(1);
-  expect(p.index).toBe(7);
+  p.hands = "left";
+  await wait(8.5);
+  expect([playing.playing, out.times]).toEqual([true, [0, 9]]);
 });
 
 test("the speaker and the metronome change the volume at once, not the plan", async () => {

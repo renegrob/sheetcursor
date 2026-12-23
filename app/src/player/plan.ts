@@ -1,5 +1,5 @@
-// What sounds during one step, and which step follows. Bars are followed in playing order, so that rests, repeats and
-// loops keep the beat. Musical times are as printed; a jump is where the playing order leaves the printed one.
+// What sounds from one place to the next: from a step to the one after it, but at most to the end of the bar. How it goes
+// on is decided only there, so that loop, order and hands can change at any time and the beat stays.
 import type {Practice} from "../practice/practice.svelte.ts";
 import {midi} from "../score/read.ts";
 import {TICKS} from "../score/types.ts";
@@ -8,40 +8,36 @@ import type {Step} from "../timeline/steps.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
 
 export type Playable = Pick<Practice, "timeline" | "steps" | "order" | "loop" | "tempo" | "pedalSpans">;
-export interface Sound { at: number; until: number; midi: number }  // seconds from the start of the step
+export type Place = Pick<Step, "bar" | "pass" | "from">;  // from: as printed; it can be the bar's end
+export interface Sound { at: number; until: number; midi: number }  // seconds from the start of the plan
 export interface Plan {
+  step: number | null;  // the index of the step it begins with; null in a gap, where only the beat goes on
   notes: Sound[];
   clicks: {at: number; first: boolean}[];
-  seconds: number;  // until the next step sounds
-  next: number | null;  // the index of the step that follows; null at the end
+  seconds: number;
+  end: Place;  // where to go on
 }
 
 const GRACE = 0.08;  // seconds for each grace note
 
-/** Grace notes sound at the end of the step before. With `first` there was none, so the step begins with its own. */
-export function planStep(p: Playable, index: number, first = false): Plan {
-  return planFrom(p, p.steps[index], first);
-}
+/**
+ * null when nothing is left to play. Grace notes sound at the end of what comes before their step. With `first` nothing
+ * did, so the plan begins with the step's own ones.
+ */
+export function planFrom(p: Playable, from: Place, first = false): Plan | null {
+  const place = onward(p, from);
+  if (!place) return null;
+  const step = stepAt(p, place), next = p.steps.find(s => sameBar(s, place) && s.from > place.from);
+  const end = {...place, from: next?.from ?? barEnd(p, place.bar)};
+  const lead = step && first ? graceCount(step) * GRACE : 0, seconds = lead + duration(p, end.from - place.from);
 
-/** The same from a place that may not be a step any more, because the hands changed: then only the beat goes on. */
-export function planFrom(p: Playable, place: Step, first = false): Plan {
-  const {stretches, next} = wayOn(p, place);
-  const step = p.steps.includes(place) ? place : undefined;
-  const lead = step && first ? graceCount(step) * GRACE : 0;
-
-  let seconds = lead;
-  const clicks: Plan["clicks"] = [], all = clicksOf(p.timeline.bars);
-  for (const [from, to] of stretches) {
-    for (const {at, first} of all) if (at >= from && at < to) clicks.push({at: seconds + duration(p, at - from), first});
-    seconds += duration(p, to - from);
-  }
-
-  const notes = step ? [...(first ? graceNotes(p, step, lead, GRACE, true) : []), ...mainNotes(p, step, lead, true)] : [];
-  if (next !== null) {
-    const following = p.steps[next];
-    notes.push(...graceNotes(p, following, seconds, Math.min(GRACE, (seconds - lead) / (graceCount(following) + 1)), true));
-  }
-  return {notes, clicks, seconds, next};
+  const clicks = clicksOf(p.timeline.bars).filter(click => click.at >= place.from && click.at < end.from)
+    .map(click => ({at: lead + duration(p, click.at - place.from), first: click.first}));
+  const notes = step ? mainNotes(p, step, lead, true) : [];
+  if (step && first) notes.unshift(...graceNotes(p, step, lead, GRACE, true));
+  const ahead = onward(p, end), following = ahead && stepAt(p, ahead);
+  if (following) notes.push(...graceNotes(p, following, seconds, Math.min(GRACE, (seconds - lead) / (graceCount(following) + 1)), true));
+  return {step: step ? p.steps.indexOf(step) : null, notes, clicks, seconds, end};
 }
 
 /** One step struck by hand: with its grace notes, without the pedal. */
@@ -74,7 +70,10 @@ function soundEnd(p: Playable, step: Step, note: TimedNote, keyUp: number, pedal
   return Math.min(span ? span[1] : keyUp, nextJump(p, step));
 }
 
-interface Visit { bar: number; pass: number }
+type Visit = Pick<Step, "bar" | "pass">;
+
+const sameBar = (a: Visit, b: Visit) => a.bar === b.bar && a.pass === b.pass;
+const stepAt = (p: Playable, place: Place) => p.steps.find(step => sameBar(step, place) && step.from === place.from);
 
 /** The bars in playing order; pass: how often the bar came before. */
 function visitsOf({timeline, order, loop}: Playable): Visit[] {
@@ -84,9 +83,9 @@ function visitsOf({timeline, order, loop}: Playable): Visit[] {
 }
 
 /** -1 outside the loop. */
-function visitOf(visits: Visit[], {bar, pass}: Step) {
-  const exact = visits.findIndex(visit => visit.bar === bar && visit.pass === pass);
-  return exact >= 0 ? exact : visits.findIndex(visit => visit.bar === bar);
+function visitOf(visits: Visit[], place: Visit) {
+  const exact = visits.findIndex(visit => sameBar(visit, place));
+  return exact >= 0 ? exact : visits.findIndex(visit => visit.bar === place.bar);
 }
 
 function barEnd({timeline}: Playable, bar: number) {
@@ -102,21 +101,14 @@ function nextJump(p: Playable, step: Step) {
   return barEnd(p, bar);
 }
 
-/** The stretches of printed time from a place to the step that follows. */
-function wayOn(p: Playable, place: Step): {stretches: [number, number][]; next: number | null} {
+/** The place itself, or at the end of its bar or outside the loop the start of the bar that follows. null at the end. */
+function onward(p: Playable, place: Place): Place | null {
   const {steps, loop, timeline: {bars}} = p, visits = visitsOf(p), here = visitOf(visits, place);
-  const stretches: [number, number][] = [];
-  let from = place.from, visit: Visit = visits[here] ?? place;
-  for (let i = 1; i <= visits.length + 1; i++) {
-    const {bar, pass} = visit;
-    const next = steps.findIndex(step => step.bar === bar && step.pass === pass && (i > 1 || step.from > from));
-    if (next >= 0) return {stretches: [...stretches, [from, steps[next].from]], next};
-    stretches.push([from, barEnd(p, bar)]);
-    if (!loop && here + i >= visits.length) break;
-    visit = visits[(here + i) % visits.length];
-    from = bars[visit.bar].start;
-  }
-  // The end: the bar is played out, and those into which a note is tied.
-  const until = Math.min(Math.max(...[...place.struck, ...place.held].map(note => note.end)), nextJump(p, place));
-  return {stretches: stretches.filter(([from], i) => i === 0 || (from > place.from && from < until)), next: null};
+  if (here >= 0 && place.from < barEnd(p, place.bar)) return {...visits[here], from: place.from};
+  const next = visits[here + 1] ?? (loop ? visits[0] : undefined);
+  if (!next) return null;
+  const from = bars[next.bar].start, left = loop ? visits : visits.slice(here + 1);
+  const more = left.some(visit => steps.some(step => sameBar(step, visit)));
+  const tiedOver = !loop && next.bar === place.bar + 1 && steps.some(step => step.struck.some(n => n.start < from && n.end > from));
+  return more || tiedOver ? {...next, from} : null;
 }
