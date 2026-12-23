@@ -1,6 +1,6 @@
 // The layouts, from a wide screen to a small phone, in every language.
 import type {Page} from "@playwright/test";
-import {expect, test} from "./app.ts";
+import {expect, test, useVoicePage} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});
 
@@ -39,6 +39,20 @@ const faults = (page: Page) => page.evaluate(() => {
     text.selectNodeContents(button);
     const inside = [...text.getClientRects()].every(line => line.left >= box.left - 0.5 && line.right <= box.right + 0.5 && line.top >= box.top - 0.5 && line.bottom <= box.bottom + 0.5);
     if (!inside || button.scrollWidth > button.clientWidth) faults.push(`cut off: ${name(button)}`);
+  }
+  // other texts stand in their own box, and the chosen entry of a list beside its arrow
+  for (const el of all.filter(el => el.matches(".place, .tempo, .row b, .row small, .note"))) {
+    const box = el.getBoundingClientRect(), text = document.createRange();
+    text.selectNodeContents(el);
+    const {left, right} = text.getBoundingClientRect();
+    if (left < box.left - 0.5 || right > box.right + 0.5) faults.push(`cut off: ${name(el)}`);
+  }
+  const canvas = document.createElement("canvas").getContext("2d")!, arrow = 14;
+  for (const list of all.filter(el => el instanceof HTMLSelectElement)) {
+    const {font, paddingLeft, paddingRight} = getComputedStyle(list);
+    canvas.font = font;
+    const room = list.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - arrow;
+    if (canvas.measureText(list.selectedOptions[0].text).width > room) faults.push(`cut off: ${name(list)}`);
   }
   if (document.querySelector(".scroller")!.getBoundingClientRect().height < innerHeight / 4) faults.push("the sheet is too low");
   return faults;
@@ -117,20 +131,29 @@ const linesOfControls = (page: Page) => page.evaluate(() => {
   return lines.map(line => line.names);
 });
 
-for (const language of LANGUAGES) {
-  test(`the controls stand on few lines, step and play first: ${language}`, async ({page}) => {
-    for (const [width, height, most, withLoop] of [[1440, 900, 1, 1], [390, 844, 3, 4], [320, 568, 3, 4]]) {
-      await open(page, [width, height], {language});
-      const lines = await linesOfControls(page);
-      expect(lines.length).toBeLessThanOrEqual(most);
-      const first = await page.locator(".controls button").evaluateAll(buttons => buttons.slice(0, 3).map(button => button.getAttribute("aria-label")));
-      expect(lines[0].slice(0, 3)).toEqual(first);
-      await expect(page.locator(".controls button").nth(1)).toHaveClass(/play/);
-      await page.locator("[data-tour='loop-button']").click();
-      expect((await linesOfControls(page)).length).toBeLessThanOrEqual(withLoop);
-      expect(await faults(page)).toEqual([]);
-    }
-  });
+for (const voice of [false, true]) {
+  for (const language of LANGUAGES) {
+    test(`the controls stand on few lines, step and play first${voice ? ", with a voice" : ""}: ${language}`, async ({page}) => {
+      if (voice) await useVoicePage(page);
+      for (const [width, height, most, withLoop] of [[1440, 900, 1, 1], [1024, 768, 2, 2], [768, 1024, 2, 3], [390, 844, 3, 4], [320, 568, 3, 4], [844, 390, 2, 2], [667, 375, 2, 2]]) {
+        await open(page, [width, height], {language});
+        if (voice) await page.keyboard.press("v");
+        for (let i = 0; i < 70; i++) await page.keyboard.press("ArrowRight");  // the texts are the longest
+        await page.getByRole("slider").press("End");
+        const look = async () => ({width, lines: await linesOfControls(page), faults: await faults(page)});
+        const without = await look();
+        expect(without).toMatchObject({width, faults: []});
+        expect([width, without.lines.length <= most, without.lines]).toEqual([width, true, without.lines]);
+        const first = await page.locator(".controls button").evaluateAll(buttons => buttons.slice(0, 3).map(button => button.getAttribute("aria-label")));
+        expect(without.lines[0].slice(0, 3)).toEqual(first);
+        await expect(page.locator(".controls button").nth(1)).toHaveClass(/play/);
+        await page.locator("[data-tour='loop-button']").click();
+        const looping = await look();
+        expect(looping).toMatchObject({width, faults: []});
+        expect([width, looping.lines.length <= withLoop, looping.lines]).toEqual([width, true, looping.lines]);
+      }
+    });
+  }
 }
 
 /** The lines of the sheet that can be seen, and how they stand there. Every page has the same `systems`. */
@@ -251,9 +274,14 @@ test("names stand on lit keys only where they fit", async ({page}) => {
     await page.setViewportSize({width, height});
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("ArrowRight");
-      for (const {shown, fits} of await page.evaluate(() => [...document.querySelectorAll(".key span")].map(name => ({
-        shown: name.checkVisibility({visibilityProperty: true}), fits: name.scrollWidth <= name.parentElement!.offsetWidth})))) {
-        expect(shown).toBe(fits);
+      const names = await page.evaluate(() => [...document.querySelectorAll(".key span")].map(name => {
+        const key = name.parentElement!.getBoundingClientRect(), text = document.createRange();
+        text.selectNodeContents(name);
+        const lines = [...text.getClientRects()];
+        return {shown: name.checkVisibility({visibilityProperty: true}), inside: lines.every(line => line.left >= key.left - 0.5 && line.right <= key.right + 0.5)};
+      }));
+      for (const {shown, inside} of names) {
+        expect(shown).toBe(inside);
         seen.add(shown);
       }
     }

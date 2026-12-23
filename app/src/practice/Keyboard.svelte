@@ -36,7 +36,7 @@
   $effect(() => {
     void [width, keys, lit, style, language()];
     for (const name of keyboard.querySelectorAll("span")) {
-      name.style.visibility = name.scrollWidth > name.parentElement!.offsetWidth ? "hidden" : "";
+      name.style.visibility = name.scrollWidth > name.parentElement!.clientWidth ? "hidden" : "";
     }
   });
 

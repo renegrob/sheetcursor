@@ -187,6 +187,42 @@ test.describe("another control ends the tour and does its job from the state bef
     await expect(page.locator(".loop-bar")).toHaveCount(4);
   });
 
+  test("a bar list with the keyboard, which stays with its loop too", async ({page}) => {
+    await startTour(page, "Practise a passage");
+    const list = page.getByRole("combobox", {name: "Loop to bar"});
+    await list.focus();
+    await expect(page.locator(".loop-bar")).toHaveCount(2);
+    await page.keyboard.press("ArrowDown");
+    await expect(card(page)).toHaveCount(0);
+    await expect(list).toBeFocused();
+    await expect(page.locator(".loop-bar").first()).toBeVisible();
+  });
+
+  test("a click without a press before it, as from assistive technology, on Pause", async ({page}) => {
+    await startTour(page, "Play");
+    await button(page, "Pause").evaluate((pause: HTMLElement) => pause.click());
+    await expect(card(page)).toHaveCount(0);
+    await page.waitForTimeout(200);
+    await expect(button(page, "Play")).toBeVisible();
+  });
+
+  test("a tap on the slider and at once one on Play: both count", async ({page}) => {
+    await startTour(page, "Settings and keys");
+    await page.evaluate(() => {
+      const slider = document.querySelector<HTMLInputElement>("input[type=range]")!;
+      slider.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+      slider.value = "120";
+      slider.dispatchEvent(new Event("input", {bubbles: true}));
+      slider.dispatchEvent(new PointerEvent("pointerup", {bubbles: true}));  // the change event comes later
+      const play = document.querySelector<HTMLElement>("button.play")!;
+      play.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+      play.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, detail: 1}));
+    });
+    await expect(card(page)).toHaveCount(0);
+    await expect(button(page, "Pause")).toBeVisible();
+    await expect(page.getByRole("slider")).toHaveValue("120");
+  });
+
   for (const before of ["paused", "playing"]) {
     for (const [shown, topic, then] of [["Pause", "Play", "Play"], ["Play", "Settings and keys", "Pause"]]) {
       for (const press of ["click", "Space"]) {

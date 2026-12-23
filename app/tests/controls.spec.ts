@@ -1,11 +1,9 @@
 import type {Page} from "@playwright/test";
-import {fileURLToPath} from "node:url";
-import {expect, test} from "./app.ts";
+import {expect, test, useVoicePage} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});
 
 const PAGE = "**/pieces/fuer-elise/page-1";
-const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const button = (page: Page, name: string) => page.getByRole("button", {name, exact: true});
 const group = (page: Page, name: string) => page.getByRole("group", {name, exact: true});
@@ -13,11 +11,8 @@ const pressed = (page: Page, name: string) => button(page, name).getAttribute("a
 const list = (page: Page, name: string) => page.getByRole("combobox", {name});
 const chosen = (page: Page, name: string) => list(page, name).locator("option:checked").textContent();
 
-/** A page with a voice, and without pedal marks, in place of the example. */
 async function openWithVoice(page: Page) {
-  await page.route(`${PAGE}.jpg`, route => route.fulfill({path: file("../../proof/web/images/faehrmann-scan.png")}));
-  await page.route(`${PAGE}.layout.json`, route => route.fulfill({path: file("pages/faehrmann.layout.json")}));
-  await page.route(`${PAGE}.musicxml`, route => route.fulfill({path: file("../../proof/tests/stored/faehrmann-scan.musicxml")}));
+  await useVoicePage(page);
   await page.goto("./");
   await expect(button(page, "Voice")).toBeVisible();  // keys do nothing before
 }

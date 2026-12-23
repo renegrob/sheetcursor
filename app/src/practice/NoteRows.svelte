@@ -85,9 +85,14 @@
     .row[data-row] { grid-column: 1; }
     .row[data-row="L"] { order: 1; }  /* below the right hand, as on the sheet */
   }
+  @media (height < 600px) and (width < 560px) {
+    section { padding-block: 2px; }
+    .row { min-height: 32px; }
+    .note { min-height: 30px; }
+  }
   @media (height < 500px) and (width >= 560px) {  /* beside the keyboard */
     section { flex: 1 0 34%; align-content: center; padding-block: 0; border-top: 0; }
-    .row { min-height: 38px; }
-    .note { min-height: 34px; }
+    .row { min-height: 30px; }
+    .note { min-width: 34px; min-height: 28px; padding: 0 6px; font-size: 17px; }
   }
 </style>

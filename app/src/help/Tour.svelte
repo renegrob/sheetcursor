@@ -5,7 +5,7 @@
   import {t} from "../text/i18n.svelte.ts";
   import {hasRoom, placeCard, type Box} from "./card.ts";
   import type {Topic} from "./topics.ts";
-  import type {Tour} from "./tour.svelte.ts";
+  import type {Ending, Tour} from "./tour.svelte.ts";
 
   const {tour, topic}: {tour: Tour; topic: Topic} = $props();
 
@@ -89,14 +89,18 @@
   let sliding = false, slid = false;  // slid: with a new value
   let letGo: ReturnType<typeof setTimeout>;
 
+  /** A tempo set with the slider stays, however the tour ends. */
+  const end = (ending: Ending = {}) => tour.stop({keep: sliding && slid ? "tempo" : undefined, ...ending});
   function endSliding() {
-    if (sliding) tour.stop({keep: slid ? "tempo" : undefined});
+    if (sliding) end();
   }
+  /** The lists of a loop would go with it, so it stays. */
+  const endForList = (list: Element) => end(list.closest("[data-tour~='loop']") ? {keep: "loop"} : {});
 
   function onpointerdown(event: PointerEvent) {
     shownPlaying = tour.playing;
     const control = outside(event);
-    if (control?.closest("select")) tour.stop({keep: control.closest("[data-tour~='loop']") ? "loop" : undefined});
+    if (control?.closest("select")) endForList(control);
     if (control?.closest("input")) {
       sliding = true;
       tour.hold();
@@ -107,27 +111,30 @@
     if (sliding) letGo = setTimeout(endSliding, 400);
   }
   function onclick(event: MouseEvent) {
-    endSliding();
     const button = outside(event)?.closest("button, a");
-    if (button?.matches("[data-tour~='play']")) playOrPause(event);
-    else if (button) tour.stop();
+    // a click from the keyboard or from assistive technology has no detail, and no press before it
+    if (button?.matches("[data-tour~='play']")) return playOrPause(event, event.detail ? shownPlaying : tour.playing);
+    endSliding();
+    if (button) tour.stop();
   }
 
   /** Does what the button showed, whatever played before the tour. */
-  function playOrPause(event: Event) {
+  function playOrPause(event: Event, playing: boolean) {
     event.preventDefault();
     event.stopImmediatePropagation();  // else the button would act too
-    tour.stop({play: !shownPlaying});
+    end({play: !playing});
   }
 
   function onkey(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (!outside(event) && event.target !== card && event.key === " ") return event.stopImmediatePropagation();  // presses the card's button
     if (event.type === "keyup") return;
-    if (!event.repeat) shownPlaying = tour.playing;
-    if (event.key === "Escape") return tour.stop();
-    if (outside(event)?.matches("input, select")) {
-      if (event.key !== "Tab" && event.key !== "Shift") tour.stop();
+    if (event.key === "Escape") return end();
+    const field = outside(event);
+    if (field?.matches("input, select")) {
+      if (event.key === "Tab" || event.key === "Shift") return;
+      if (field.matches("select")) endForList(field);
+      else end();
       return;
     }
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -137,8 +144,8 @@
       if (event.key === "ArrowRight") tour.next();
       else tour.back();
     } else if (practiceKey(event)) {
-      if (event.key === " ") playOrPause(event);
-      else tour.stop();
+      if (event.key === " ") playOrPause(event, tour.playing);
+      else end();
     }
   }
 </script>

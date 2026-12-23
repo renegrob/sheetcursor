@@ -99,6 +99,9 @@
     h1 { max-width: 100%; font-size: 17px; }
     small { max-width: 100%; font-size: 13px; line-height: 1.3; }
   }
+  @media (height < 600px) and (width < 560px) {
+    main { --keyboard-height: 64px; }
+  }
   @media (height < 500px) and (width >= 560px) {
     main { --keyboard-height: 76px; }
     .notes { display: flex; border-top: 1px solid var(--line); background: var(--surface); }

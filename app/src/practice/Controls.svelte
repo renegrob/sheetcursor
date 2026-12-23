@@ -37,7 +37,7 @@
   </select>
 {/snippet}
 
-<div class={["controls", loop && "looping"]}>
+<div class={["controls", loop && "looping", practice.hasVoice && "voiced"]}>
   <span class="group">
     <button data-tour="steps back" aria-label={t("Step back")} title={t("Step back (left arrow)")} onclick={() => player.back()}><Icon name="back" /></button>
     <button class="play" data-tour="play" aria-label={player.playing ? t("Pause") : t("Play")} title={t("Play or pause (space bar)")}
@@ -127,9 +127,13 @@
   .hands button:focus-visible { outline-offset: -4px; }  /* else it is cut off */
   .hands button[aria-pressed="true"]:focus-visible { outline-color: var(--band); }
 
-  @media (width < 1600px) {  /* the ends of the loop need the room */
-    .looping { gap: 8px 13px; }
+  @media (width < 1600px) {  /* the voice button and the ends of the loop need room */
+    .voiced, .looping { gap: 8px 12px; }
     .looping .word { display: none; }
+    .looping input { width: 90px; }
+  }
+  @media (1360px <= width < 1600px) {
+    .voiced.looping .hands button { padding: 0 8px; }
   }
   @media (width < 1360px) {
     .controls { gap: 8px 12px; }
@@ -145,9 +149,15 @@
     .tempo { min-width: 60px; font-size: 14px; }
     input { width: 80px; }
   }
+  @media (height < 500px) and (width < 800px) {
+    .unit { display: none; }
+    .hands button { padding: 0 5px; }
+  }
   @media (width < 360px) {
     .controls { gap: 4px; padding-inline: 4px; }
+    .group { gap: 4px; }
     .unit { display: none; }
     .hands button { padding: 0 3px; font-size: 12px; }
+    .voiced input { width: 46px; }
   }
 </style>
