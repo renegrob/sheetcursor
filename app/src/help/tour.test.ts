@@ -203,6 +203,33 @@ describe("the demonstrations", () => {
   });
 });
 
+describe("what the user takes over from a demonstration", () => {
+  test("held, it goes no further but shows what it did; then a tempo set meanwhile is kept and saved", async () => {
+    const {p, player, ear, tour, saved} = open(made(8, ["R", "L"]));
+    const before = state(p);
+    tour.start("loop");
+    await pass(2);
+    expect(player.playing).toBe(true);
+    tour.hold();
+    p.tempo = 115;
+    await pass(8);
+    expect([p.loop, player.playing, ear.ringing, tour.topic?.id, saved.size]).toEqual([{from: 0, to: 1}, false, false, "loop", 0]);
+    tour.stop({keep: "tempo"});
+    expect(state(p)).toEqual({...before, tempo: 115});
+    expect(JSON.parse([...saved.values()][0]).pieces).toEqual({"made-up": {tempo: 115}});
+  });
+
+  test("a loop is kept only where there was none", () => {
+    const {p, tour} = open(made(8, ["R", "L"]));
+    for (const [before, after] of [[null, {from: 0, to: 1}], [{from: 3, to: 5}, {from: 3, to: 5}]]) {
+      p.loop = before;
+      tour.start("loop");
+      tour.stop({keep: "loop"});
+      expect(p.loop).toEqual(after);
+    }
+  });
+});
+
 describe("music that played before the tour", () => {
   test("goes on from its place when the tour ends", async () => {
     const {p, player, tour} = open(made(8, ["R", "L"]));
@@ -213,6 +240,17 @@ describe("music that played before the tour", () => {
     await pass(2);
     tour.stop();
     expect([player.playing, p.index]).toEqual([true, 9]);
+  });
+
+  test.each([[true, true], [true, false], [false, true], [false, false]])("played before: %s; the end asks for playing: %s", async (before, play) => {
+    const {p, player, tour} = open(made(8, ["R", "L"]));
+    p.select(9);
+    if (before) await player.play();
+    const started = vi.spyOn(player, "play");
+    tour.start("keys");
+    tour.stop({play});
+    await pass(0.1);
+    expect([player.playing, p.index, started.mock.calls.length]).toEqual([play, 9, play ? 1 : 0]);
   });
 
   test("stays paused when the tour ends because the page is hidden", async () => {

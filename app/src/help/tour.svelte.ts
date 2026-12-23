@@ -5,6 +5,11 @@ import {TOPICS, type Topic} from "./topics.ts";
 
 const PRESSED = 400;  // milliseconds a control is drawn as pressed
 
+export interface Ending {
+  play?: boolean;  // whether the music plays then; else as before the tour
+  keep?: "tempo" | "loop";  // stays as the demonstration left it; the loop only if there was none before
+}
+
 export class Tour {
   readonly topics: Topic[];
   #p: Practice;
@@ -25,6 +30,7 @@ export class Tour {
   get topic(): Topic | null { return this.topics[this.#index] ?? null; }
   /** The control that is drawn as pressed, as a data-tour name. */
   get pressed() { return this.#pressed; }
+  get playing() { return this.#player.playing; }
 
   /** Starts with a topic, or goes to it during the tour. */
   start(id?: string) {
@@ -42,12 +48,23 @@ export class Tour {
   back() { if (this.#index > 0) this.#show(this.#index - 1); }
   replay() { if (this.topic) this.#show(this.#index); }
 
-  stop() {
+  /** The demonstration goes no further, but what it did stays until the tour goes on or ends. */
+  hold() {
+    clearTimeout(this.#wait);  // what the demonstration waits for never comes
+    clearTimeout(this.#release);
+    this.#pressed = null;
+    this.#player.hush();
+  }
+
+  stop({play = this.#played, keep}: Ending = {}) {
     if (!this.topic) return;
+    const {tempo, loop} = this.#p;
     this.#endDemonstration();
+    if (keep === "tempo") this.#p.tempo = tempo;
+    if (keep === "loop") this.#p.loop ??= loop;
     this.#index = -1;
     document.removeEventListener("visibilitychange", this.#stopHidden);
-    if (this.#played && document.visibilityState === "visible") void this.#player.play();  // a hidden page never plays
+    if (play && document.visibilityState === "visible") void this.#player.play();  // a hidden page never plays
   }
 
   #stopHidden = () => { if (document.visibilityState === "hidden") this.stop(); };
@@ -60,10 +77,7 @@ export class Tour {
   }
 
   #endDemonstration() {
-    clearTimeout(this.#wait);  // what the demonstration waits for never comes, so it goes no further
-    clearTimeout(this.#release);
-    this.#pressed = null;
-    this.#player.hush();
+    this.hold();
     this.#putBack();
     this.#putBack = () => {};
   }

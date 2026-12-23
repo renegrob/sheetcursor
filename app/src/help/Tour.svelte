@@ -1,6 +1,6 @@
 <!-- The card of the tour, the frame around the control it is about, and what ends the tour. -->
 <script lang="ts">
-  import {onMount} from "svelte";
+  import {onMount, untrack} from "svelte";
   import {practiceKey} from "../practice/keys.ts";
   import {t} from "../text/i18n.svelte.ts";
   import {placeCard, type Box} from "./card.ts";
@@ -53,7 +53,7 @@
       if (next.left !== place.left || next.top !== place.top) place = next;
       request = requestAnimationFrame(look);
     };
-    look();
+    untrack(look);  // what it reads must not start this effect anew
     return () => cancelAnimationFrame(request);
   });
 
@@ -67,6 +67,7 @@
     const before = document.activeElement;
     card.focus();
     return () => {
+      clearTimeout(letGo);
       if (document.activeElement !== document.body) return;  // the user went to another control
       const back = before instanceof HTMLElement && before !== document.body && before.isConnected ? before : controls("help")[0];
       (back as HTMLElement | undefined)?.focus();
@@ -81,19 +82,48 @@
 
   const outside = (event: Event) => event.target instanceof Element && !card.contains(event.target) ? event.target : null;
 
-  // Another control ends the tour before it does its own job. Buttons wait for the click: if they moved
-  // between press and click, nothing would be clicked. Sliders and lists act when they are pressed.
-  function onclick(event: MouseEvent) {
-    if (outside(event)?.closest("button, a")) tour.stop();
+  // Another control ends the tour before it does its own job. The controls move when the tour ends, so buttons wait for
+  // the click, and the slider until it is let go. A list opens when it is pressed.
+  let shownPlaying = false;  // what the play button showed when something was pressed
+  let sliding = false, slid = false;  // slid: with a new value
+  let letGo: ReturnType<typeof setTimeout>;
+
+  function endSliding() {
+    if (sliding) tour.stop({keep: slid ? "tempo" : undefined});
   }
+
   function onpointerdown(event: PointerEvent) {
-    if (outside(event)?.closest("input, select")) tour.stop();
+    shownPlaying = tour.playing;
+    const control = outside(event);
+    if (control?.closest("select")) tour.stop({keep: control.closest("[data-tour~='loop']") ? "loop" : undefined});
+    if (control?.closest("input")) {
+      sliding = true;
+      tour.hold();
+    }
+  }
+  // A tap moves the slider only after the finger is up, so wait for that. Usually the change or click comes first.
+  function onpointerup() {
+    if (sliding) letGo = setTimeout(endSliding, 400);
+  }
+  function onclick(event: MouseEvent) {
+    endSliding();
+    const button = outside(event)?.closest("button, a");
+    if (button?.matches("[data-tour~='play']")) playOrPause(event);
+    else if (button) tour.stop();
+  }
+
+  /** Does what the button showed, whatever played before the tour. */
+  function playOrPause(event: Event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();  // else the button would act too
+    tour.stop({play: !shownPlaying});
   }
 
   function onkey(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (!outside(event) && event.target !== card && event.key === " ") return event.stopImmediatePropagation();  // presses the card's button
     if (event.type === "keyup") return;
+    if (!event.repeat) shownPlaying = tour.playing;
     if (event.key === "Escape") return tour.stop();
     if (outside(event)?.matches("input, select")) {
       if (event.key !== "Tab" && event.key !== "Shift") tour.stop();
@@ -105,11 +135,16 @@
       if (event.repeat) return;
       if (event.key === "ArrowRight") tour.next();
       else tour.back();
-    } else if (practiceKey(event)) tour.stop();
+    } else if (practiceKey(event)) {
+      if (event.key === " ") playOrPause(event);
+      else tour.stop();
+    }
   }
 </script>
 
-<svelte:window onclickcapture={onclick} onpointerdowncapture={onpointerdown} onkeydowncapture={onkey} onkeyupcapture={onkey} />
+<svelte:window onclickcapture={onclick} onpointerdowncapture={onpointerdown}
+  onpointerupcapture={onpointerup} onpointercancelcapture={onpointerup} oninputcapture={() => slid = sliding} onchangecapture={endSliding}
+  onkeydowncapture={onkey} onkeyupcapture={onkey} />
 
 {#if drawn}
   <div class="frame" style:left="{drawn.left}px" style:top="{drawn.top}px"

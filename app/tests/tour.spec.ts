@@ -76,6 +76,38 @@ for (const [language, width, height] of [["en", 1440, 900], ["en", 1000, 700], [
   });
 }
 
+test("the card stays put while the band moves, but not where the band comes under it", async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto("./");
+  while (!await page.getByText("Bar 7, step 1", {exact: true}).count()) await page.keyboard.press("ArrowRight");  // in the second line
+  await welcome(page).getByRole("button", {name: "Start the tour"}).click();
+  const places = await page.evaluate(async () => {
+    const cards = new Set<string>(), bands = new Set<string>();
+    for (const start = performance.now(); performance.now() - start < 6000;) {
+      await new Promise(requestAnimationFrame);
+      const {left, top} = document.querySelector(".card")!.getBoundingClientRect();
+      cards.add(`${left} ${top}`);
+      bands.add((document.querySelector(".band") as HTMLElement).style.left);
+    }
+    return {cards: cards.size, bands: bands.size};
+  });
+  expect(places).toEqual({cards: 1, bands: 5});
+
+  await inCard(page, "Show again").click();  // the band is back where the card was placed for it
+  const covered = () => page.evaluate(() => {
+    const [card, band] = [".card", ".band"].map(name => document.querySelector(name)!.getBoundingClientRect());
+    return card.left < band.right && card.right > band.left && card.top < band.bottom && card.bottom > band.top;
+  });
+  const before = await page.evaluate(() => {
+    const [card, band] = [".card", ".band"].map(name => document.querySelector(name)!.getBoundingClientRect());
+    document.querySelector(".scroller")!.scrollTop += band.top - card.top;
+    const moved = document.querySelector(".band")!.getBoundingClientRect();
+    return card.left < moved.right && card.right > moved.left && card.top < moved.bottom && card.bottom > moved.top;
+  });
+  expect(before).toBe(true);
+  await expect.poll(covered).toBe(false);
+});
+
 test("the buttons, the list and the keys go through the topics", async ({page}) => {
   await startTour(page);
   await expect(card(page)).toBeFocused();
@@ -142,6 +174,80 @@ test.describe("another control ends the tour and does its job from the state bef
     await expect(card(page)).toHaveCount(0);
     await expect(slider).toHaveValue("200");
     expect(await saved(page)).toEqual({"fuer-elise": {tempo: 200}});
+  });
+
+  test("the slider, although the controls move when the loop ends", async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await startTour(page, "Practise a passage");
+    await expect(page.locator(".loop-bar")).toHaveCount(2);
+    const slider = page.getByRole("slider"), box = (await slider.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(100);
+    expect(Math.abs(Number(await slider.inputValue()) - 115)).toBeLessThan(4);  // the middle of 30 to 200
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, {steps: 4});
+    const meant = await slider.inputValue();
+    expect(Number(meant)).toBeGreaterThan(120);
+    await page.mouse.up();
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.locator(".loop-bar")).toHaveCount(0);
+    await expect(slider).toHaveValue(meant);
+    expect(await saved(page)).toEqual({"fuer-elise": {tempo: Number(meant)}});
+  });
+
+  test("a press on the slider that changes nothing", async ({page}) => {
+    await startTour(page, "Tempo and metronome");
+    await expect(page.getByText("= 43")).toBeVisible();
+    const slider = page.getByRole("slider"), box = (await slider.boundingBox())!;
+    await page.mouse.move(box.x + 8 + (box.width - 16) * 13 / 170, box.y + box.height / 2);  // on the knob
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a bar list, which stays with its loop", async ({page}) => {
+    await startTour(page, "Practise a passage");
+    const list = page.getByRole("combobox", {name: "Loop to bar"}), box = (await list.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(card(page)).toHaveCount(0);
+    await expect(list).toBeFocused();
+    await expect(page.locator(".loop-bar")).toHaveCount(2);
+    await list.selectOption("4");
+    await expect(page.locator(".loop-bar")).toHaveCount(4);
+  });
+
+  for (const before of ["paused", "playing"]) {
+    for (const [shown, topic, then] of [["Pause", "Play", "Play"], ["Play", "Settings and keys", "Pause"]]) {
+      for (const press of ["click", "Space"]) {
+        test(`${press} while it shows ${shown}, ${before} before the tour`, async ({page}) => {
+          await page.goto("./");
+          if (before === "playing") await button(page, "Play").click();
+          await button(page, "Help").click();
+          await page.getByRole("dialog", {name: "Help"}).getByRole("button", {name: topic, exact: true}).click();
+          await expect(card(page)).toBeFocused();
+          if (press === "click") await page.locator("button.play").and(button(page, shown)).click();
+          else {
+            await expect(button(page, shown)).toBeVisible();
+            await page.keyboard.press("Space");
+          }
+          await expect(card(page)).toHaveCount(0);
+          await page.waitForTimeout(200);
+          await expect(button(page, then)).toBeVisible();
+        });
+      }
+    }
+  }
+
+  test("a press on Pause pauses, also if the demonstration ends before the button is let go", async ({page}) => {
+    await startTour(page, "Play");
+    const box = (await button(page, "Pause").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(button(page, "Play")).toBeVisible();
+    await page.mouse.up();
+    await expect(card(page)).toHaveCount(0);
+    await page.waitForTimeout(200);
+    await expect(button(page, "Play")).toBeVisible();
   });
 
   test("a key", async ({page}) => {

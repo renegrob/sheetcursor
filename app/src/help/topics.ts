@@ -176,7 +176,7 @@ export const TOPICS: Topic[] = [
   {
     id: "loop", target: "loop",
     title: english("Practise a passage"),
-    text: english("Repeat a few bars until they sit. You choose the first and the last one."),
+    text: english("Repeat a few bars until you know them well. You choose the first and the last one."),
     async show(p, player, wait, press) {
       const quarters = roomForBars(p, 2);
       p.tempo = Math.max(p.tempo, quarters * 60 / 4.5);  // else a slow piece would not come round in time

@@ -120,7 +120,7 @@ export default {
   "Practise one hand alone, or both together. Only the chosen hand is shown and played.": "Studia una mano sola o entrambe insieme. Solo la mano scelta viene mostrata e suonata.",
   "If the sheet has a part to sing, this button shows it in a row of its own.": "Se lo spartito ha una parte cantata, questo pulsante la mostra in una riga a sé.",
   "Practise a passage": "Studiare un passaggio",
-  "Repeat a few bars until they sit. You choose the first and the last one.": "Ripeti alcune battute finché non sono sicure. Scegli tu la prima e l’ultima.",
+  "Repeat a few bars until you know them well. You choose the first and the last one.": "Ripeti alcune battute finché non sono sicure. Scegli tu la prima e l’ultima.",
   "With the pedal the notes ring on, as on a piano. You hear the same bar without it, then with it. The arrow sets when it changes.": "Con il pedale le note continuano a risuonare, come su un pianoforte. Senti la stessa battuta prima senza, poi con il pedale. La freccia stabilisce quando cambia.",
   "More room for the sheet": "Più spazio per lo spartito",
   "Hide the names and the keyboard when you no longer need them. The sheet gets the space.": "Nascondi i nomi e la tastiera quando non ti servono più. Lo spazio va allo spartito.",
