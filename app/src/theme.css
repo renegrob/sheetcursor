@@ -1,0 +1,21 @@
+:root {
+  --right: #2458a6;
+  --left: #a34a08;
+  --voice: #0f766e;
+  --warning: #9d174d;
+  --band: #facc15;
+  --text: #18181b;
+  --quiet: #5c5c66;
+  --background: #f7f5f0;
+  --surface: #ffffff;
+  --panel: #efece4;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+
+main { padding: 1rem; }

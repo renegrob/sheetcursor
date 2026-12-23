@@ -1,5 +1,5 @@
-# Builds the test page and publishes it: https://renegrob.github.io/sheetcursor/
-name: Publish the test page
+# Builds the app and the scan test page and publishes them: https://renegrob.github.io/sheetcursor/
+name: Publish the site
 on:
   push:
     branches: [main]
@@ -26,9 +26,19 @@ jobs:
       - run: pip install -r proof/requirements.txt
       - run: python proof/build_site.py
       - run: python -m pytest proof/tests/test_build.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "26.15.1"
+      - run: npm ci
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: cp -r app/dist site && cp -r proof/site site/scan-test  # the app at the top
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
-          path: proof/site
+          path: site
   deploy:
     needs: build
     runs-on: ubuntu-24.04

@@ -4,7 +4,7 @@ const buf = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`$
 // and stores them itself, in the service worker's cache. X-Direct tells the service worker to stay out of it.
 const cacheOf = async version => {
   // only the service worker creates and deletes caches; there is none if another tab has replaced this version
-  try { return await caches.has("proof-" + version) ? await caches.open("proof-" + version) : null; } catch { return null; }
+  try { return await caches.has("scan-test-" + version) ? await caches.open("scan-test-" + version) : null; } catch { return null; }
 };
 const large = async (url, version) => {
   const cache = await cacheOf(version), kept = await cache?.match(url);

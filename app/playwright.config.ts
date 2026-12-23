@@ -1,0 +1,8 @@
+import {defineConfig} from "@playwright/test";
+
+export default defineConfig({
+  testDir: "tests",
+  globalSetup: "./tests/build.ts",
+  fullyParallel: true,
+  use: {channel: "chrome"},
+});

@@ -29,7 +29,10 @@ async function startServiceWorker() {
 async function isolate() {
   let reloads = 0;
   try {
-    reloads = Number(sessionStorage.getItem(RELOADS));
+    // Only a reload can have followed the note. The note can also turn up later: the reload moves the page to another of
+    // Chrome's "browsing context groups", and a page here without COOP, as the app is, still gets the storage from before.
+    const reloaded = performance.getEntriesByType("navigation")[0].type === "reload";
+    reloads = reloaded ? Number(sessionStorage.getItem(RELOADS)) : 0;
     sessionStorage.removeItem(RELOADS);  // the next visit in this tab may reload again
     await within(SERVICE_WORKER_TIMEOUT, startServiceWorker());
     if (!crossOriginIsolated && !reloads) {
@@ -157,7 +160,7 @@ async function finish(status) {
 
 async function isDownloaded() {
   try {
-    const files = await (await caches.open(`proof-${VERSION}`)).keys();
+    const files = await (await caches.open(`scan-test-${VERSION}`)).keys();
     return files.filter(f => f.url.includes("/models/")).length === MODEL_COUNT;
   } catch { return false; }
 }

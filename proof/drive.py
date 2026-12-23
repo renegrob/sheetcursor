@@ -16,7 +16,7 @@ from pathlib import Path
 import psutil
 
 SITE = Path(__file__).parent / "site"
-PREFIX = "/sheetcursor/"
+PREFIX = "/sheetcursor/scan-test/"
 # Chrome finds no server at all, also not through a proxy. The DevTools command for this,
 # Network.emulateNetworkConditions, doesn't stop the requests of a service worker.
 OFFLINE = ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND"]

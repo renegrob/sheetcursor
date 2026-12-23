@@ -117,7 +117,7 @@ def test_new_version_replaces_all_cached_files(profile):
         server.set_version("new")
         server.replace("worker.js", fake_worker("new"))
     r = drive.run("pages=x", profile=profile, before=update)
-    assert r["version"] == "new" and r["caches"] == ["proof-new"]
+    assert r["version"] == "new" and r["caches"] == ["scan-test-new"]
     assert r["pages"][0]["xml"] == "new"
     offline = drive.run("pages=x", profile=profile, before=lambda s: s.stop())
     assert offline["version"] == "new" and offline["pages"][0]["xml"] == "new"
@@ -278,6 +278,27 @@ def test_reopening_after_a_killed_tab_waits(profile):
     assert "Stopped last time at: faehrmann-scan.png (no GPU, batch 2)" in r["inspected"]
     assert r["message"] in r["inspected"] and "faehrmann-scan.png" in r["message"]
     assert drive.run("", profile=profile)["crash"] is None
+
+
+# The reload for threads moves the page to another "browsing context group" of Chrome, and what the page had noted for the
+# tab before it stays behind in the first one. Leaving for a page without COOP and COEP, as the app is, brings that back.
+def test_a_tab_that_comes_back_from_the_app_still_reloads_for_threads(profile):
+    server = drive.Server()
+    chrome = drive.Chrome(profile)
+
+    def visit():
+        chrome.call("Page.navigate", url=server.url)
+        report = drive.wait_for_report(chrome, 30, None)
+        return report["reloads"], report["isolated"]
+    try:
+        chrome.open_tab()
+        assert visit() == (1, True)
+        chrome.call("Page.navigate", url=server.url.removesuffix("scan-test/"))  # no page of the test server, no headers
+        chrome.evaluate("navigator.serviceWorker.getRegistrations().then(all => Promise.all(all.map(r => r.unregister())))")
+        assert visit() == (1, True)
+    finally:
+        chrome.close()
+        server.stop()
 
 
 def test_crash_note_survives_the_reload_for_threads(profile):

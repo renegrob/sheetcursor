@@ -1,6 +1,6 @@
 // Adds the headers that threads need, and keeps the site's files for offline use.
 importScripts("version.js");
-const PREFIX = "proof-", CACHE = PREFIX + VERSION;
+const PREFIX = "scan-test-", CACHE = PREFIX + VERSION;
 const START_PAGE = new URL("./", location).href, FILES = `${START_PAGE}${VERSION}/`;
 const HEADERS = {"Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cross-Origin-Resource-Policy": "same-origin",
   "X-Service-Worker": VERSION};
