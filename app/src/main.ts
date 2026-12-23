@@ -2,4 +2,5 @@ import {mount} from "svelte";
 import App from "./App.svelte";
 import "./theme.css";
 
-mount(App, {target: document.getElementById("app")!});
+const target = document.getElementById("app");
+if (target) mount(App, {target});  // it is missing if the browser is too old, see index.html

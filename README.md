@@ -57,7 +57,8 @@ everything back; the first visit offers it too.
 
 **Languages:** English, German, French and Italian. The app follows the browser until one is chosen in the settings. The
 code has the English texts, inside `t("…")`, or `english("…")` if they reach `t()` through a variable. `de.ts`, `fr.ts` and
-`it.ts` in `app/src/text` translate them; a test finds missing and unused ones.
+`it.ts` in `app/src/text` translate them; a test finds missing and unused ones. Only the message for browsers that are
+too old for the app is in `app/index.html`, in all four languages, because they may not be able to read the app's code.
 
 **Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano,
 `V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal.

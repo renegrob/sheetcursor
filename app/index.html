@@ -5,5 +5,28 @@
 <title>SheetCursor</title>
 <link rel="icon" href="data:,">
 <div id="app"></div>
+<script>
+  // In old JavaScript and apart from the app, because an old browser may not even be able to read the app's code.
+  (function () {
+    if (window.Map && Map.groupBy && "popover" in HTMLElement.prototype) return;
+    var texts = {
+      en: "This browser is too old for SheetCursor. Update it to use the app.",
+      de: "Dieser Browser ist zu alt für SheetCursor. Aktualisiere ihn, um die App zu nutzen.",
+      fr: "Ce navigateur est trop ancien pour SheetCursor. Mettez-le à jour pour utiliser l’application.",
+      it: "Questo browser è troppo vecchio per SheetCursor. Aggiornalo per usare l’app."
+    };
+    var wanted = navigator.languages || [navigator.language], language = "en";
+    for (var i = wanted.length - 1; i >= 0; i--) {
+      var known = wanted[i].split("-")[0].toLowerCase();
+      if (texts.hasOwnProperty(known)) language = known;
+    }
+    var place = document.getElementById("app");
+    place.id = "too-old";  // so the app doesn't start
+    place.style.padding = "24px";
+    place.setAttribute("role", "alert");
+    place.appendChild(document.createTextNode(texts[language]));
+    document.documentElement.lang = language;
+  })();
+</script>
 <script type="module" src="./src/main.ts"></script>
 </html>
