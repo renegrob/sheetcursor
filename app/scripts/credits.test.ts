@@ -1,6 +1,8 @@
+import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {build, createServer, type Rolldown} from "vite";
 import {describe, expect, test} from "vitest";
+import {credits} from "../src/settings/credits.ts";
 import {creditsFor, creditsPlugin} from "./credits.ts";
 
 test("a package is credited with its licence text", () => {
@@ -44,4 +46,11 @@ test("the development server, which has no bundle, names what the app depends on
   } finally {
     await server.close();
   }
+});
+
+test("the README credits what the app credits", () => {
+  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  const section = readme.split(/^### The app's credits$/m)[1]?.split(/^##/m)[0] ?? "";
+  const named = [...section.matchAll(/^- \[([^\]]+)\]/gm)].map(match => match[1]);
+  expect(named.sort()).toEqual(credits.map(credit => credit.name).sort());
 });

@@ -1,7 +1,7 @@
 # SheetCursor: design
 
-Status: approved, 2026-12-22. Nothing is built yet beyond the throwaway tests of [step 0](../../step-0-findings.md) in `proof/`
-and a clickable mock-up, which is not in the repository.
+Status: approved, 2026-12-22. Part 1, the practice view in `app/`, is built and in final review. Besides it there are the
+throwaway tests of [step 0](../../step-0-findings.md) in `proof/`, and a clickable mock-up, which is not in the repository.
 
 Items marked **(proposal)** are my calls, not things you asked for. Change any of them.
 
@@ -529,7 +529,8 @@ The app makes no promise about commercial use, which would need a closer look at
   storage or an interrupted save leaves the library as it was.
 - **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
-  phone, Firefox and Safari.
+  phone, Firefox, Safari, and Chrome on Windows and macOS; the sound by ear. A native speaker checks each translation.
+  What is not tested yet is listed in the [README](../../../README.md#not-tested-yet).
 
 ## Order of work
 
@@ -542,7 +543,7 @@ The app makes no promise about commercial use, which would need a closer look at
 
    If tablets can't scan, they get the Practice level, and the rest of the design stays as it is. If typeset PDFs read
    badly, we stop and rethink before building.
-1. **Practice view** with the pages already scanned in the tests: notes, steps, keyboard, position band, playback.
+1. **Practice view** with the built-in example: notes, steps, keyboard, position band, playback. **Built, in final review.**
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **Playing along** with a MIDI keyboard.

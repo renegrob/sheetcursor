@@ -92,6 +92,11 @@ def test_version_changes_with_every_file(tmp_path):
     assert len(set(versions)) == len(versions)
 
 
+def test_start_page_leads_to_the_app(site):
+    # relative: the app is one folder up, also under another address
+    assert '<a href="../">To the app</a>' in (site / "index.html").read_text()
+
+
 def test_credits_name_every_shipped_part(site):
     text = (site / "credits.html").read_text()
     for part in ("Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0",
