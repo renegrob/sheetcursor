@@ -23,10 +23,10 @@ test("settings survive a new Settings, and saving a piece keeps its other values
 test("a damaged entry counts as missing", () => {
   for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("printed");
   const settings = new Settings(memory(JSON.stringify({
-    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null},
+    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null, c: {tempo: 0}, d: {tempo: -60}},
   })));
   expect([settings.language, settings.names, settings.order]).toEqual(["auto", "german", "printed"]);
-  expect([settings.forPiece("a"), settings.forPiece("b")]).toEqual([{pedal: true}, {}]);
+  expect(["a", "b", "c", "d"].map(id => settings.forPiece(id))).toEqual([{pedal: true}, {}, {}, {}]);
 });
 
 test("with a storage that throws, values last for the visit", () => {

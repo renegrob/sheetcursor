@@ -33,7 +33,7 @@ export class Practice {
   hands = $state<Hands>("both");
   piano = $state(true);
   voice = $state(false);
-  loop = $state<{from: number; to: number} | null>(null);  // bar indexes, both included
+  #loop = $state<{from: number; to: number} | null>(null);
   sound = $state(true);
   metronome = $state(false);
   #pedal = $state(true);
@@ -67,6 +67,12 @@ export class Practice {
 
   get order() { return this.#settings.order; }
   set order(order: Order) { this.#settings.order = order; }
+  /** Bar indexes, both included; kept in order and within the piece. */
+  get loop() { return this.#loop; }
+  set loop(loop) {
+    const within = (bar: number) => Math.min(Math.max(bar, 0), this.timeline.bars.length - 1);
+    this.#loop = loop && {from: within(Math.min(loop.from, loop.to)), to: within(Math.max(loop.from, loop.to))};
+  }
   get tempo() { return this.#tempo; }
   set tempo(tempo) { this.#tempo = tempo; this.#settings.savePiece(this.piece.id, {tempo}); }
   get pedal() { return this.#pedal; }
@@ -105,7 +111,7 @@ export class Practice {
   #move(by: 1 | -1) {
     const {steps, index} = this;
     if (!this.loop) return this.select(index + by);
-    const from = Math.min(this.loop.from, this.loop.to), to = Math.max(this.loop.from, this.loop.to);
+    const {from, to} = this.loop;
     const inside = steps.flatMap((step, i) => step.bar >= from && step.bar <= to ? [i] : []);
     if (!inside.length) return;
     const here = inside.indexOf(index);

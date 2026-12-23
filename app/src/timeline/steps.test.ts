@@ -38,6 +38,11 @@ describe("Für Elise", () => {
   });
 });
 
+test("after a hand's last note the place is its last step, not the start", () => {
+  const t = joinPages([page([bar()], [note(0, 0, 1, "C3", "L"), note(0, 1, 1, "D3", "L"), note(0, 3, 1)])]);
+  expect(samePlace(stepsOf(t, "printed", ["L"]), stepsOf(t, "printed", ["R"])[0])).toBe(1);
+});
+
 test("a note still sounding is held", () => {
   const t = joinPages([page([bar()], [note(0, 0, 4, "C3", "L"), note(0, 0, 1, "E4"), note(0, 1, 1, "G4")])]);
   const steps = stepsOf(t, "printed", ["R", "L"]);

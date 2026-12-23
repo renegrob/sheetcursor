@@ -37,10 +37,11 @@ export function stepsOf(t: Timeline, order: Order, rows: Row[]): Step[] {
   return steps;
 }
 
-/** The index of the step at the printed time of `old` or the next one after it, 0 if there is none. */
+/** The index of the step at the printed time of `old` or the next one after it, else of the last one; 0 without `old`. */
 export function samePlace(steps: Step[], old: Step | undefined): number {
-  if (!old) return 0;
+  if (!old || !steps.length) return 0;
   const next = Math.min(...steps.filter(s => s.from >= old.from).map(s => s.from));
+  if (next === Infinity) return steps.length - 1;
   const samePass = steps.findIndex(s => s.from === next && s.pass === old.pass);
-  return samePass >= 0 ? samePass : Math.max(0, steps.findIndex(s => s.from === next));
+  return samePass >= 0 ? samePass : steps.findIndex(s => s.from === next);
 }

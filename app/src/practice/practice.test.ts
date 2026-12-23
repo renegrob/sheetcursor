@@ -110,9 +110,17 @@ describe("stepping", () => {
     expect(p.loop).toEqual({from: 3, to: 3});
   });
 
-  test("from outside the loop it goes to the loop, whichever way its ends are given", () => {
+  test("a loop's ends are kept in order and within the piece", () => {
     const p = four();
     p.loop = {from: 2, to: 1};
+    expect(p.loop).toEqual({from: 1, to: 2});
+    p.loop = {from: 9, to: -2};
+    expect(p.loop).toEqual({from: 0, to: 3});
+  });
+
+  test("from outside the loop it goes to the loop", () => {
+    const p = four();
+    p.loop = {from: 1, to: 2};
     p.forward();
     expect(at(p)).toEqual([1, 0]);
     p.select(11);

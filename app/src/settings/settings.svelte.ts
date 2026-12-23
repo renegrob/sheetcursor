@@ -14,7 +14,7 @@ const oneOf = <T>(value: unknown, allowed: readonly T[]) => allowed.includes(val
 
 /** Only the values that are sound; a damaged one counts as missing. */
 function soundPiece(saved: any): PieceSettings {
-  const tempo = Number.isFinite(saved?.tempo) ? saved.tempo as number : undefined;
+  const tempo = Number.isFinite(saved?.tempo) && saved.tempo > 0 ? saved.tempo as number : undefined;
   const pedal = typeof saved?.pedal === "boolean" ? saved.pedal : undefined;
   const pedalRule = oneOf(saved?.pedalRule, RULES);
   return {...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule})};
