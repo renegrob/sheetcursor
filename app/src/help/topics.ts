@@ -192,7 +192,7 @@ export const TOPICS: Topic[] = [
   {
     id: "pedal", target: "pedal",
     title: english("Sustain pedal"),
-    text: english("With the pedal the notes ring on, as on a piano. You hear the same bar without it, then with it."),
+    text: english("With the pedal the notes ring on, as on a piano. You hear the same bar without it, then with it. The arrow sets when it changes."),
     fits: p => has(p, "R") || has(p, "L"),  // it holds no voice
     async show(p, player, wait, press) {
       roomForBars(p, 1);

@@ -4,8 +4,8 @@
   import {TICKS} from "../score/types.ts";
   import {t} from "../text/i18n.svelte.ts";
   import {tempoUnit} from "../timeline/beats.ts";
-  import type {PedalRule} from "../timeline/pedal.ts";
   import Icon from "./Icon.svelte";
+  import PedalButton from "./PedalButton.svelte";
   import type {Hands, Practice} from "./practice.svelte.ts";
   import TempoNote from "./TempoNote.svelte";
 
@@ -24,12 +24,6 @@
 
   const hands: {value: Hands; label: string}[] = $derived([
     {value: "left", label: t("Left")}, {value: "both", label: t("Both")}, {value: "right", label: t("Right")},
-  ]);
-  const rules: {value: PedalRule; label: string}[] = $derived([
-    ...(practice.timeline.pedal ? [{value: "sheet" as const, label: t("as marked on the sheet")}] : []),
-    {value: "harmony", label: t("with the harmony")},
-    {value: "bar", label: t("every bar")},
-    {value: "bass", label: t("every bar and new bass note")},
   ]);
 
   // an end put beyond the other one takes that along
@@ -90,14 +84,7 @@
     <button class="switch" data-tour="piano" aria-label={t("Piano")} aria-pressed={practice.piano}
       title={t("Show or hide the piano: notes, hands and keyboard (K)")}
       onclick={() => practice.piano = !practice.piano}><Icon name="piano" /><span class="word">{t("Piano")}</span></button>
-    <button class="switch" data-tour="pedal" aria-label={t("Sustain pedal")} aria-pressed={practice.pedal} title={t("Sustain pedal on or off (P)")}
-      onclick={() => practice.pedal = !practice.pedal}><Icon name="pedal" /></button>
-    {#if practice.pedal}
-      <select aria-label={t("When the pedal changes")} title={t("When the pedal changes")} value={practice.pedalRule}
-        onchange={event => practice.pedalRule = event.currentTarget.value as PedalRule}>
-        {#each rules as {value, label}}<option {value}>{label}</option>{/each}
-      </select>
-    {/if}
+    <PedalButton {practice} />
     <button aria-label={practice.sound ? t("Mute the notes") : t("Turn the notes on")} title={t("Sound of the notes on or off (M)")}
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
   </span>

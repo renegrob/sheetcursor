@@ -37,7 +37,7 @@ test("every control has a name, a tooltip and enough height, and nothing is out 
     await page.setViewportSize({width, height});
     await page.goto("./");
     await button(page, "Loop").click();
-    const controls = page.locator(".controls").locator("button, select, input");
+    const controls = page.locator(".controls").locator("button:visible, select, input");
     await expect(controls).toHaveCount(15);
     for (const control of await controls.all()) {
       await expect(control).toHaveAccessibleName(/\w/);
@@ -130,30 +130,85 @@ test("one hand can be shown alone", async ({page}) => {
 
 test("without the piano its rows, hands and keyboard are gone and the sheet has the space", async ({page}) => {
   await page.goto("./");
-  const height = async () => (await page.locator(".scroller").boundingBox())!.height;
-  const before = await height();
+  const height = async (what = ".scroller") => (await page.locator(what).boundingBox())!.height;
+  const before = await height(), piano = await height("section:has(.row)") + await height(".keys");
   await button(page, "Piano").click();
   for (const gone of [group(page, "Left"), group(page, "Right"), group(page, "Hands"), page.locator(".keys")]) await expect(gone).toHaveCount(0);
-  expect(await height()).toBeGreaterThan(before + 200);
+  expect(await height()).toBeGreaterThanOrEqual(Math.floor(before + piano));
   await button(page, "Piano").click();
   await expect(group(page, "Hands")).toBeVisible();
 });
 
-test("the pedal's rules are offered while it is on", async ({page}) => {
+const CHANGES = "When the pedal changes";
+const rules = (page: Page) => page.getByRole("menu", {name: "The pedal changes"}).getByRole("menuitemradio");
+const rule = (page: Page, name: string) => page.getByRole("menuitemradio", {name, exact: true});
+
+test("the arrow on the pedal button offers when it changes, and a choice also switches it on", async ({page}) => {
   await page.goto("./");
-  const rules = list(page, "When the pedal changes");
-  await expect(rules.locator("option")).toHaveText(["as marked on the sheet", "with the harmony", "every bar", "every bar and new bass note"]);
-  expect(await chosen(page, "When the pedal changes")).toBe("as marked on the sheet");
-  await rules.selectOption("every bar");
+  await expect(rules(page)).toHaveCount(0);
+  await button(page, CHANGES).click();
+  await expect(rules(page)).toHaveText(["as marked on the sheet", "with the harmony", "every bar", "every bar and new bass note"]);
+  await expect(rule(page, "as marked on the sheet")).toBeChecked();
+  await rule(page, "every bar").click();
+  await expect(rules(page)).toHaveCount(0);
+  await expect(button(page, "Sustain pedal")).toHaveAttribute("title", /every bar/);
+
   await button(page, "Sustain pedal").click();
-  await expect(rules).toHaveCount(0);
-  await button(page, "Sustain pedal").click();
-  expect(await chosen(page, "When the pedal changes")).toBe("every bar");
+  expect(await pressed(page, "Sustain pedal")).toBe("false");
+  await button(page, CHANGES).click();
+  await expect(rule(page, "every bar")).toBeChecked();
+  await rule(page, "with the harmony").click();
+  expect(await pressed(page, "Sustain pedal")).toBe("true");
+  await button(page, CHANGES).click();
+  await expect(rules(page).and(page.locator("[aria-checked=true]"))).toHaveText(["with the harmony"]);
+});
+
+test("the pedal's menu works with the keyboard, and the practice keys wait while it is open", async ({page}) => {
+  await page.goto("./");
+  const arrow = button(page, CHANGES);
+  await arrow.press("Enter");
+  await expect(rule(page, "as marked on the sheet")).toBeFocused();
+  for (const key of ["ArrowRight", "PageDown", "l", "p"]) await page.keyboard.press(key);
+  await expect(page.getByText("Bar 0, step 1", {exact: true})).toBeVisible();
+  expect([await pressed(page, "Loop"), await pressed(page, "Sustain pedal")]).toEqual(["false", "true"]);
+
+  await page.keyboard.press("ArrowUp");  // round to the last one
+  await expect(rule(page, "every bar and new bass note")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(rules(page)).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+  await expect(button(page, "Play")).toBeVisible();
+
+  await page.keyboard.press("Enter");
+  await expect(rule(page, "with the harmony")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(rules(page)).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rule(page, "with the harmony")).toBeChecked();
+});
+
+test("the pedal's menu opens above its button inside the window, and a click elsewhere closes it", async ({page}) => {
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+    await page.setViewportSize({width, height});
+    await page.goto("./");
+    await button(page, CHANGES).click();
+    await expect(rules(page)).toHaveCount(4);
+    const menu = (await page.getByRole("menu").boundingBox())!, arrow = (await button(page, CHANGES).boundingBox())!;
+    expect([menu.x >= 0, menu.y >= 0, menu.x + menu.width <= width, menu.y + menu.height <= arrow.y]).toEqual([true, true, true, true]);
+    await page.getByRole("heading", {name: "Für Elise"}).click();
+    await expect(rules(page)).toHaveCount(0);
+  }
 });
 
 test("the voice has a row of its own, also where it rests, and stays without the piano", async ({page}) => {
   await openWithVoice(page);
-  await expect(list(page, "When the pedal changes").locator("option").first()).toHaveText("with the harmony");  // no marks
+  await button(page, CHANGES).click();
+  await expect(rules(page)).toHaveText(["with the harmony", "every bar", "every bar and new bass note"]);  // no marks
+  await page.keyboard.press("Escape");
   await expect(group(page, "Voice")).toHaveCount(0);
   await button(page, "Voice").click();
   expect(await pressed(page, "Voice")).toBe("true");

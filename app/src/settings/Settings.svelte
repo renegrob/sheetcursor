@@ -52,11 +52,6 @@
     inset: 62px var(--side) auto auto;  /* below its button */
     width: min(300px, 100vw - 2 * var(--side));
     padding: 16px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 6px 24px #0003;
   }
   #settings:popover-open { display: grid; gap: 12px; }
   label { display: grid; gap: 4px; color: var(--quiet); font-size: 14px; }

@@ -21,7 +21,7 @@ const SWITCHES: Partial<Record<string, Action>> = {
 
 /** What a key does here, or nothing if the browser needs it itself. */
 function actionOf(e: KeyboardEvent): Action | undefined {
-  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]")) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open], [role=menu]:popover-open")) return;
   const at = e.target instanceof HTMLElement ? e.target : null;
   if (at?.isContentEditable || at?.matches("input:not([type=range]), textarea")) return;
   const step = STEPS[e.key], action = step ?? SWITCHES[e.key.toLowerCase()];
