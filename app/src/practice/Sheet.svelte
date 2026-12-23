@@ -5,7 +5,12 @@
   import {phone} from "./phone.ts";
   import type {Practice} from "./practice.svelte.ts";
 
-  const {practice, ongoto}: {practice: Practice; ongoto: (page: number, x: number, y: number) => void} = $props();
+  interface Props {
+    practice: Practice;
+    ongoto: (page: number, x: number, y: number) => void;
+    onpicture: () => void;  // a page's picture has loaded or failed; on a slow connection all else waits for the first
+  }
+  const {practice, ongoto, onpicture}: Props = $props();
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -58,7 +63,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
         <div class="page" bind:this={pages[i]} style:top="{-from / (to - from) * 100}%" style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
           {#if !failed[i]}
-            <img src={picture} width={layout.width} height={layout.height} onerror={() => failed[i] = true}
+            <img src={picture} width={layout.width} height={layout.height} onload={onpicture} onerror={() => { failed[i] = true; onpicture(); }}
               alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
           {/if}
           {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}

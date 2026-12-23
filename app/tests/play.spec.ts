@@ -27,6 +27,21 @@ const watched = (page: Page) => page.evaluate(() => (window as any).watched as {
 const loudest = async (page: Page) => (await watched(page)).loudest;
 const moves = async (page: Page) => (await watched(page)).moves.length;
 
+/** How many files of the sounds were asked for until now. */
+function countSounds(page: Page) {
+  let count = 0;
+  page.on("request", request => { if (request.url().includes("/sounds/")) count++; });
+  return () => count;
+}
+
+/** The picture of the sheet comes, or fails, only when the returned function is called. */
+async function holdPicture(page: Page) {
+  let answer!: (comes: boolean) => void;
+  const answered = new Promise<boolean>(done => { answer = done; });
+  await page.route("**/page-1.jpg", async route => await answered ? route.continue() : route.abort());
+  return answer;
+}
+
 const button = (page: Page, name: string) => page.getByRole("button", {name, exact: true});
 
 test("Play moves the band in time and sounds, Pause stops it", async ({page}) => {
@@ -62,3 +77,27 @@ test("the step buttons move by one step and sound", async ({page}) => {
   await button(page, "Step back").click();
   await expect(right).toHaveText(/E5$/);
 });
+
+for (const picture of ["loaded", "failed"]) {
+  test(`the sounds are fetched only once the picture has ${picture}`, async ({page}) => {
+    const sounds = countSounds(page), answer = await holdPicture(page);
+    await page.goto("./", {waitUntil: "domcontentloaded"});
+    await expect(page.locator(".band")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(sounds()).toBe(0);
+    answer(picture === "loaded");
+    await expect.poll(sounds).toBe(28);  // 26 of the piano, the woodblock and their list
+  });
+}
+
+for (const name of ["Play", "Step forward"]) {
+  test(`"${name}" fetches the sounds without waiting for the picture`, async ({page}) => {
+    const sounds = countSounds(page), answer = await holdPicture(page);
+    await page.goto("./", {waitUntil: "domcontentloaded"});
+    await button(page, name).click();
+    await expect.poll(sounds).toBe(28);
+    answer(true);
+    await expect.poll(() => page.locator(".page img").evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
+    expect(sounds()).toBe(28);  // not once more
+  });
+}

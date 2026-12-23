@@ -180,7 +180,8 @@ export class Mixer {
 
 /** The computer's own sound. Browsers allow it only after the user pressed something, so it begins with ready(). */
 export class AudioOutput implements Output {
-  #sounds: Sounds;
+  #base: string;
+  #sounds?: Sounds;
   #context?: AudioContext;
   #mixer?: Mixer;
   #volume: [boolean, boolean] = [true, false];
@@ -189,7 +190,12 @@ export class AudioOutput implements Output {
   #shift: number | null = null;
 
   constructor(base: string) {
-    this.#sounds = loadSounds(base);
+    this.#base = base;
+  }
+
+  /** Fetches the sounds, once. ready() does it too, so this is to have them earlier. */
+  load(): Sounds {
+    return this.#sounds ??= loadSounds(this.#base);
   }
 
   now() {
@@ -200,7 +206,7 @@ export class AudioOutput implements Output {
   async ready() {
     if (!this.#context) {
       this.#context = new AudioContext();
-      this.#mixer = new Mixer(this.#context, this.#sounds);
+      this.#mixer = new Mixer(this.#context, this.load());
       this.#mixer.volume(...this.#volume);
     }
     await this.#context.resume();

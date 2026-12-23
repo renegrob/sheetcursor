@@ -22,7 +22,8 @@
 
   const {practice, settings}: {practice: Practice; settings: Settings} = $props();
 
-  const player = untrack(() => new Player(practice, new AudioOutput("sounds/")));  // the screen is for one piece
+  const output = new AudioOutput("sounds/");
+  const player = untrack(() => new Player(practice, output));  // the screen is for one piece
   const tour = untrack(() => new Tour(practice, player));
   onDestroy(() => { tour.stop(); player.close(); });
 
@@ -60,7 +61,7 @@
     </header>
     {#if !settings.welcomed}<Welcome start={() => startTour()} close={() => settings.welcomed = true} />{/if}
   </div>
-  <Sheet {practice} ongoto={goTo} />
+  <Sheet {practice} ongoto={goTo} onpicture={() => output.load()} />
   <div class="notes">
     {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
     {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
