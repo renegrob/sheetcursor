@@ -133,47 +133,88 @@ for (const language of LANGUAGES) {
   });
 }
 
-for (const [width, height] of [[679, 900], [390, 844], [844, 390]]) {
-  test(`a phone shows the current line, its octaves and the hands stacked: ${width} x ${height}`, async ({page}) => {
+/** The lines of the sheet that can be seen, and how they stand there. Every page has the same `systems`. */
+const linesShown = (page: Page) => page.evaluate(async () => {
+  const {systems}: {systems: {top: number; bottom: number}[]} = await (await fetch("pieces/fuer-elise/page-1.layout.json")).json();
+  const sheet = document.querySelector(".scroller")!.getBoundingClientRect(), band = document.querySelector(".band")!.getBoundingClientRect();
+  const lines: number[] = [], cut: number[] = [];  // counted through the piece
+  let width = 0, end = 0, lineHeight = 0;
+  for (const [i, sheetPage] of [...document.querySelectorAll(".page")].entries()) {
+    if (!sheetPage.checkVisibility()) continue;
+    const box = sheetPage.getBoundingClientRect(), view = sheetPage.closest(".view")!.getBoundingClientRect();
+    width = box.width;
+    end = view.bottom;
+    lineHeight = (systems[0].bottom - systems[0].top) * box.height;
+    const top = Math.max(view.top, sheet.top) - 0.5, bottom = Math.min(view.bottom, sheet.bottom) + 0.5;
+    systems.forEach((system, line) => {
+      const from = box.top + system.top * box.height, to = box.top + system.bottom * box.height;
+      if (from >= top && to <= bottom) lines.push(i * systems.length + line);
+      else if (to > top + 1 && from < bottom - 1) cut.push(i * systems.length + line);
+    });
+  }
+  return {lines, cut, width, spare: (sheet.bottom - end) / lineHeight, bandAt: (band.top - sheet.top) / lineHeight};
+});
+
+for (const [width, height, most] of [[679, 900, 3], [390, 844, 4], [320, 568, 2], [844, 390, 1]]) {
+  test(`a phone shows the current line and the next ones that fit, its octaves and the hands stacked: ${width} x ${height}`, async ({page}) => {
     await severalPages(page);
     await open(page, [width, height]);
-    const {systems} = await page.evaluate(() => fetch("pieces/fuer-elise/page-1.layout.json").then(response => response.json()));
-    /** The part of the picture that can be seen, as fractions of its height, and how wide it is. */
-    const shown = () => page.evaluate(() => {
-      const visible = [...document.querySelectorAll(".page")].filter(page => page.checkVisibility());
-      const box = visible[0].getBoundingClientRect(), view = visible[0].closest(".view")!.getBoundingClientRect();
-      const sheet = document.querySelector(".scroller")!.getBoundingClientRect();
-      const band = document.querySelector(".band")!.getBoundingClientRect();
-      return {pages: visible.length, width: box.width, top: (view.top - box.top) / box.height, bottom: (view.bottom - box.top) / box.height,
-        band: band.top >= sheet.top - 1 && band.bottom <= sheet.bottom + 1};
-    });
-    const keys = () => page.locator(".key").count();
     const right = (await page.locator("[data-row='R'].row").boundingBox())!, left = (await page.locator("[data-row='L'].row").boundingBox())!;
     expect([right.x, right.y + right.height <= left.y]).toEqual([left.x, true]);
 
-    const octaves = new Set<number>();
-    for (const line of [0, 1, 2, 3, 4]) {
-      const at = await shown(), system = systems[line % 4];
-      expect(at).toMatchObject({pages: 1, width, band: true});
-      expect([at.top <= system.top, at.bottom >= system.bottom]).toEqual([true, true]);
-      if (line % 4) expect(at.top).toBeGreaterThan(systems[line % 4 - 1].bottom);
-      if (line % 4 < 3) expect(at.bottom).toBeLessThan(systems[line % 4 + 1].top);
-      octaves.add(await keys());
+    const octaves = new Set<number>(), counts = new Set<number>();
+    for (let current = 0; current < 12; current++) {
+      const {lines, cut, bandAt, spare, ...at} = await linesShown(page);
+      expect([at.width, cut]).toEqual([width, []]);
+      expect(lines).toEqual(lines.map((_, i) => current + i));  // the current one is the first
+      expect(bandAt).toBeLessThan(0.3);
+      if (current + lines.length < 12) expect(spare).toBeLessThan(1.45);  // no room for another one
+      counts.add(lines.length);
+      octaves.add(await page.locator(".key").count());
+      if (current === 11) break;
       const lit = page.locator(".key.struck");
-      for (let steps = 0; steps < 60 && Math.abs((await shown()).top - at.top) < 0.001; steps++) {
+      for (let steps = 0; steps < 60 && (await linesShown(page)).lines[0] === current; steps++) {
         await page.keyboard.press("ArrowRight");
-        const names = await page.locator(".row .note.struck").count();
-        expect(await lit.count()).toBe(names);  // no note is off the keyboard
+        expect(await lit.count()).toBe(await page.locator(".row .note.struck").count());  // no note is off the keyboard
       }
     }
+    expect(Math.max(...counts)).toBe(most);
+    expect(Math.min(...counts)).toBe(1);  // at the end nothing follows
     expect(octaves.size).toBeGreaterThan(1);
     expect(Math.min(...octaves)).toBeLessThan(61);
+  });
+}
 
-    // a tap goes to the place under the finger
-    const view = (await page.locator(".view:visible").boundingBox())!, before = await shown();
-    await page.locator(".view:visible").click({position: {x: view.width * 0.9, y: view.height / 2}});
-    expect((await shown()).top).toBeCloseTo(before.top);
-    expect(await page.locator(".band").evaluate(band => parseFloat(band.style.left))).toBeGreaterThan(75);
+test("on a phone a tap goes to the place under the finger, also on a following line", async ({page}) => {
+  await open(page, [390, 844]);
+  const tap = async (line: number) => {
+    const {top, height} = await page.locator(".scroller").evaluate(sheet => ({top: sheet.getBoundingClientRect().top, height: sheet.querySelector(".band")!.getBoundingClientRect().height}));
+    await page.mouse.click(390 * 0.9, top + height * (line * 1.39 + 0.7));
+    return {line: (await linesShown(page)).lines[0], x: await page.locator(".band").evaluate(band => parseFloat(band.style.left))};
+  };
+  const near = await tap(0);
+  expect([near.line, near.x > 75]).toEqual([0, true]);
+  const next = await tap(1);
+  expect([next.line, next.x > 75]).toEqual([1, true]);
+});
+
+for (const [motion, moves] of [["reduce", false], ["no-preference", true]] as const) {
+  test(`on a phone the next line moves to the top, with motion ${motion}`, async ({page}) => {
+    await page.emulateMedia({reducedMotion: motion});
+    await open(page, [390, 844]);
+    await page.evaluate(() => {
+      const tops: number[] = Object.assign(window, {tops: []}).tops;
+      const look = () => {
+        tops.push(document.querySelector(".band")!.getBoundingClientRect().top);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const top = await page.locator(".band").evaluate(band => band.getBoundingClientRect().top);
+    for (let i = 0; i < 60 && (await linesShown(page)).lines[0] !== 1; i++) await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator(".band").evaluate(band => band.getBoundingClientRect().top)).toBeLessThan(top + 5);
+    const between = await page.evaluate(top => (window as unknown as {tops: number[]}).tops.filter(at => at > top + 10).length, top);
+    expect(between > 2).toBe(moves);
   });
 }
 

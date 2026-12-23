@@ -1,33 +1,38 @@
-<!-- The pages of the piece with a band where you are; on a phone only the current line. A tap goes to that place. -->
+<!-- The pages of the piece with a band where you are; on a phone the current line and the next ones. A tap goes to that place. -->
 <script lang="ts">
-  import type {Layout} from "../score/types.ts";
   import {t} from "../text/i18n.svelte.ts";
+  import {linesFrom, type Shown} from "./lines.ts";
   import {phone} from "./phone.ts";
   import type {Practice} from "./practice.svelte.ts";
 
   const {practice, ongoto}: {practice: Practice; ongoto: (page: number, x: number, y: number) => void} = $props();
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
-  const AROUND = 0.03;  // of the page: shown above and below the line where it stands alone, if there is room
-  let scroller: HTMLElement;
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let scroller: HTMLElement, stack: HTMLElement;
   let width = $state(0), height = $state(0);  // of the scroller
   const pages: HTMLElement[] = $state([]);
   const failed: boolean[] = $state([]);  // the pages without their picture
 
   const step = $derived(practice.step), line = $derived(practice.line);
 
-  /** The part of a page that is shown, from top to bottom: the current line with half the space to its neighbours, or all. */
-  function partOf({systems}: Layout) {
-    if (!phone.current || !line) return {top: 0, bottom: 1};
-    const {top, bottom} = line;
-    const above = Math.max(0, ...systems.filter(other => other.top < top).map(other => other.bottom));
-    const below = Math.min(1, ...systems.filter(other => other.top > top).map(other => other.top));
-    return {top: top - Math.min(Math.max(top - above, 0) / 2, AROUND), bottom: bottom + Math.min(Math.max(below - bottom, 0) / 2, AROUND)};
-  }
+  // on a phone: the current line at the top, and the next ones that fit
+  const shown = $derived(phone.current && line ? linesFrom(practice.piece.pages.map(page => page.layout), line, width, height) : null);
+  const fits = $derived(!!shown && shown.height <= height);
+  /** What is shown of a page, if anything. */
+  const partOf = (page: number) => shown ? shown.parts.find(part => part.page === page) : {top: 0, bottom: 1};
+
+  // when a line below becomes the current one, it moves up from where it stood
+  let before: Shown | null = null;
+  $effect(() => {
+    const from = before?.lines.find(old => old.page === line?.page && old.top === line.top)?.y;
+    before = shown;
+    if (from && !calm()) stack.animate([{transform: `translateY(${from}px)`}, {transform: "none"}], {duration: 300, easing: "ease-out"});
+  });
 
   // scrolls when the current line isn't fully visible, also after the size has changed
   $effect(() => {
-    if (!step || !line || !width || !height) return;
+    if (!step || !line || !width || !height || fits) return;
     const page = pages[line.page].getBoundingClientRect();
     const start = page.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const top = start + line.top * page.height, bottom = start + line.bottom * page.height;
@@ -35,8 +40,7 @@
     if (top >= scroller.scrollTop && bottom <= scroller.scrollTop + height - Math.min(BELOW, spare)) return;
     const seen = Math.min(bottom, scroller.scrollTop + height) - Math.max(top, scroller.scrollTop);
     if (!spare && seen > height / 2) return;  // too high to be seen as a whole, so the user chooses the part
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scroller.scrollTo({top: top - Math.min(ABOVE, spare), behavior: calm ? "auto" : "smooth"});
+    scroller.scrollTo({top: top - Math.min(ABOVE, spare), behavior: calm() ? "auto" : "smooth"});
   });
 
   function goTo(event: MouseEvent, page: number) {
@@ -45,27 +49,30 @@
   }
 </script>
 
-<div class="scroller" bind:this={scroller} bind:clientWidth={width} bind:clientHeight={height}>
-  {#each practice.piece.pages as {picture, layout}, i}
-    {const {top: from, bottom: to} = $derived(partOf(layout))}
-    <div class="view" hidden={phone.current && !!line && line.page !== i} style:aspect-ratio="{layout.width} / {layout.height * (to - from)}">
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
-      <div class="page" bind:this={pages[i]} style:top="{-from / (to - from) * 100}%" style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
-        {#if !failed[i]}
-          <img src={picture} width={layout.width} height={layout.height} onerror={() => failed[i] = true}
-            alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
-        {/if}
-        {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}
-          <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
-            style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
-        {/each}
-        {#if step && line?.page === i}
-          <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
-        {/if}
+<div class={["scroller", fits && "fits"]} bind:this={scroller} bind:clientWidth={width} bind:clientHeight={height}>
+  <div bind:this={stack}>
+    {#each practice.piece.pages as {picture, layout}, i}
+      {const part = $derived(partOf(i))}
+      {const {top: from, bottom: to} = $derived(part ?? {top: 0, bottom: 1})}
+      <div class="view" hidden={!part} style:aspect-ratio="{layout.width} / {layout.height * (to - from)}">
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
+        <div class="page" bind:this={pages[i]} style:top="{-from / (to - from) * 100}%" style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
+          {#if !failed[i]}
+            <img src={picture} width={layout.width} height={layout.height} onerror={() => failed[i] = true}
+              alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
+          {/if}
+          {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}
+            <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
+              style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
+          {/each}
+          {#if step && line?.page === i}
+            <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
+          {/if}
+        </div>
+        {#if failed[i]}<p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: i + 1})}</p>{/if}
       </div>
-      {#if failed[i]}<p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: i + 1})}</p>{/if}
-    </div>
-  {/each}
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -90,11 +97,9 @@
   }
 
   @media (width < 680px), (height < 500px) {
-    .scroller { display: flex; flex-direction: column; padding: 0; }
-    .scroller::before { content: ""; flex: 2; }  /* of the free space more above the line, so that it is close to the names */
-    .scroller::after { content: ""; flex: 1; }
-    .view { flex: none; width: 100%; max-width: none; margin: 0; }
-    .view[hidden] { display: none; }
+    .scroller { padding: 0; }
+    .fits { overflow: hidden; }
+    .view, .view + .view { max-width: none; margin: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .band { transition: none; }
