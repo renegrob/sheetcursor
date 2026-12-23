@@ -13,11 +13,19 @@ export function playingOrder(bars: Bar[]): number[] {
     if (pass > 1 && endings.length && !endings.includes(pass)) continue;
     order.push(i);
     if (!repeatEnd) continue;
-    // an ending for the times 1 and 2 goes back twice
-    if (pass < Math.max(repeatEnd, endings.length + 1)) {
+    // An ending for the times 1 and 2 goes back twice; also as often as a later ending asks for.
+    if (pass < Math.max(repeatEnd, endings.length + 1) || endings.length && comesLater(bars, i, pass + 1)) {
       pass++;
       i = back - 1;
     } else if (!endings.length) [back, pass] = [i + 1, 1];
   }
   return order;
+}
+
+/** Whether one of the endings that follow is for this time through. */
+function comesLater(bars: Bar[], from: number, pass: number) {
+  for (let i = from + 1; i < bars.length && bars[i].endings.length && !bars[i].repeatStart; i++) {
+    if (bars[i].endings.includes(pass)) return true;
+  }
+  return false;
 }

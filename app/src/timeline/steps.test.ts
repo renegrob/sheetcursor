@@ -44,13 +44,33 @@ test("a note still sounding is held", () => {
   expect(steps.map(s => [names(s.struck), names(s.held)])).toEqual([[["C3", "E4"], []], [["G4"], ["C3"]]]);
 });
 
+const grace = (at: number, pitch: string, in_ = 0) => note(in_, at, 0, pitch, "R", {graceTo: at * TICKS});
+
 test("a grace note comes with its main note, also over a bar line, and adds no step", () => {
-  const grace = (at: number, pitch: string) => note(0, at, 0, pitch, "R", {graceTo: at * TICKS});
   const t = joinPages([page([bar(), bar()], [
     note(0, 0, 1, "E4"), grace(1, "F4"), note(0, 1, 3, "G4"), grace(4, "A4"), note(1, 0, 4, "B4"),
   ])]);
   expect(stepsOf(t, "printed", ["R"]).map(s => [names(s.struck), names(s.grace)])).toEqual(
     [[["E4"], []], [["G4"], ["F4"]], [["B4"], ["A4"]]]);
+});
+
+test("a grace note at a bar's end comes with the next bar's first step, also after a rest there", () => {
+  const t = joinPages([page([bar(), bar()], [note(0, 0, 4, "C3", "L"), grace(4, "A4"), note(1, 1, 3, "B4")])]);
+  expect(stepsOf(t, "printed", ["R", "L"]).map(s => names(s.grace))).toEqual([[], ["A4"]]);
+});
+
+test("a grace note at a bar's end is not carried over a jump", () => {
+  // A | ending 1 :| ending 2, and the grace note closes ending 1
+  const t = joinPages([page([bar(), bar(4, {endings: [1], repeatEnd: 2}), bar(4, {endings: [2]})],
+    [note(0, 0, 4), note(1, 0, 4, "D4"), grace(4, "A4", 1), note(2, 1, 1, "E4")])]);
+  const graces = (order: Order) => stepsOf(t, order, ["R"]).map(s => names(s.grace));
+  expect(graces("printed")).toEqual([[], [], ["A4"]]);
+  expect(graces("repeats")).toEqual([[], [], [], []]);
+});
+
+test("the order of the notes doesn't matter", () => {
+  const t = joinPages([page([bar()], [note(0, 0, 1, "C4"), note(0, 1, 1, "D4")])]);
+  expect(stepsOf({...t, notes: t.notes.toReversed()}, "printed", ["R"]).map(s => names(s.struck))).toEqual([["C4"], ["D4"]]);
 });
 
 describe("with repeats", () => {

@@ -7,22 +7,28 @@ export interface Step { at: number; bar: number; pass: number; from: number; str
 // at: time in the chosen order; from: time as printed; pass: how often this bar came before
 
 export function stepsOf(t: Timeline, order: Order, rows: Row[]): Step[] {
-  const inBar = t.bars.map((): TimedNote[] => []), graces: TimedNote[] = [];
+  const perBar = () => t.bars.map((): TimedNote[] => []);
+  const inBar = perBar(), graces = perBar(), late = perBar();  // late: grace notes at a bar's end, which lead into the next one
   for (const note of t.notes) {
-    if (rows.includes(note.row)) (note.graceTo === undefined ? inBar[note.bar] : graces).push(note);
+    if (!rows.includes(note.row)) continue;
+    const {start, length} = t.bars[note.bar];
+    const list = note.graceTo === undefined ? inBar : note.start < start + length ? graces : late;
+    list[note.bar].push(note);
   }
 
   const steps: Step[] = [], passes = t.bars.map(() => 0);
   let at = 0, previous = -1, sounding: TimedNote[] = [];
   for (const index of order === "repeats" ? t.repeated : t.bars.keys()) {
-    if (index !== previous + 1) sounding = [];  // after a jump nothing is held on
+    const onward = index === previous + 1;
+    if (!onward) sounding = [];  // after a jump nothing is held on
+    let before = onward ? late[previous] ?? [] : [];
     previous = index;
     const bar = t.bars[index], pass = passes[index]++;
-    for (const from of new Set(inBar[index].map(n => n.start))) {
+    for (const from of [...new Set(inBar[index].map(n => n.start))].sort((a, b) => a - b)) {
       const struck = inBar[index].filter(n => n.start === from);
       sounding = sounding.filter(n => n.end > from);
-      // by time in the piece: a grace note at the end of a bar leads to the next one
-      const grace = graces.filter(n => n.start === from);
+      const grace = [...before, ...graces[index].filter(n => n.start === from)];
+      before = [];
       steps.push({at: at + from - bar.start, bar: index, pass, from, struck, held: sounding, grace, x: struck[0].x!});
       sounding = [...sounding, ...struck];
     }

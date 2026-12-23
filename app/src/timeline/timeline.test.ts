@@ -43,6 +43,14 @@ test("a tie end that fits no start is a normal note", () => {
   expect(t.notes.map(n => n.end / TICKS)).toEqual([1, 2, 2, 3]);
 });
 
+test("voices that share a pitch are each tied on", () => {
+  const ends = (...notes: Parameters<typeof page>[1] & {}) => joinPages([page([bar(), bar()], notes)]).notes.map(n => n.end / TICKS);
+  expect(ends(note(0, 0, 4, "C4", "R", start), note(0, 0, 4, "C4", "R", start),
+    note(1, 0, 4, "C4", "R", stop), note(1, 0, 4, "C4", "R", stop))).toEqual([8, 8]);
+  expect(ends(note(0, 0, 1, "C4", "R", start), note(0, 0, 4, "C4", "R", start),
+    note(0, 1, 1, "C4", "R", stop), note(1, 0, 4, "C4", "R", stop))).toEqual([2, 8]);
+});
+
 test("pedal marks become spans", () => {
   const mark = (bar: number, at: number, down: boolean) => ({bar, at: at * TICKS, down});
   const t = joinPages([
@@ -51,4 +59,5 @@ test("pedal marks become spans", () => {
   ]);
   expect(t.pedal!.map(([from, to]) => [from / TICKS, to / TICKS])).toEqual([[1, 2], [2, 5], [7, 8]]);
   expect(joinPages([page([bar()])]).pedal).toBeNull();
+  expect(joinPages([page([bar()], [], [mark(0, 1, false)])]).pedal).toBeNull();  // only a lifting: no marks
 });

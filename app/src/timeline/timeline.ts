@@ -11,7 +11,7 @@ interface Mark { time: number; down: boolean }
 
 export function joinPages(pages: PageScore[]): Timeline {
   const bars: TimedBar[] = [], notes: TimedNote[] = [], printed: Bar[] = [], marks: Mark[] = [];
-  const tied = new Map<string, TimedNote>();  // by row and pitch: the note that is tied on
+  const tied = new Map<string, TimedNote[]>();  // by row and pitch: the notes that are tied on; voices may share a pitch
   let meter: Meter = {beats: 4, beatType: 4}, start = 0, number = 1;
   pages.forEach((page, p) => {
     const first = bars.length;
@@ -26,21 +26,24 @@ export function joinPages(pages: PageScore[]): Timeline {
     for (const note of page.notes) join(note, first + note.bar);
     for (const mark of page.pedal) marks.push({time: bars[first + mark.bar].start + mark.at, down: mark.down});
   });
-  return {bars, notes, pedal: marks.length ? spans(marks, start) : null, repeated: playingOrder(printed)};
+  const pedal = spans(marks, start);
+  return {bars, notes, pedal: pedal.length ? pedal : null, repeated: playingOrder(printed)};
 
   /** A note that is tied to the one before makes that one longer. */
   function join(note: Note, bar: number) {
     const from = bars[bar].start + note.at, end = from + note.length, key = `${note.row} ${midi(note)}`;
-    const before = tied.get(key);
-    if (note.tieStop && before?.end === from) {
+    const open = tied.get(key) ?? [];
+    const found = note.tieStop ? open.findIndex(n => n.end === from) : -1;
+    if (found >= 0) {
+      const before = open[found];
       before.end = end;
       before.length = end - before.start;
-      if (!note.tieStart) tied.delete(key);
+      if (!note.tieStart) open.splice(found, 1);
       return;
     }
     const timed = {...note, id: notes.length, bar, start: from, end, struck: true};
     notes.push(timed);
-    if (note.tieStart && note.graceTo === undefined) tied.set(key, timed);
+    if (note.tieStart && note.graceTo === undefined) tied.set(key, [...open, timed]);
   }
 }
 

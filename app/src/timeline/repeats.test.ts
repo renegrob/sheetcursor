@@ -24,6 +24,14 @@ test("one ending for two passes, then a third", () => {
   expect(order(A, endingAndBack(1, 2), ending(3))).toBe("0 1 0 1 0 2");
 });
 
+test("separate first, second and third endings", () => {
+  expect(order(A, endingAndBack(1), endingAndBack(2), ending(3), A)).toBe("0 1 0 2 0 3 4");
+});
+
+test("an ending that closes a repeat but has no later one goes back only once", () => {
+  expect(order(A, endingAndBack(1), A)).toBe("0 1 0 2");
+});
+
 test("three times", () => {
   expect(order(A, {repeatEnd: 3})).toBe("0 1 0 1 0 1");
 });
