@@ -239,10 +239,14 @@ The keyboard keeps its proportions: a white key is at most 1/4.5 as wide as it i
 below the sheet at about the same width, and the note rows line up with it. Where a name is too wide for a black key,
 the sharp or flat goes below it.
 
-On a phone (narrower than 680 pixels or lower than 500), the sheet shows the current line at the top, as wide as the
-window, and below it as many of the next lines as fit as a whole, so that one can read ahead. The yellow band stands only in
-the current line. The keyboard shows only the octaves of that line **(proposal)**. When it is held sideways, the names stand beside the keyboard.
+On a phone (narrower than 680 pixels or lower than 500), the sheet is as wide as the window, without the pages' margins
+above and below the music. The current line moves to the top, with the next lines below it, so that one can read ahead; only
+the last lines may stand lower. All other lines are there too: a finger scrolls to them, and a tap goes there.
+The yellow band stands only in the current line. The keyboard shows only the octaves of that line **(proposal)**. When it is held sideways, the names stand beside the keyboard.
 A key shows its name only where it fits.
+
+Scrolling by hand is respected on every screen. While the music plays, the sheet follows it again 5 seconds after the last
+scroll; while it is stopped, at the next step. Play, a tap on the sheet and turning the phone bring the current line back at once.
 
 ### Help and the tour
 

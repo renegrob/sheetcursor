@@ -61,7 +61,7 @@
     </header>
     {#if !settings.welcomed}<Welcome start={() => startTour()} close={() => settings.welcomed = true} />{/if}
   </div>
-  <Sheet {practice} ongoto={goTo} onpicture={() => output.load()} />
+  <Sheet {practice} {player} ongoto={goTo} onpicture={() => output.load()} />
   <div class="notes">
     {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
     {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}

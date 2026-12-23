@@ -156,53 +156,53 @@ for (const voice of [false, true]) {
   }
 }
 
-/** The lines of the sheet that can be seen, and how they stand there. Every page has the same `systems`. */
+/** The lines of the sheet that can be seen, which one has the band, and how they stand there. Every page has the same `systems`. */
 const linesShown = (page: Page) => page.evaluate(async () => {
   const {systems}: {systems: {top: number; bottom: number}[]} = await (await fetch("pieces/fuer-elise/page-1.layout.json")).json();
   const sheet = document.querySelector(".scroller")!.getBoundingClientRect(), band = document.querySelector(".band")!.getBoundingClientRect();
   const lines: number[] = [], cut: number[] = [];  // counted through the piece
-  let width = 0, end = 0, lineHeight = 0;
+  let width = 0, lineHeight = 0, current = -1;
   for (const [i, sheetPage] of [...document.querySelectorAll(".page")].entries()) {
-    if (!sheetPage.checkVisibility()) continue;
     const box = sheetPage.getBoundingClientRect(), view = sheetPage.closest(".view")!.getBoundingClientRect();
     width = box.width;
-    end = view.bottom;
     lineHeight = (systems[0].bottom - systems[0].top) * box.height;
     const top = Math.max(view.top, sheet.top) - 0.5, bottom = Math.min(view.bottom, sheet.bottom) + 0.5;
     systems.forEach((system, line) => {
       const from = box.top + system.top * box.height, to = box.top + system.bottom * box.height;
+      if (Math.abs(from - band.top) < 1) current = i * systems.length + line;
       if (from >= top && to <= bottom) lines.push(i * systems.length + line);
       else if (to > top + 1 && from < bottom - 1) cut.push(i * systems.length + line);
     });
   }
-  return {lines, cut, width, spare: (sheet.bottom - end) / lineHeight, bandAt: (band.top - sheet.top) / lineHeight};
+  const {scrollTop, scrollHeight, clientHeight} = document.querySelector(".scroller")!;
+  return {lines, cut, current, width, bandAt: (band.top - sheet.top) / lineHeight, atEnd: scrollTop + clientHeight > scrollHeight - 1};
 });
 
-for (const [width, height, most] of [[679, 900, 3], [390, 844, 4], [320, 568, 2], [844, 390, 1]]) {
-  test(`a phone shows the current line and the next ones that fit, its octaves and the hands stacked: ${width} x ${height}`, async ({page}) => {
+for (const [width, height, most] of [[679, 900, 3], [390, 844, 4], [320, 568, 3], [844, 390, 1]]) {
+  test(`a phone shows the current line at the top and the next ones below it, its octaves and the hands stacked: ${width} x ${height}`, async ({page}) => {
     await severalPages(page);
     await open(page, [width, height]);
     const right = (await page.locator("[data-row='R'].row").boundingBox())!, left = (await page.locator("[data-row='L'].row").boundingBox())!;
     expect([right.x, right.y + right.height <= left.y]).toEqual([left.x, true]);
 
     const octaves = new Set<number>(), counts = new Set<number>();
-    for (let current = 0; current < 12; current++) {
-      const {lines, cut, bandAt, spare, ...at} = await linesShown(page);
-      expect([at.width, cut]).toEqual([width, []]);
-      expect(lines).toEqual(lines.map((_, i) => current + i));  // the current one is the first
-      expect(bandAt).toBeLessThan(0.3);
-      if (current + lines.length < 12) expect(spare).toBeLessThan(1.45);  // no room for another one
-      counts.add(lines.length);
+    for (let line = 0; line < 12; line++) {
+      const {lines, cut, current, bandAt, atEnd, ...at} = await linesShown(page);
+      expect([at.width, current, lines.includes(line)]).toEqual([width, line, true]);
+      if (!atEnd) {  // nothing is left of the line before
+        expect([lines[0], cut.filter(other => other < line)]).toEqual([line, []]);
+        expect(bandAt).toBeLessThan(0.3);
+        counts.add(lines.length);
+      }
       octaves.add(await page.locator(".key").count());
-      if (current === 11) break;
+      if (line === 11) break;
       const lit = page.locator(".key.struck");
-      for (let steps = 0; steps < 60 && (await linesShown(page)).lines[0] === current; steps++) {
+      for (let steps = 0; steps < 60 && (await linesShown(page)).current === line; steps++) {
         await page.keyboard.press("ArrowRight");
         expect(await lit.count()).toBe(await page.locator(".row .note.struck").count());  // no note is off the keyboard
       }
     }
     expect(Math.max(...counts)).toBe(most);
-    expect(Math.min(...counts)).toBe(1);  // at the end nothing follows
     expect(octaves.size).toBeGreaterThan(1);
     expect(Math.min(...octaves)).toBeLessThan(61);
   });
@@ -213,7 +213,7 @@ test("on a phone a tap goes to the place under the finger, also on a following l
   const tap = async (line: number) => {
     const {top, height} = await page.locator(".scroller").evaluate(sheet => ({top: sheet.getBoundingClientRect().top, height: sheet.querySelector(".band")!.getBoundingClientRect().height}));
     await page.mouse.click(390 * 0.9, top + height * (line * 1.39 + 0.7));
-    return {line: (await linesShown(page)).lines[0], x: await page.locator(".band").evaluate(band => parseFloat(band.style.left))};
+    return {line: (await linesShown(page)).current, x: await page.locator(".band").evaluate(band => parseFloat(band.style.left))};
   };
   const near = await tap(0);
   expect([near.line, near.x > 75]).toEqual([0, true]);
@@ -224,6 +224,7 @@ test("on a phone a tap goes to the place under the finger, also on a following l
 for (const [motion, moves] of [["reduce", false], ["no-preference", true]] as const) {
   test(`on a phone the next line moves to the top, with motion ${motion}`, async ({page}) => {
     await page.emulateMedia({reducedMotion: motion});
+    await severalPages(page);
     await open(page, [390, 844]);
     await page.evaluate(() => {
       const tops: number[] = Object.assign(window, {tops: []}).tops;
@@ -234,7 +235,7 @@ for (const [motion, moves] of [["reduce", false], ["no-preference", true]] as co
       look();
     });
     const top = await page.locator(".band").evaluate(band => band.getBoundingClientRect().top);
-    for (let i = 0; i < 60 && (await linesShown(page)).lines[0] !== 1; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 60 && (await linesShown(page)).current !== 1; i++) await page.keyboard.press("ArrowRight");
     await expect.poll(() => page.locator(".band").evaluate(band => band.getBoundingClientRect().top)).toBeLessThan(top + 5);
     const between = await page.evaluate(top => (window as unknown as {tops: number[]}).tops.filter(at => at > top + 10).length, top);
     expect(between > 2).toBe(moves);
@@ -260,11 +261,137 @@ test("after a resize or rotation the current line is scrolled back into view", a
 test("a line too high for the window can be scrolled, and stepping along it leaves it there", async ({page}) => {
   await open(page, [844, 390], {welcomed: false});  // the welcome line takes the room
   const scrolled = () => page.locator(".scroller").evaluate(sheet => sheet.scrollTop);
-  await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, sheet.scrollHeight));
-  const lowest = await scrolled();
-  expect(lowest).toBeGreaterThan(30);
+  await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, 50));
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-  expect(await scrolled()).toBe(lowest);
+  expect(await scrolled()).toBe(50);
+});
+
+const scrolledTo = (page: Page) => page.locator(".scroller").evaluate(sheet => sheet.scrollTop);
+const place = (page: Page) => page.locator(".place").textContent();
+const play = (page: Page) => page.getByRole("button", {name: "Play", exact: true});
+
+/** Waits until the band has moved on. */
+async function playsOn(page: Page, steps = 3) {
+  for (let i = 0; i < steps; i++) {
+    const before = await place(page);
+    await expect.poll(() => place(page)).not.toBe(before);
+  }
+}
+
+test.describe("scrolling with a finger", () => {
+  test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+
+  /** Moves the sheet by a real touch: down, to what is before, with a positive distance. */
+  async function swipe(page: Page, distance: number) {
+    const {x, y, width, height} = (await page.locator(".scroller").boundingBox())!, before = await scrolledTo(page);
+    const devtools = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", moved?: number) => devtools.send("Input.dispatchTouchEvent",
+      {type, touchPoints: moved === undefined ? [] : [{x: x + width / 2, y: y + (height - distance) / 2 + moved}]});
+    await touch("touchStart", 0);
+    for (let i = 1; i <= 8; i++) await touch("touchMove", distance * i / 8);
+    await page.waitForTimeout(100);  // held still, so that the sheet doesn't glide on
+    await touch("touchEnd");
+    await devtools.detach();
+    expect((before - await scrolledTo(page)) / distance).toBeGreaterThan(0.5);
+  }
+
+  /** Taps the middle of a line that can be seen, counted through the piece. */
+  async function tapLine(page: Page, line: number, x = 0.5) {
+    const at = await page.evaluate(async line => {
+      const {systems} = await (await fetch("pieces/fuer-elise/page-1.layout.json")).json(), {top, bottom} = systems[line % systems.length];
+      const box = document.querySelectorAll(".page")[Math.floor(line / systems.length)].getBoundingClientRect();
+      return {width: box.width, y: box.top + (top + bottom) / 2 * box.height};
+    }, line);
+    await page.touchscreen.tap(at.width * x, at.y);
+  }
+
+  /** On the first line of the second page. */
+  async function openFurtherOn(page: Page) {
+    await page.clock.install();
+    await severalPages(page);
+    await open(page, [390, 844]);
+    for (let i = 0; i < 131; i++) await page.keyboard.press("ArrowRight");
+    expect(await linesShown(page)).toMatchObject({current: 4, lines: [4, 5, 6, 7]});
+  }
+
+  const atTop = (page: Page, line: number) => expect.poll(async () => {
+    const {current, lines} = await linesShown(page);
+    return [current, lines[0]];
+  }, {timeout: 4000}).toEqual([line, line]);  // sooner than after a scroll by hand
+
+  test("earlier lines can be reached and tapped, and until then the sheet stays where it was moved", async ({page}) => {
+    await openFurtherOn(page);
+    const before = await place(page);
+    await swipe(page, 300);
+    const there = await scrolledTo(page);
+    expect(await place(page)).toBe(before);  // that was no tap
+    await page.getByRole("button", {name: "Piano", exact: true}).tap();
+    await expect(page.locator(".keys")).toHaveCount(0);
+    await page.keyboard.press("l");
+    await expect(page.locator(".loop-bar")).toHaveCount(2);
+    expect(await scrolledTo(page)).toBe(there);
+    await page.keyboard.press("l");
+    await page.keyboard.press("ArrowRight");
+    await atTop(page, 4);
+
+    await swipe(page, 300);
+    await tapLine(page, 2);
+    await atTop(page, 2);
+    const rest = await scrolledTo(page);
+    await swipe(page, 60);
+    await tapLine(page, 2);  // the same place again
+    await expect.poll(() => scrolledTo(page)).toBe(rest);
+    await swipe(page, 60);
+    await play(page).tap();
+    await expect.poll(() => scrolledTo(page)).toBe(rest);
+    expect(await page.evaluate(() => [scrollY, getComputedStyle(document.querySelector(".scroller")!).overscrollBehaviorY])).toEqual([0, "contain"]);
+  });
+
+  test("while it plays the sheet stays where the finger moved it, and follows 5 seconds later or after a tap", async ({page}) => {
+    await openFurtherOn(page);
+    await play(page).tap();
+    await swipe(page, 300);
+    const there = await scrolledTo(page);
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBe(there);
+    await page.clock.fastForward(5000);
+    await expect.poll(async () => (await linesShown(page)).lines[0]).toBeGreaterThanOrEqual(4);
+
+    await swipe(page, 300);
+    await tapLine(page, 2, 0.88);  // in the last bar of the line
+    await atTop(page, 2);
+    await atTop(page, 3);  // the app's own scrolling doesn't keep it from following
+  });
+});
+
+for (const [how, scroll] of [
+  ["the wheel", async page => { await page.mouse.move(700, 300); await page.mouse.wheel(0, 5000); }],
+  ["the keyboard", async page => { await page.locator(".scroller").focus(); await page.keyboard.press("End"); }],
+] as [string, (page: Page) => Promise<void>][]) {
+  test(`on a wide screen too, playing leaves the sheet for 5 seconds where it was moved with ${how}`, async ({page}) => {
+    await page.clock.install();
+    await severalPages(page);
+    await open(page, [1440, 900]);
+    await play(page).click();
+    await playsOn(page, 1);
+    await page.locator(".scroller").evaluate(sheet => { sheet.tabIndex = -1; });  // to be focused by the test
+    await scroll(page);
+    await expect.poll(() => scrolledTo(page)).toBeGreaterThan(1500);
+    const there = await scrolledTo(page);
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBeGreaterThanOrEqual(there);
+    await page.clock.fastForward(5000);
+    await expect(page.locator(".band")).toBeInViewport({ratio: 1});
+  });
+}
+
+test("on a phone the message about a page without its picture stays in view along its lines", async ({page}) => {
+  await severalPages(page);
+  await page.route(`${FILES}/page-2.jpg`, route => route.abort());
+  await open(page, [390, 844]);
+  for (let i = 0; i < 220; i++) await page.keyboard.press("ArrowRight");
+  expect((await linesShown(page)).lines[0]).toBe(6);  // the third of the second page
+  await expect(page.getByRole("alert")).toBeInViewport({ratio: 1});
 });
 
 test("names stand on lit keys only where they fit", async ({page}) => {

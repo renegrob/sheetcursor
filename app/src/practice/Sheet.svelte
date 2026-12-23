@@ -1,89 +1,124 @@
-<!-- The pages of the piece with a band where you are; on a phone the current line and the next ones. A tap goes to that place. -->
+<!-- The pages of the piece with a band where you are, also scrolled by hand; on a phone the current line stands at the top. A tap goes to that place. -->
 <script lang="ts">
+  import {untrack} from "svelte";
+  import type {Player} from "../player/player.svelte.ts";
+  import type {Layout} from "../score/types.ts";
   import {t} from "../text/i18n.svelte.ts";
-  import {linesFrom, type Shown} from "./lines.ts";
   import {phone} from "./phone.ts";
   import type {Practice} from "./practice.svelte.ts";
 
   interface Props {
     practice: Practice;
+    player: Player;
     ongoto: (page: number, x: number, y: number) => void;
     onpicture: () => void;  // a page's picture has loaded or failed; on a slow connection all else waits for the first
   }
-  const {practice, ongoto, onpicture}: Props = $props();
+  const {practice, player, ongoto, onpicture}: Props = $props();
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
+  const AROUND = 0.03;  // of the page: the most a phone shows above and below its lines
+  const PATIENCE = 5000;  // milliseconds after scrolling by hand until the sheet follows the music again
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let scroller: HTMLElement, stack: HTMLElement;
+  let scroller: HTMLElement;
   let width = $state(0), height = $state(0);  // of the scroller
   const pages: HTMLElement[] = $state([]);
   const failed: boolean[] = $state([]);  // the pages without their picture
 
   const step = $derived(practice.step), line = $derived(practice.line);
+  const place = $derived(step && `${step.bar} ${step.pass} ${step.from}`);  // stays the same when the steps are worked out anew
 
-  // on a phone: the current line at the top, and the next ones that fit
-  const shown = $derived(phone.current && line ? linesFrom(practice.piece.pages.map(page => page.layout), line, width, height) : null);
-  const fits = $derived(!!shown && shown.height <= height);
-  /** What is shown of a page, if anything. */
-  const partOf = (page: number) => shown ? shown.parts.find(part => part.page === page) : {top: 0, bottom: 1};
+  /** Where a line starts with half the space to the one before. */
+  function startOf({systems}: Layout, top: number) {
+    const above = Math.max(0, ...systems.filter(other => other.top < top).map(other => other.bottom));
+    return top - Math.min(Math.max(top - above, 0) / 2, AROUND);
+  }
+  /** What is shown of a page: on a phone not its margins. */
+  function partOf(layout: Layout) {
+    const first = layout.systems[0], last = layout.systems.at(-1);
+    return phone.current && first && last ? {from: startOf(layout, first.top), to: Math.min(last.bottom + AROUND, 1)} : {from: 0, to: 1};
+  }
 
-  // when a line below becomes the current one, it moves up from where it stood
-  let before: Shown | null = null;
+  // While the user looks elsewhere, the sheet stays there.
+  let byHand = false, scrolledAt = 0;
+  function moved() {
+    byHand = true;
+    scrolledAt = performance.now();
+  }
+  function onkeydown({key, target}: KeyboardEvent) {
+    if (/^(ArrowUp|ArrowDown|Home|End)$/.test(key) && (target === scroller || target === document.body)) moved();
+  }
+  // These end it: a turned phone, the start of the music, a step while it is stopped, and one while it plays after some time.
   $effect(() => {
-    const from = before?.lines.find(old => old.page === line?.page && old.top === line.top)?.y;
-    before = shown;
-    if (from && !calm()) stack.animate([{transform: `translateY(${from}px)`}, {transform: "none"}], {duration: 300, easing: "ease-out"});
+    void width;
+    byHand = false;
+  });
+  $effect(() => {
+    if (player.playing) byHand = false;
+  });
+  $effect(() => {
+    void place;
+    if (!untrack(() => player.playing) || performance.now() - scrolledAt >= PATIENCE) byHand = false;
   });
 
-  // scrolls when the current line isn't fully visible, also after the size has changed
   $effect(() => {
-    if (!step || !line || !width || !height || fits) return;
-    const page = pages[line.page].getBoundingClientRect();
-    const start = page.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    void [place, player.playing, width, height, phone.current];
+    if (!byHand) untrack(follow);
+  });
+
+  /** Scrolls to the current line: on a phone to have it at the top, else if it isn't fully visible. */
+  function follow() {
+    if (!line || !width || !height) return;
+    const page = pages[line.page].getBoundingClientRect(), seenFrom = scroller.scrollTop;
+    const start = page.top - scroller.getBoundingClientRect().top + seenFrom;
     const top = start + line.top * page.height, bottom = start + line.bottom * page.height;
-    const spare = Math.max(height - (bottom - top), 0) / 2;
-    if (top >= scroller.scrollTop && bottom <= scroller.scrollTop + height - Math.min(BELOW, spare)) return;
-    const seen = Math.min(bottom, scroller.scrollTop + height) - Math.max(top, scroller.scrollTop);
+    const spare = Math.max(height - (bottom - top), 0);
+    if (!phone.current && top >= seenFrom && bottom <= seenFrom + height - Math.min(BELOW, spare / 2)) return;
+    const seen = Math.min(bottom, seenFrom + height) - Math.max(top, seenFrom);
     if (!spare && seen > height / 2) return;  // too high to be seen as a whole, so the user chooses the part
-    scroller.scrollTo({top: top - Math.min(ABOVE, spare), behavior: calm() ? "auto" : "smooth"});
-  });
+    const above = phone.current ? Math.min((line.top - startOf(practice.piece.pages[line.page].layout, line.top)) * page.height, spare) : Math.min(ABOVE, spare / 2);
+    scroller.scrollTo({top: top - above, behavior: calm() ? "auto" : "smooth"});
+  }
 
   function goTo(event: MouseEvent, page: number) {
     const box = pages[page].getBoundingClientRect();
     ongoto(page, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+    byHand = false;
+    follow();  // also if this was the current place
   }
 </script>
 
-<div class={["scroller", fits && "fits"]} bind:this={scroller} bind:clientWidth={width} bind:clientHeight={height}>
-  <div bind:this={stack}>
-    {#each practice.piece.pages as {picture, layout}, i}
-      {const part = $derived(partOf(i))}
-      {const {top: from, bottom: to} = $derived(part ?? {top: 0, bottom: 1})}
-      <div class="view" hidden={!part} style:aspect-ratio="{layout.width} / {layout.height * (to - from)}">
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
-        <div class="page" bind:this={pages[i]} style:top="{-from / (to - from) * 100}%" style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
-          {#if !failed[i]}
-            <img src={picture} width={layout.width} height={layout.height} onload={onpicture} onerror={() => { failed[i] = true; onpicture(); }}
-              alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
-          {/if}
-          {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}
-            <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
-              style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
-          {/each}
-          {#if step && line?.page === i}
-            <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
-          {/if}
-        </div>
-        {#if failed[i]}<p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: i + 1})}</p>{/if}
+<svelte:window {onkeydown} />
+
+<!-- Only what the user does counts as scrolling by hand, and then how the sheet moves on from that. Pressed itself, the scroller is its scroll bar. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="scroller" bind:this={scroller} bind:clientWidth={width} bind:clientHeight={height}
+  ontouchmove={moved} onwheel={moved} onpointerdown={event => { if (event.target === scroller) moved(); }} onscroll={() => { if (byHand) moved(); }}>
+  {#each practice.piece.pages as {picture, layout}, i}
+    {const {from, to} = $derived(partOf(layout))}
+    <div class="view" style:aspect-ratio="{layout.width} / {layout.height * (to - from)}">
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys step instead) -->
+      <div class="page" bind:this={pages[i]} style:top="{-from / (to - from) * 100}%" style:aspect-ratio="{layout.width} / {layout.height}" onclick={event => goTo(event, i)}>
+        {#if !failed[i]}
+          <img src={picture} width={layout.width} height={layout.height} onload={onpicture} onerror={() => { failed[i] = true; onpicture(); }}
+            alt={t("Page {page} of {title}", {page: i + 1, title: practice.piece.title})}>
+        {/if}
+        {#each practice.loopPlaces.filter(place => place.page === i) as {top, bottom, left, right}}
+          <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
+            style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
+        {/each}
+        {#if step && line?.page === i}
+          <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
+        {/if}
       </div>
-    {/each}
-  </div>
+      {#if failed[i]}<p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: i + 1})}</p>{/if}
+    </div>
+  {/each}
 </div>
 
 <style>
-  .scroller { overflow: auto; padding: 14px; background: #e4e0d6; }
+  .scroller { overflow: auto; overscroll-behavior: contain; padding: 14px; background: #e4e0d6; }
   .scroller:focus-visible { outline-offset: -3px; }  /* else it is cut off */
-  .view { position: relative; max-width: 940px; margin: 0 auto; box-shadow: 0 2px 10px #0003; overflow: hidden; }
+  .view { position: relative; max-width: 940px; margin: 0 auto; box-shadow: 0 2px 10px #0003; overflow: clip; }
   .view + .view { margin-top: 14px; }
   .page { position: absolute; width: 100%; background: var(--surface); cursor: pointer; }
   img { display: block; width: 100%; height: auto; }
@@ -103,8 +138,8 @@
 
   @media (width < 680px), (height < 500px) {
     .scroller { padding: 0; }
-    .fits { overflow: hidden; }
     .view, .view + .view { max-width: none; margin: 0; }
+    p { position: sticky; top: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .band { transition: none; }

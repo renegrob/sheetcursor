@@ -21,7 +21,8 @@ It opens a built-in example, the first part of Beethoven's "Für Elise".
 - **Practises** a passage in a loop, both hands or one, with the sustain pedal as marked or set by a rule.
 - **Speaks** English, German, French and Italian, and writes notes as C D E, German (H, B) or Do Re Mi.
 - **Helps** with a "?" button: all keys, and a tour that shows each function with the real controls.
-- **Fits phones:** there the sheet shows the current line and the next ones that fit, and the keyboard the octaves it needs.
+- **Fits phones:** there the sheet keeps the current line at the top with the next ones below, a finger scrolls
+  to any other, and the keyboard shows the octaves it needs.
 
 Still to come: reading your own sheets, a library for them, correcting misread notes, playing along with a MIDI
 keyboard, and more instruments.
