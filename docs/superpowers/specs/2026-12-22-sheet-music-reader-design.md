@@ -529,8 +529,9 @@ The app makes no promise about commercial use, which would need a closer look at
   storage or an interrupted save leaves the library as it was.
 - **Credits:** every shipped library and sound recording has an entry, and the homr notice is present.
 - **By hand before the first release:** the published site on a laptop without a graphics card, a flagship tablet and
-  phone, Firefox, Safari, and Chrome on Windows and macOS; the sound by ear. A native speaker checks each translation.
-  What is not tested yet is listed in the [README](../../../README.md#not-tested-yet).
+  phone, Firefox, Safari, and Chrome on Windows and macOS; the sound by ear, on an iPhone
+  also with its silent switch on, which may mute the app. A native speaker checks each translation. Firefox was only tried
+  briefly so far, headless on Linux: it showed the sheet, stepped and played. What is not tested yet is listed in the [README](../../../README.md#not-tested-yet).
 
 ## Order of work
 

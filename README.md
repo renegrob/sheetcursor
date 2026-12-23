@@ -31,9 +31,10 @@ keyboard, and more instruments.
 Nobody has tried these yet:
 
 - the sound, by ear
-- the app on a real phone
+- the app on a real phone; on an iPhone also with the silent switch on, which may mute the app
 - tablets
-- Safari and Firefox
+- Safari
+- Firefox beyond a brief try, headless on Linux, in which it showed the sheet, stepped and played
 - Chrome on Windows and macOS
 - the published app on a laptop without a graphics card
 - the German, French and Italian texts, by native speakers
