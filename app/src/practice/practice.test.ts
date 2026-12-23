@@ -46,6 +46,21 @@ test("without a tempo it is 100, and without pedal marks the pedal goes with the
   expect([p.tempo, p.pedalRule]).toEqual([100, "harmony"]);
 });
 
+test("a tempo out of the slider's range is brought into it, without saving", () => {
+  const settings = new Settings(none), tempo = (value: number, beats = "") => {
+    const made = piece([usual]);
+    made.pages[0].xml = made.pages[0].xml.replace("<staves>", `${beats}<staves>`);
+    return practice({...made, tempo: value}, settings).tempo;
+  };
+  expect([tempo(10), tempo(250)]).toEqual([30, 200]);
+  const half = "<time><beats>2</beats><beat-type>2</beat-type></time>";
+  expect([tempo(40, half), tempo(390, half), tempo(500, half)]).toEqual([60, 390, 400]);
+  expect(settings.forPiece("made-up")).toEqual({});
+  settings.savePiece("made-up", {tempo: 900});
+  expect(tempo(72)).toBe(200);
+  expect(settings.forPiece("made-up")).toEqual({tempo: 900});
+});
+
 test("tempo and pedal are saved for the piece once they are changed", () => {
   const settings = new Settings(none), p = practice(piece([usual]), settings);
   expect(settings.forPiece("made-up")).toEqual({});

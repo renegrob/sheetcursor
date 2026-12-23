@@ -19,6 +19,7 @@ async function openWithVoice(page: Page) {
   await page.route(`${PAGE}.layout.json`, route => route.fulfill({path: file("pages/faehrmann.layout.json")}));
   await page.route(`${PAGE}.musicxml`, route => route.fulfill({path: file("../../proof/tests/stored/faehrmann-scan.musicxml")}));
   await page.goto("./");
+  await expect(button(page, "Voice")).toBeVisible();  // keys do nothing before
 }
 
 /** The example in another time signature. */
@@ -169,6 +170,7 @@ test("the voice has a row of its own, also where it rests, and stays without the
 });
 
 test("a note says when it is held or a grace note, not only by its look", async ({page}) => {
+  await page.route("**/piece.json", async route => { await new Promise(done => setTimeout(done, 1000)); await route.continue(); });
   await openWithVoice(page);
   const held = page.locator(".note.held").first();
   for (let i = 0; i < 60 && !await held.count(); i++) await page.keyboard.press("ArrowRight");
@@ -178,12 +180,13 @@ test("a note says when it is held or a grace note, not only by its look", async 
 test("without sound it says so", async ({page}) => {
   await page.addInitScript(() => { AudioContext.prototype.resume = () => new Promise(() => {}); });
   await page.goto("./");
-  const message = page.getByText("No sound: the recordings can't be played here.");
-  await expect(message).toHaveCount(0);
+  const status = page.getByRole("status");  // there from the start, or screen readers miss the change
+  await expect(status).toHaveText("");
+  expect(await status.evaluate(line => getComputedStyle(line).position)).toBe("absolute");  // takes no room
   await button(page, "Play").click();
-  await expect(message).toBeVisible();
+  await expect(status).toHaveText("No sound: this browser doesn't play any here.");
   await button(page, "Pause").click();
-  await expect(message).toHaveCount(0);
+  await expect(status).toHaveText("");
 });
 
 test("a picture that fails to load gives its reason, and the rest can be used", async ({page}) => {

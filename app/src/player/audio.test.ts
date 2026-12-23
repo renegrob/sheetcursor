@@ -1,4 +1,4 @@
-import {describe, expect, test} from "vitest";
+import {describe, expect, test, vi} from "vitest";
 import {userEvent} from "vitest/browser";
 import {AudioOutput, Mixer, loadSounds, type Sounds} from "./audio.ts";
 
@@ -49,6 +49,12 @@ test("silence ends what sounds and what is planned", async () => {
   expect(loudest(sounding, 1, 2)).toBeLessThan(0.001);
   const planned = await listen({}, mixer => { mixer.note(64, 0.52, 1); mixer.click(false, 0.54); }, silence);
   expect(loudest(planned, 0, 2)).toBe(0);
+});
+
+test("what rings on can be cut at a time", async () => {
+  const samples = await listen({}, mixer => mixer.note(60, 0, 1.9), mixer => mixer.cut(0.8));
+  expect(loudest(samples, 0.6, 0.7)).toBeGreaterThan(0.005);
+  expect(loudest(samples, 0.9, 2)).toBeLessThan(0.002);
 });
 
 test("silence never makes a simple tone louder", async () => {
@@ -102,6 +108,10 @@ test("the clock runs evenly before there is sound, and on as it starts", async (
     await pause();
     expect(strayed()).toBeLessThan(0.04);  // the audio clock moves in small jumps
   }
+  const close = vi.spyOn(AudioContext.prototype, "close");
   out.close();
+  await close.mock.results[0].value;
+  expect((close.mock.contexts[0] as AudioContext).state).toBe("closed");
+  close.mockRestore();
   out.note({at: 0, until: 1, midi: 60}, out.now());  // nothing to hear, but no harm
 });

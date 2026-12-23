@@ -102,7 +102,7 @@
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
   </span>
 
-  <p role="status">{player.silent ? t("No sound: the recordings can't be played here.") : ""}</p>
+  <p role="status">{player.silent ? t("No sound: this browser doesn't play any here.") : ""}</p>
 </div>
 
 <style>
@@ -121,7 +121,7 @@
   .tempo { display: inline-flex; align-items: center; gap: 5px; min-width: 64px; white-space: nowrap; }
   input { width: 110px; height: 44px; accent-color: var(--text); cursor: pointer; }
   p { flex-basis: 100%; margin: 0; color: var(--quiet); font-size: 14px; text-align: center; }
-  p:empty { display: none; }
+  p:empty { position: absolute; }  /* without room, but screen readers must know it before it speaks */
 
   button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 48px; padding: 0 11px; }
   button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #fff; }

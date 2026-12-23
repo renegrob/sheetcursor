@@ -4,7 +4,7 @@ import type {Practice} from "../practice/practice.svelte.ts";
 import {samePlace, type Step} from "../timeline/steps.ts";
 import type {Output} from "./audio.ts";
 import {stayAwake} from "./awake.ts";
-import {onward, planFrom, strikeStep, type Place, type Plan} from "./plan.ts";
+import {onward, planFrom, strikeStep, untilJump, type Place, type Plan} from "./plan.ts";
 
 const EARLY = 0.06;  // seconds a step is planned ahead, so that a late timer doesn't shift it
 const PATIENCE = 1000;  // milliseconds to wait for the sound
@@ -16,7 +16,10 @@ export class Player {
   #silent = $state(false);
   #run = 0;  // counts what the user starts and stops, to drop what still waited for the sound
   #at = 0;  // when the next plan begins
-  #tempo = 0;  // of what was planned last
+  // the settings of what was planned last
+  #tempo = 0;
+  #loop: Practice["loop"] = null;
+  #order?: Practice["order"];
   #here?: Step;  // the step the player went to last; undefined while it doesn't play
   #timer?: ReturnType<typeof setTimeout>;
   #letSleep = () => {};
@@ -130,7 +133,7 @@ export class Player {
 
   #begin(step: Step) {
     this.#at = this.#out.now() + EARLY;
-    this.#tempo = this.#p.tempo;
+    this.#remember();
     this.#plan(step, true);
   }
 
@@ -139,11 +142,16 @@ export class Player {
     const p = this.#p, out = this.#out, place = onward(p, last.end);
     if (!place) return this.pause();
     if (p.tempo !== this.#tempo) out.stretch(this.#at, this.#tempo / p.tempo);  // the notes that ring on
-    this.#tempo = p.tempo;
     const jump = place.bar !== last.next?.bar || place.from !== last.next.from;
     if (jump) out.silence();
     this.#at = Math.max(this.#at, out.now());  // after a long halt go on from now, instead of catching up
+    if (p.loop !== this.#loop || p.order !== this.#order) out.cut(this.#at + untilJump(p, place));  // it may jump sooner now
+    this.#remember();
     this.#plan(place, jump);
+  }
+
+  #remember() {
+    ({tempo: this.#tempo, loop: this.#loop, order: this.#order} = this.#p);
   }
 
   /** Plans what comes from `place` on. `first`: nothing was planned to lead there. */

@@ -8,6 +8,7 @@ export interface Output {
   click(first: boolean, at: number): void;
   volume(notes: boolean, clicks: boolean): void;
   stretch(from: number, factor: number): void;  // what still sounds after `from` lasts longer or shorter from there on
+  cut(at: number): void;  // what still sounds then ends there
   silence(): void;
   close(): void;
 }
@@ -104,25 +105,31 @@ export class Mixer {
   }
 
   stretch(from: number, factor: number) {
+    for (const voice of this.#voices) if (voice.end > from) this.#endAt(voice, from + (voice.end - from) * factor);
+  }
+
+  cut(at: number) {
+    for (const voice of this.#voices) if (voice.end > at) this.#endAt(voice, at);
+  }
+
+  /** Moves the end of a voice that was planned already. */
+  #endAt(voice: Voice, end: number) {
     const now = this.#context.currentTime;
-    for (const voice of this.#voices) {
-      if (voice.end <= from) continue;
-      const {source, gain, at, least, simple, fade} = voice, before = voice.release;
-      const start = simple && Math.max(now, simple.at), level = levelOf(voice, start ?? now);
-      voice.end = from + (voice.end - from) * factor;
-      voice.release = Math.max(now, at + least, voice.end);
-      if (simple) {
-        gain.cancelScheduledValues(start!);
-        if (now < simple.at) gain.linearRampToValueAtTime(level, simple.at);
-        else gain.setValueAtTime(level, now);
-        voice.simple = {at: start!, level};
-        gain.exponentialRampToValueAtTime(QUIET, voice.release);
-      } else {
-        gain.cancelScheduledValues(before);
-        gain.setTargetAtTime(0, voice.release, fade);
-      }
-      source.stop(voice.release + 6 * fade);
+    const {source, gain, at, least, simple, fade} = voice, before = voice.release;
+    const start = simple && Math.max(now, simple.at), level = levelOf(voice, start ?? now);
+    voice.end = end;
+    voice.release = Math.max(now, at + least, voice.end);
+    if (simple) {
+      gain.cancelScheduledValues(start!);
+      if (now < simple.at) gain.linearRampToValueAtTime(level, simple.at);
+      else gain.setValueAtTime(level, now);
+      voice.simple = {at: start!, level};
+      gain.exponentialRampToValueAtTime(QUIET, voice.release);
+    } else {
+      gain.cancelScheduledValues(before);
+      gain.setTargetAtTime(0, voice.release, fade);
     }
+    source.stop(voice.release + 6 * fade);
   }
 
   /** Lifts the keys: what sounds fades out quickly, what is planned doesn't come. */
@@ -217,6 +224,11 @@ export class AudioOutput implements Output {
   stretch(from: number, factor: number) {
     const shift = this.#measure();
     if (shift !== null) this.#mixer!.stretch(from + shift, factor);
+  }
+
+  cut(at: number) {
+    const shift = this.#measure();
+    if (shift !== null) this.#mixer!.cut(at + shift);
   }
 
   silence() {

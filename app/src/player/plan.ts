@@ -42,6 +42,9 @@ export function strikeStep(p: Playable, index: number): Sound[] {
   return [...graceNotes(p, step, lead, GRACE, false), ...mainNotes(p, step, lead, false)];
 }
 
+/** Seconds from a place to where the playing order leaves the printed one, or to the end. */
+export const untilJump = (p: Playable, place: Place) => duration(p, nextJump(p, place) - place.from);
+
 const duration = (p: Playable, ticks: number) => ticks / TICKS * 60 / p.tempo;
 
 function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[] {
@@ -90,7 +93,7 @@ function barEnd({timeline}: Playable, bar: number) {
 }
 
 /** The end of the last bar before the playing order leaves the printed one. */
-function nextJump(p: Playable, step: Step) {
+function nextJump(p: Playable, step: Place) {
   const visits = visitsOf(p);
   let {bar} = step;
   for (let i = visitOf(visits, step) + 1; i > 0 && visits[i]?.bar === bar + 1; i++) bar++;

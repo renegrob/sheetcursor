@@ -39,6 +39,7 @@ class Paper implements Output {
   click(_first: boolean, at: number) { this.clicks.push(at); }
   volume(notes: boolean, clicks: boolean) { this.volumes.push([notes, clicks]); }
   stretch(from: number, factor: number) { this.stretched.push([from - this.notes[0].at, factor]); }
+  cut(at: number) { for (const note of this.notes) note.length = Math.min(note.length, Math.max(0, at - note.at)); }
   silence() { this.silenced++; }
   close() { this.closed = true; }
   /** When there was something to hear, in seconds after the first note. */
@@ -166,6 +167,33 @@ test("a new order goes on from the same place", async () => {
   p.order = "printed";
   await wait(1.5);
   expect([p.index, out.times]).toEqual([1, [0, 1]]);
+});
+
+test.each<[string, (p: Practice) => void]>([
+  ["loop", p => { p.loop = {from: 0, to: 0}; }],
+  ["order", p => { p.order = "repeats"; }],
+])("another %s in the middle of a bar lets nothing ring across the new jump", async (_, change) => {
+  const {p, out, player: playing} = player(practice({...usual, repeat: true}, usual));
+  p.pedal = true;  // down for both bars
+  await playing.play();
+  await wait(1.2);
+  change(p);
+  await wait(2.9);
+  expect([p.index % 3, out.times.at(-1)]).toEqual([0, 4]);  // back at the start of the first bar
+  const before = out.notes.filter(n => n.at < out.notes[0].at + 3.9);
+  expect(before.length).toBe(4);
+  expect(Math.max(...before.map(n => n.at + n.length)) - out.notes[0].at).toBeCloseTo(4);
+});
+
+test("another loop leaves the next step's grace note alone", async () => {
+  const {p, out, player: playing} = player(practice(usual, {...usual, grace: true}, usual));
+  p.pedal = true;
+  await playing.play();
+  await wait(3.5);
+  p.loop = {from: 0, to: 1};
+  await wait(0.7);
+  const grace = out.notes.find(n => n.midi === 74)!;
+  expect([out.silenced, grace.at + grace.length - out.notes[0].at]).toEqual([0, expect.closeTo(8)]);
 });
 
 test("a loop switched on elsewhere is entered at the next step, without the old notes and with its own grace note", async () => {

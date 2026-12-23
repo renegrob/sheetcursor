@@ -1,7 +1,8 @@
 // The state of the practice screen, and what the controls do.
 import {readPage} from "../score/read.ts";
-import type {Layout, Row} from "../score/types.ts";
+import {TICKS, type Layout, type Row} from "../score/types.ts";
 import type {Settings} from "../settings/settings.svelte.ts";
+import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
 import {joinPages, type Timeline} from "../timeline/timeline.ts";
@@ -61,7 +62,9 @@ export class Practice {
     this.voice = this.#rows.every(row => row.startsWith("V"));  // else the screen would be empty
 
     const saved = settings.forPiece(piece.id);
-    this.#tempo = saved.tempo ?? (piece.tempo || 100);
+    const unit = tempoUnit(this.timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS;  // in quarters
+    const [slowest, fastest] = [30 * unit, 200 * unit];  // as on the slider
+    this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), slowest), fastest);
     this.#pedal = saved.pedal ?? true;
     const marked = this.timeline.pedal !== null;
     this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
