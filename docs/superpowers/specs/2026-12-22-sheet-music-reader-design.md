@@ -1,7 +1,9 @@
 # SheetCursor: design
 
-Status: approved, 2026-12-22. Part 1, the practice view in `app/`, is built. Besides it there are the
-throwaway tests of [step 0](../../step-0-findings.md) in `proof/`, and a clickable mock-up, which is not in the repository.
+Status: approved, 2026-12-22. Part 1, the practice view, and part 2, the scanner and the library, are built, both in `app/`. The text
+below says how they were built where that differs from the first plan. Correcting notes and the "check this" marks are part 3. Of
+[step 0](../../step-0-findings.md) the tests with typeset pages are left in `proof/`; its scan test page is gone, and its address leads to
+the app. A clickable mock-up is not in the repository.
 
 Items marked **(proposal)** are my calls, not things you asked for. Change any of them.
 
@@ -93,9 +95,9 @@ behind one narrow interface.
 
 ### Library
 
-A list of pieces with thumbnails, sorted by name. Each piece has a "⋯" menu: **rename and tag**, **export**, **download as
-MusicXML file**, **download as MIDI file**, **delete**.
-Tags are free words. The tags in use show above the list and filter it.
+The app opens here, with the built-in example as the first piece. It shows a list of pieces with thumbnails, sorted by name.
+Each piece has a "⋯" menu: **rename and tag**, **export**, **download as MusicXML file**, **download as MIDI file**,
+**delete**. Tags are free words. The tags in use show above the list and filter it.
 
 **Select** switches to choosing several pieces, which can then be exported, tagged or deleted together. Deleting always
 asks first, and says so when something is not backed up.
@@ -107,11 +109,14 @@ Every popup has a close button in its corner.
 
 Two downloads are for using the notes in other apps:
 
-- **MusicXML file**, for notation programs such as MuseScore. It is written from homr's MusicXML with the corrections
-  applied, so key, clefs and time signature stay as scanned. Triplets need their group marks, or readers take them for
-  plain notes. Importing MusicXML is left for later: such a file has no page image, so the app would have to draw it.
+- **MusicXML file**, for notation programs such as MuseScore. It is written from the notes the app plays, with key, clefs
+  and time signatures as scanned, so corrections will be included without extra work. Triplets need their group marks, or
+  readers take them for plain notes. Importing MusicXML is left for later: such a file has no page image, so the app would
+  have to draw it.
 - **MIDI file**, for sound programs: one track per hand and one for the voice, with tied notes joined, the tempo and the
-  time signature.
+  time signature. It follows the playing order, "as printed" or "with repeats", since MIDI has no repeat signs.
+
+Both take the tempo and the pedal that are set for the piece on the practice screen.
 
 Neither has the page images or can restore a piece, so neither counts as a backup. The export file is the backup.
 
@@ -128,6 +133,9 @@ Neither has the page images or can restore a piece, so neither counts as a backu
 4. **Read them.** The app keeps the screen on meanwhile, because a phone that locks its screen can slow a scan down or end it.
    If the browser doesn't allow that, the app asks the user to keep the screen on. Stopping, closing the window or a failure
    keeps the pictures, so nothing has to be taken again.
+
+Pictures that were not added yet are kept too, and the next visit offers them, because a phone may close the tab while its camera
+app is open.
 
 **Two notes for the user** are on the start screen and, shorter, in the window for adding sheet music, before any picture is
 chosen:
@@ -146,19 +154,22 @@ The sharpness check measures how steep the edges in the print are against the pa
 notices blur and too few pixels alike. The limits come from trials, see the findings.
 
 Each page shows its state: waiting, scanning (with a time estimate), ready, failed (with a retry). You can practise
-the pages that are ready while others are still scanning.
+the pages that are ready while others are still scanning. A page that becomes ready joins by itself, and nothing on the screen moves.
+Until then its place says that it is being read, and playback that gets there pauses. If an earlier page is read again, the place,
+the loop and what is shown stay the same.
 
 A newly scanned page says **"not checked yet"** until the user marks it as checked. This shows in the library and in
 practice, because the app can't tell by itself whether a pitch is right.
 
-Each piece shows **"not backed up"** when it has changed since its last export. **Export everything** saves the whole
+Each piece shows **"not backed up"** when it has changed since its last export. Another tempo or pedal is no such change. The example
+shows it only once it has pages of the user. **Export everything** saves the whole
 library in one go. After a scan or a round of corrections, the app suggests a backup once, without blocking.
 
 ### The built-in example
 
 The library starts with one piece: the first part of Beethoven's "Für Elise", on one page and without the repeats. Its notes are
 already checked and its pedal marks are included, so stepping, playback, the keyboard and the downloads can be tried at once, before the scanner has been
-downloaded. It can be deleted like any other piece. The notes come from the Mutopia Project's edition, which its
+downloaded. It can be deleted like any other piece, and Help brings it back. The notes come from the Mutopia Project's edition, which its
 typesetter placed in the public domain. The page is our own drawing, made with Verovio by `examples/fuer_elise.py`.
 
 ### Practice
@@ -200,8 +211,7 @@ typesetter placed in the public domain. The page is our own drawing, made with V
 
   The new chord is struck just before the old one is damped, as players do. Both settings are remembered for each piece.
   Notes let go while the pedal is down ring on until it is lifted; a voice part is not affected. Stepping by hand
-  doesn't use it. The MIDI and MusicXML downloads can carry the same pedal: a checkbox beside them starts with the
-  piece's own setting and counts for that download only.
+  doesn't use it. The MIDI and MusicXML downloads carry the same pedal, if it is on.
 - **Hands:** show or play right, left, or both. A voice part has its own row, off by default when there is piano.
 - **Names:** the voice and hand rows always show the octave (C4, E4), with middle C as C4 in every language. The keys on
   the keyboard show only the letter, since their place already tells the octave. Sharps and flats
@@ -250,13 +260,15 @@ scroll, or after the last finger was lifted from it; while it is stopped, at the
 
 ### Help and the tour
 
-- A "?" in the top bar opens the help: start the tour, choose a topic, all keys, and what the app can't do yet.
+- A "?" in the top bar opens the help: start the tour, choose a topic, and questions that fold open: what reading needs, how to
+  take a good photo, what the marks on pieces and pages mean, where the data is and how to back it up or move it to another
+  device, what the two downloads are for, what the app can't do yet, and all keys.
 - On the first visit a slim line below the top bar offers a short tour. It takes its own space instead of covering anything, can
   be closed, and doesn't come back once it was closed or used.
 - The tour demonstrates each function with the real controls: the band moves, a passage plays, the hands switch. A small card
   explains it in one or two sentences. One can go on at any time, go back, see it again, pick a topic from a list, or end it.
-- Afterwards everything is as it was before: place, tempo, hands and switches. Later parts add their own topics, such as
-  scanning and correcting.
+- Afterwards everything is as it was before: place, tempo, hands and switches. One topic only points at the
+  way to the library, where one adds one's own sheets. Later parts add their own topics, such as correcting.
 
 ### Languages
 
@@ -275,11 +287,12 @@ speaker checks each translation before the first public release.
 
 "About and licences" in the settings shows what the app is, its licence and that it comes without warranty, links to the
 source code and the licence text, the notice homr asks for, the model weights' licence, and the main libraries. From there
-one button opens the full Credits screen.
+one button opens the full Credits screen. All this is loaded only when it is opened.
 
 ### Before the first scan
 
-A notice in the same dialog says how much will be downloaded and roughly how much storage it needs. The choices are to
+A notice in the same dialog says how much will be downloaded and roughly how much storage it needs. That is asked when the first
+reading starts, not when "Add sheet music" is opened. The choices are to
 start or to **practise without scanning**. The library shows a storage meter with "about", since browsers only estimate,
 next to "Export everything".
 
@@ -402,7 +415,8 @@ stop. This boundary is what keeps approach B possible.
 
 - PDF pages are rendered at 200 dpi, as in the tests, one after the other, and join the list of pictures. Pictures and PDFs
   can be mixed. A locked or damaged PDF is named as such in the window. PDF.js loads with the first PDF; the parts we need,
-  with its fonts and image decoders, are about 4 MB. Photos are used as they are.
+  with its fonts and image decoders, are about 4 MB. Photos keep their picture as it is, but lose what the camera noted in
+  them, such as the place, except how they were held.
 - With a usable GPU, image models run on WebGPU and the decoder on WASM. Otherwise everything runs on WASM.
   "Usable" means that a trial run of a real model gave the right result, not just that the browser reports a GPU.
 - One page at a time. The worker restarts after every 10 pages **(proposal)**.
@@ -419,8 +433,10 @@ stop. This boundary is what keeps approach B possible.
 
 ### Data
 
-- **Piece:** id, title, tags, page order, tempo, view settings, created, changed and last exported dates.
-- **Page:** id, image, thumbnail, state, homr's MusicXML exactly as produced, homr version, corrections,
+- **Piece:** id, title, tags, page order, tempo to start with, created, changed and last exported dates. The tempo and pedal
+  that the user chose are in the browser's settings, by piece, and go into its export file.
+- **Page:** id, image, thumbnail, state, homr's answer exactly as produced (its MusicXML, where it saw notes and
+  bar lines, and how sure it was of each symbol), homr version, corrections,
   checked or not, and the previous scan with its corrections, if there was one.
 
 homr's output is never changed. Corrections are stored separately and applied on top, which makes undo and "back to
@@ -450,10 +466,11 @@ Browsers don't report free memory reliably and a tab that runs out simply dies, 
 1. **Before downloading:** JSPI, WebGPU adapter, threads, free storage, and memory where the browser reports it.
 2. **First scan:** do the GPU trial run, then measure the speed and use it for time estimates. If WebGPU fails, then or
    later, continue on WASM.
-3. **Crash memory:** write a note with the page and mode before each scan or GPU trial run, and clear it after. If the note is still
-   there on the next visit, the app opens normally with **scanning paused** and asks whether to continue. Only when the
-   same page fails twice in a row in the same mode does it move one mode down: GPU, then WASM, then scanning off. A tab the user closed during a scan looks like a crash, so once is not enough. While one tab scans, a
-   second one says so instead of taking its note for a crash.
+3. **Crash memory:** write a note with the page and mode before each scan or GPU trial run, and clear it after. If the note
+   is still there on the next visit, the app opens normally with **scanning paused** and asks whether to continue. Only when
+   the same page fails twice in a row in the same mode does it move one mode down: GPU, then WASM, then scanning off. A tab
+   that the user closes or reloads during a scan makes the app ask too, but doesn't count as a failure. While one tab scans,
+   a second one says so instead of taking its note for a crash.
 
 When scanning is off, the app says why, offers to import a piece from another device, and has a "try anyway" button.
 The scanner always looks at a page in **small batches**: 2 pieces at a time instead of homr's 8 **(proposal)**. Step 0
@@ -465,14 +482,16 @@ longer, and the notes were the same. So there is no separate level with smaller 
 
 GitHub Pages, as a PWA that works offline after the first load.
 
-- **Threads:** Pages can't send the two headers that multi-threading needs, so a service worker adds them. The first
-  visit then reloads once. If it doesn't work, scanning still runs on one thread.
+- **Threads:** Pages can't send the two headers that multi-threading needs, so a service worker adds them. That needs one
+  reload, which happens when "Add sheet music" is opened for the first time, before any picture is chosen. If it doesn't
+  work, scanning still runs on one thread.
 - **Downloads:** the scanner's files are fetched on the first scan, with a size warning and progress, then cached.
 - **Limits:** every model file is under GitHub's 100 MB file limit. The soft limit of about 100 GB a month allows
   roughly 500 first-time scanner downloads. The model address is one setting, so models can move elsewhere.
-- **Updates:** GitHub's servers can hand out an old file for minutes. So the app's files live in a folder named after the
-  version, as in step 0. Large files that rarely change, such as the models, get an address made from their content instead, so
-  an update doesn't download them again.
+- **Updates:** GitHub's servers can hand out an old file for minutes. So the service worker keeps
+  each version of the app apart and uses a new one only once all its files are there and match their checksums. It takes over at the
+  next start of the app by one quick reload, if no other tab has the app open. The scanner's files have addresses made from their
+  content, so an update downloads only what has changed.
 - **Offline:** the app promises offline scanning only once all models and libraries are stored.
 - **OpenCV:** the ready-made package contains FFmpeg, which the scanner doesn't need. A build without it is smaller and has fewer
   licence duties **(proposal)**. Until then its sources are offered with the app, as in step 0.
@@ -491,19 +510,23 @@ The app's own code is published as open source under AGPL-3.0
 **(proposal: the simplest fit with homr)**.
 
 **Everything the app uses is credited**, in two places: a Credits screen that also works offline, and a section in the
-README. Each entry has the name, a link, the licence and the licence text. The list covers:
+README. Each entry has the name, a link, the licence and the licence text. The texts of the scanner's parts come with the
+scanner, so they can be read offline once it is on the device. The list covers:
 
 - homr, with the notice it asks for: "Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0"
 - homr's model weights, with their attribution line, noting that we repackaged the decoder as a loop with the weights unchanged
 - the work homr builds on: oemer, Polyphonic-TrOMR and relieur
-- Pyodide and the Python packages it loads (NumPy, OpenCV, Pillow, typing-extensions)
+- Pyodide with CPython, Emscripten and what is built into them, and the Python packages it loads (NumPy, OpenCV, Pillow,
+  typing-extensions)
+- the detectors (Haar cascades) in the OpenCV package, which the app doesn't use: the package stays unmodified, so they are credited
+- FFmpeg, which is built into OpenCV: LGPL, with links to its source code, also as a copy from us
 - ONNX Runtime Web, PDF.js, Svelte, the service-worker script, and any other library that ships with the app
 - the example piece: "Für Elise", from the Mutopia Project, typeset by Stelios Samelis, public domain; page drawn with
   Verovio (LGPL-3.0, not shipped), whose music font Leipzig is under the SIL Open Font License
-- the sample pages, if any are included: sheet-music-photos
+- in the README only: the sample pages for the tests, from sheet-music-photos. The app doesn't contain them.
 
 The JavaScript part of the list is generated at build time, and the build fails if a shipped library has no licence
-entry. The homr, model and Python entries are kept by hand next to the pinned versions.
+entry. The homr, model and Python entries are kept by hand, and a test compares them with the pinned versions.
 
 Before the first release, the exact homr version, model files and licence of each part are recorded in the repository.
 The app makes no promise about commercial use, which would need a closer look at the training data.
@@ -549,7 +572,7 @@ The app makes no promise about commercial use, which would need a closer look at
    If tablets can't scan, they get the Practice level, and the rest of the design stays as it is. If typeset PDFs read
    badly, we stop and rethink before building.
 1. **Practice view** with the built-in example: notes, steps, keyboard, position band, playback. **Built.**
-2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet".
+2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet". **Built.**
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **Playing along** with a MIDI keyboard.
 5. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.

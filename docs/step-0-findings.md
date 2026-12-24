@@ -14,6 +14,9 @@ Step 0 ended on 2026-12-22. **The approach works, so we go on with the practice 
 All times "on the computer" come from one desktop computer (12-core AMD Ryzen 9 3900X, Radeon RX 7600 series). **An ordinary
 laptop was not tested** and is probably slower.
 
+The scan test page, with which the scans in the browser were measured, went away once the app could read sheets itself. The last
+commit on `main` that has the page and its scripts is d605b7a, and the README there says how to build and run them.
+
 Still open, and to be checked by hand before the first release: an ordinary laptop, a tablet, Safari, Firefox, Chrome on Windows and macOS, other
 phones, and really shaky photos.
 
@@ -200,16 +203,16 @@ graphics memory differed by at most 1 MB between the three runs.
 - Two pages, one page per visit.
 - A shorter peak than about a tenth of a second could have been missed.
 
-The rows above were measured on the earlier pages, which the site no longer has, so they can't be repeated from it. To
-measure a new page in the same way, call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from
-`proof/drive.py` twice with a GPU, as the [README](../README.md) explains. `folder` is the `Path` of a new, empty
+The rows above were measured on earlier pages, which were replaced, so they can't be repeated exactly. To
+measure a new page in the same way, check out commit d605b7a, build the test page there and call `drive.run("pages=faehrmann-scan.png&batch=2", profile=folder)` from
+`proof/drive.py` twice with a GPU, as the README of that commit explains. `folder` is the `Path` of a new, empty
 folder, the same for both calls. Use the second report: the first visit also downloads everything and checks the GPU,
 which can change the peak a little (560 instead of 551 MB in one of two tries). Check that `mode` is "gpu", and read
 `vram_mb` and `renderer_mb`.
 
 ## The new sample pages
 
-The site now ships four scans from SLUB Dresden, named in its [credits](../proof/web/credits.html). We measured each once per
+Four scans from SLUB Dresden took their place, named in the [README](../README.md#the-test-pages). We measured each once per
 setting, on the same computer and in the same way as above.
 
 | Page | Setting | Time for the page | Notes read | Graphics memory, peak (`vram_mb`) | Tab memory, peak (`renderer_mb`) |
@@ -238,7 +241,7 @@ setting, on the same computer and in the same way as above.
 
 ## The published page (2026-12-22)
 
-https://renegrob.github.io/sheetcursor/, version 5950f9a08bb3, page `faehrmann-scan.png`, no GPU, 4 threads. One run each.
+The scan test page, then at https://renegrob.github.io/sheetcursor/, version 5950f9a08bb3, page `faehrmann-scan.png`, no GPU, 4 threads. One run each.
 
 | Visit | Scan | Start to end | Notes |
 |---|---|---|---|
