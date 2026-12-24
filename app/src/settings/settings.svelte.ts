@@ -13,7 +13,7 @@ export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: Pe
 const oneOf = <T>(value: unknown, allowed: readonly T[]) => allowed.includes(value as T) ? value as T : undefined;
 
 /** Only the values that are sound; a damaged one counts as missing. */
-function soundPiece(saved: any): PieceSettings {
+export function soundPiece(saved: any): PieceSettings {
   const tempo = Number.isFinite(saved?.tempo) && saved.tempo > 0 ? saved.tempo as number : undefined;
   const pedal = typeof saved?.pedal === "boolean" ? saved.pedal : undefined;
   const pedalRule = oneOf(saved?.pedalRule, RULES);
@@ -26,16 +26,33 @@ export class Settings {
   #names = $state<typeof NAMES[number]>("auto");
   #order = $state<Order>("printed");
   #welcomed = $state(false);
+  #backupSuggested = $state(0);
   #pieces: Record<string, PieceSettings> = {};
+
+  #seen: string | null = null;  // what was stored when it was last read
 
   constructor(storage?: Storage) {
     try {
       this.#storage = storage ?? localStorage;  // even to name it can throw
-      const saved = JSON.parse(this.#storage.getItem(KEY) ?? "null");
+    } catch {
+      return;  // blocked
+    }
+    this.#read();
+    addEventListener("storage", () => this.#read());  // another tab has changed something
+  }
+
+  /** Takes over what other tabs have stored. If that is nothing new, all stays, also what found no room here. */
+  #read() {
+    try {
+      const stored = this.#storage?.getItem(KEY) ?? null;
+      if (stored === null || stored === this.#seen) return;
+      this.#seen = stored;
+      const saved = JSON.parse(stored);
       this.#language = oneOf(saved?.language, LANGUAGES) ?? "auto";
       this.#names = oneOf(saved?.names, NAMES) ?? "auto";
       this.#order = oneOf(saved?.order, ORDERS) ?? "printed";
       this.#welcomed = saved?.welcomed === true;
+      this.#backupSuggested = Number.isFinite(saved?.backupSuggested) ? saved.backupSuggested : 0;
       this.#pieces = Object.fromEntries(Object.entries(saved?.pieces ?? {}).map(([id, piece]) => [id, soundPiece(piece)]));
     } catch {
       // blocked or not JSON: as if nothing was saved
@@ -43,28 +60,42 @@ export class Settings {
   }
 
   get language() { return this.#language; }
-  set language(value) { this.#language = value; this.#save(); }
+  set language(value) { this.#change(() => { this.#language = value; }); }
   get names() { return this.#names; }
-  set names(value) { this.#names = value; this.#save(); }
+  set names(value) { this.#change(() => { this.#names = value; }); }
   get order() { return this.#order; }
-  set order(value) { this.#order = value; this.#save(); }
+  set order(value) { this.#change(() => { this.#order = value; }); }
   /** Whether the tour was started, or its offer closed. */
   get welcomed() { return this.#welcomed; }
-  set welcomed(value) { this.#welcomed = value; this.#save(); }
+  set welcomed(value) { this.#change(() => { this.#welcomed = value; }); }
+
+  /** When a suggestion to make a backup was closed. */
+  get backupSuggested() { return this.#backupSuggested; }
+  set backupSuggested(value) { this.#change(() => { this.#backupSuggested = value; }); }
 
   forPiece(id: string): PieceSettings {
+    this.#read();
     return {...this.#pieces[id]};
   }
 
   savePiece(id: string, values: PieceSettings) {
-    this.#pieces[id] = {...this.#pieces[id], ...values};
-    this.#save();
+    this.#change(() => { this.#pieces[id] = {...this.#pieces[id], ...values}; });
   }
 
-  #save() {
+  removePiece(id: string) {
+    this.#read();
+    if (id in this.#pieces) this.#change(() => { delete this.#pieces[id]; });
+  }
+
+  /** Changes what is stored by now, so that nothing of another tab is lost. */
+  #change(work: () => void) {
+    this.#read();
+    work();
+    const all = JSON.stringify({language: this.#language, names: this.#names, order: this.#order, welcomed: this.#welcomed,
+      backupSuggested: this.#backupSuggested, pieces: this.#pieces});
     try {
-      this.#storage?.setItem(KEY, JSON.stringify(
-        {language: this.#language, names: this.#names, order: this.#order, welcomed: this.#welcomed, pieces: this.#pieces}));
+      this.#storage?.setItem(KEY, all);
+      this.#seen = all;
     } catch {
       // blocked or full
     }

@@ -4,8 +4,22 @@ import agpl from "../../../LICENSE?raw";
 import {english} from "../text/english.ts";
 import cc0 from "./licences/cc0-1.0.txt?raw";
 import ofl from "./licences/ofl-1.1.txt?raw";
+import {pdfjsParts} from "./pdfjs-credits.ts";
+import {scannerParts} from "./scanner-credits.ts";
 
-export interface Credit { name: string; link: string; licence: string; text?: string; about?: string }  // `licence` and `about` go through t()
+/** Built into something. `files` are licence texts that come with the scanner, by their names in its folder of licences. */
+export interface Part { name: string; licence?: string; files?: string[] }
+
+/** `licence` and `about` go through t(), all else is shown as it is here. `file` is one of the scanner's. */
+export interface Credit extends Part {
+  link: string;
+  licence: string;
+  text?: string;
+  about?: string;
+  notes?: string[];
+  sources?: ({name: string} & ({link: string} | {file: string}))[];
+  contains?: Part[];
+}
 
 export const SOURCE = "https://github.com/renegrob/sheetcursor";
 
@@ -14,9 +28,7 @@ const app: Credit = {
   about: english("Free software under the GNU AGPL 3.0, without any warranty."),
 };
 
-/** All that the app is built with. */
-export const parts: Credit[] = [
-  ...libraries.map(({name, version, link, licence, text}) => ({name: `${name} ${version}`, link, licence, text})),
+const media: Credit[] = [
   {
     name: "Upright Piano KW", link: "https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html", licence: "CC0 1.0", text: cc0,
     about: english("The sound of the piano, from the FreePats project, trimmed for this app."),
@@ -36,4 +48,8 @@ export const parts: Credit[] = [
   },
 ];
 
-export const credits: Credit[] = [app, ...parts];
+const packages: Credit[] = libraries.map(({name, version, link, licence, text}) => ({name: `${name} ${version}`, link, licence, text}));
+
+/** The main things that the app is built with. */
+export const parts: Credit[] = [...packages, ...scannerParts, ...media];
+export const credits: Credit[] = [app, ...packages, ...pdfjsParts, ...scannerParts, ...media];

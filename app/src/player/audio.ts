@@ -1,4 +1,5 @@
 // The sound: piano recordings and a woodblock, or simple tones until those are loaded or if they fail.
+import {fetchOwn} from "../offline/page.ts";
 import type {Sound} from "./plan.ts";
 
 export interface Output {
@@ -10,6 +11,7 @@ export interface Output {
   stretch(from: number, factor: number): void;  // what still sounds after `from` lasts longer or shorter from there on
   cut(at: number): void;  // what still sounds then ends there
   silence(): void;
+  idle(): void;  // nothing more is planned until the next ready(): once all is quiet, the sound may rest
   close(): void;
 }
 
@@ -20,7 +22,7 @@ export interface Sounds { piano?: Recording[]; wood?: AudioBuffer }
 export function loadSounds(base: string): Sounds & {loaded: Promise<unknown>} {
   const decoder = new OfflineAudioContext(1, 1, 44100);
   const get = async (file: string) => {
-    const response = await fetch(base + file);
+    const response = await fetchOwn(base + file);
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
     return response;
   };
@@ -57,6 +59,8 @@ interface Voice {
 }
 
 const ATTACK = 0.005, QUIET = 0.001;
+const REST = 5000;  // milliseconds without a sound until the audio clock rests
+const SETTLE = 300;  // milliseconds to wait for a rest that is just beginning; less than the player's patience
 
 /** How loud a voice is at a time. Not every browser can tell while the loudness changes. */
 function levelOf({at, release, fade, loudness, simple}: Voice, time: number) {
@@ -82,6 +86,9 @@ export class Mixer {
     this.#notes.connect(limiter);
     this.#clicks.connect(limiter);
   }
+
+  /** Whether something sounds or is planned. */
+  get busy() { return this.#voices.size > 0; }
 
   note(midi: number, at: number, length: number) {
     const nearest = this.#sounds.piano?.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
@@ -188,6 +195,9 @@ export class AudioOutput implements Output {
   // Between the audio clock and the computer's. Measured once each time the audio clock starts, so that the beat follows
   // the audio clock alone while there is sound, and still goes on without.
   #shift: number | null = null;
+  #closed = false;
+  #restTimer?: ReturnType<typeof setTimeout>;
+  #resting?: Promise<void>;  // settled once the audio clock stands still; undefined while it is wanted
 
   constructor(base: string) {
     this.#base = base;
@@ -204,12 +214,21 @@ export class AudioOutput implements Output {
   }
 
   async ready() {
+    clearTimeout(this.#restTimer);
     if (!this.#context) {
       this.#context = new AudioContext();
       this.#mixer = new Mixer(this.#context, this.load());
       this.#mixer.volume(...this.#volume);
     }
-    await this.#context.resume();
+    let resumed = this.#context.resume();  // at once, while the browser still sees the click
+    if (this.#resting) {
+      resumed.catch(() => {});  // the second one tells whether it worked
+      await Promise.race([this.#resting, new Promise(done => setTimeout(done, SETTLE))]);
+      resumed = this.#context.resume();  // again, for a rest that was only just beginning
+      this.#resting = undefined;
+      this.#shift = null;
+    }
+    await resumed;
   }
 
   note({at: from, until, midi}: Sound, at: number) {
@@ -241,7 +260,20 @@ export class AudioOutput implements Output {
     this.#mixer?.silence();
   }
 
+  /** A running audio clock costs battery, also in silence. */
+  idle() {
+    clearTimeout(this.#restTimer);
+    if (this.#closed) return;
+    this.#restTimer = setTimeout(() => {
+      if (this.#mixer?.busy) this.idle();
+      else this.#resting = this.#context?.suspend().catch(() => {});
+    }, REST);
+  }
+
   close() {
+    this.#closed = true;
+    clearTimeout(this.#restTimer);
+    this.#mixer?.silence();
     if (this.#context?.state !== "closed") void this.#context?.close();
   }
 

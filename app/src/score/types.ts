@@ -8,8 +8,8 @@ export interface Note {
   bar: number;
   at: number;  // from the start of the bar
   length: number;
-  row: Row;
-  staff: number;
+  part: number;  // index in PageScore.parts
+  staff: number;  // within the part, from 1
   step: "C" | "D" | "E" | "F" | "G" | "A" | "B";
   alter: number;
   octave: number;
@@ -20,20 +20,33 @@ export interface Note {
   x: number | null;
 }
 
-export interface Meter { beats: number; beatType: number }
+/** `guessed`: it isn't printed, homr took it from the lengths of the bars. */
+export interface Meter { beats: number; beatType: number; guessed?: true }
+
+/** `at`, `part` and `staff` as in a note. `octave`: how many octaves higher (or lower, below 0) it sounds than written. */
+export interface Clef { at: number; part: number; staff: number; sign: "G" | "F" | "C"; line: number; octave: number }
 
 export interface Bar {
-  length: number;
-  meter: Meter | null;  // only where it is printed
+  length: number;  // 0 where nothing is written: joinPages() takes the time signature in force
+  ends: number[];  // when each staff ends, of those that have something in it
+  meter: Meter | null;  // only where it is printed or guessed
   repeatStart: boolean;
   repeatEnd: number;  // times to play, 0 = no repeat
   endings: number[];
+  key: number | null;  // sharps, or flats below 0; only where it is printed
+  clefs: Clef[];  // only where they are printed
 }
 
-export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[] }
+/** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. */
+export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[] }
 
 /** n+1 bar lines for the n bars of a system. */
-export interface Layout { width: number; height: number; systems: {top: number; bottom: number; bars: number[]}[] }
+export interface Layout {
+  width: number;
+  height: number;
+  systems: {top: number; bottom: number; bars: number[]}[];
+  steps?: Record<number, number>[];  // for each bar: where the notes that start at a time stand, if known better than from the XML
+}
 
 export class ScoreError extends Error {
   override name = "ScoreError";

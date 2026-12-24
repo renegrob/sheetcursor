@@ -1,6 +1,6 @@
-import {expect, test} from "vitest";
+import {describe, expect, test} from "vitest";
 import {bar, elisePage, note, page} from "../../tests/pieces.ts";
-import {TICKS} from "../score/types.ts";
+import {TICKS, type Note} from "../score/types.ts";
 import {joinPages} from "./timeline.ts";
 
 const three = {beats: 3, beatType: 4}, start = {tieStart: true}, stop = {tieStop: true};
@@ -15,6 +15,37 @@ test("pages follow each other, with the time signature in force and every row", 
   expect(t.notes.map(n => [n.bar, n.row, n.start / TICKS, n.end / TICKS])).toEqual(
     [[1, "R", 4, 5], [2, "R", 8, 9], [2, "V1", 8, 9]]);
   expect(new Set(t.notes.map(n => n.id)).size).toBe(3);
+});
+
+test("a page without a time signature goes on in the one in force, also in its empty bars", () => {
+  const six = {beats: 6, beatType: 8};
+  const t = joinPages([page([bar(4), bar(3, {meter: six})]), page([bar(0), bar(3), bar(0, {meter: three})])]);
+  expect(t.bars.map(b => [b.start / TICKS, b.length / TICKS, b.meter])).toEqual(
+    [[0, 4, {beats: 4, beatType: 4}], [4, 3, six], [7, 3, six], [10, 3, six], [13, 3, three]]);
+  expect(joinPages([page([bar(0), bar(0)])]).bars.map(b => [b.length / TICKS, b.number])).toEqual([[4, 1], [4, 2]]);
+});
+
+test("each bar has with it what is printed there", () => {
+  const signed = bar(0, {key: -2, repeatEnd: 2, endings: [1], clefs: [{at: 0, part: 0, staff: 2, sign: "G", line: 2, octave: 0}]});
+  expect(joinPages([page([bar()]), page([signed])]).bars.map(b => b.printed)).toEqual([bar(), signed]);
+});
+
+describe("rows are named for the whole piece", () => {
+  /** The rows of each page, for pages given as the staves of their parts. Each staff has a note. */
+  const rows = (...pages: number[][]) => {
+    const t = joinPages(pages.map(parts => page([bar()], parts.flatMap((staves, part) =>
+      Array.from({length: staves}, (_, i) => note(0, 0, 1, "C4", "R", {part, staff: i + 1}))), [], parts)));
+    return pages.map((_, p) => t.notes.filter(n => n.bar === p).map(n => n.row).join(" "));
+  };
+
+  test.each<[string, number[][], string[]]>([
+    ["two staves are right and left, other parts are voices", [[1, 2, 1]], ["V1 R L V2"]],
+    ["a piece of one staff is for the right hand", [[1], [1]], ["R", "R"]],
+    ["a single staff after voice and piano is the right hand", [[1, 2], [1]], ["V1 R L", "R"]],
+    ["a single staff between pages with voice and piano is the voice", [[1, 2], [1], [1], [1, 2]], ["V1 R L", "V1", "V1", "V1 R L"]],
+    ["a single staff between pages for piano alone is the right hand", [[2], [1], [2]], ["R L", "R", "R L"]],
+    ["a single staff in a piece of voices alone is a voice", [[1, 1], [1]], ["V1 V2", "V1"]],
+  ])("%s", (_, pages, expected) => expect(rows(...pages)).toEqual(expected));
 });
 
 test("a short first bar is the upbeat, number 0", async () => {
@@ -34,6 +65,26 @@ test("a tied chain over a bar line and a page is one note", () => {
   ]);
   expect(t.notes.map(n => [n.start / TICKS, n.end / TICKS, n.length / TICKS, n.struck])).toEqual(
     [[3, 10, 7, true], [10, 11, 1, true]]);
+});
+
+test("where a page is missing the bar before it says so, and no tie goes over it", () => {
+  const pages = [page([bar(), bar()], [note(1, 3, 1, "C4", "R", start)]), page([bar()], [note(0, 0, 2, "C4", "R", stop)])];
+  const t = joinPages(pages, [0, 1]);
+  expect(t.bars.map(b => !!b.gap)).toEqual([false, true, false]);
+  expect(t.notes.map(n => [n.start / TICKS, n.end / TICKS])).toEqual([[7, 8], [8, 10]]);
+  expect(joinPages(pages, [2]).bars.map(b => !!b.gap)).toEqual([false, false, true]);
+});
+
+test("a tie over a page break joins, also when the bar before it was read too short", () => {
+  const spans = (last: Note[], next: Note[]) =>
+    joinPages([page([bar(), bar()], last), page([bar(), bar()], next)]).notes.map(n => [n.start / TICKS, n.end / TICKS]);
+  const left = note(1, 0, 4, "C3", "L");  // the bar is as long as this hand
+  expect(spans([left, note(1, 1, 2, "C4", "R", start)], [note(0, 0, 2, "C4", "R", stop)])).toEqual([[4, 8], [5, 10]]);
+  expect(spans([left, note(1, 1, 2, "C4", "R", start)], [note(0, 0, 4, "C4", "R", {...start, ...stop}), note(1, 0, 1, "C4", "R", stop)]))
+    .toEqual([[4, 8], [5, 13]]);
+  // not from an earlier bar, and not to a later note
+  expect(spans([note(0, 1, 2, "C4", "R", start), left], [note(0, 0, 2, "C4", "R", stop)])).toEqual([[1, 3], [4, 8], [8, 10]]);
+  expect(spans([left, note(1, 1, 2, "C4", "R", start)], [note(0, 1, 2, "C4", "R", stop)])).toEqual([[4, 8], [5, 7], [9, 11]]);
 });
 
 test("a tie end that fits no start is a normal note", () => {

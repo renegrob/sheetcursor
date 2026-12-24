@@ -38,7 +38,7 @@ export function stepsOf(t: Timeline, order: Order, rows: Row[]): Step[] {
 }
 
 /** The index of the step at the printed time of `old` or the next one after it, else of the last one; 0 without `old`. */
-export function samePlace(steps: Step[], old: Step | undefined): number {
+export function samePlace(steps: Step[], old: Pick<Step, "from" | "pass"> | null | undefined): number {
   if (!old || !steps.length) return 0;
   const next = Math.min(...steps.filter(s => s.from >= old.from).map(s => s.from));
   if (next === Infinity) return steps.length - 1;

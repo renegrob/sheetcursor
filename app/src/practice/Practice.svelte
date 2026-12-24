@@ -1,37 +1,63 @@
 <!-- The practice screen: the sheet, the names of the notes, the keyboard and the controls. -->
 <script lang="ts">
-  import {onDestroy, untrack} from "svelte";
+  import {onDestroy, onMount, untrack, type Snippet} from "svelte";
   import Help from "../help/Help.svelte";
   import TourCard from "../help/Tour.svelte";
   import {Tour} from "../help/tour.svelte.ts";
-  import Welcome from "../help/Welcome.svelte";
   import {AudioOutput} from "../player/audio.ts";
   import {Player} from "../player/player.svelte.ts";
   import SettingsMenu from "../settings/Settings.svelte";
   import type {Settings} from "../settings/settings.svelte.ts";
-  import {language} from "../text/i18n.svelte.ts";
+  import {language, t} from "../text/i18n.svelte.ts";
   import {styleFor} from "../text/names.ts";
   import Controls from "./Controls.svelte";
+  import Icon from "./Icon.svelte";
   import Keyboard from "./Keyboard.svelte";
   import {keysFor} from "./keyboard.ts";
   import {onKey} from "./keys.ts";
   import NoteRows from "./NoteRows.svelte";
   import {phone} from "./phone.ts";
-  import type {Practice} from "./practice.svelte.ts";
+  import type {Gap, Practice} from "./practice.svelte.ts";
   import Sheet from "./Sheet.svelte";
 
-  const {practice, settings}: {practice: Practice; settings: Settings} = $props();
+  interface Props {
+    practice: Practice;
+    settings: Settings;
+    unchecked: ReadonlySet<string>;  // the ids of the pages that nobody has compared with the paper
+    doubtful?: ReadonlySet<string>;  // and of those that were probably not read well
+    gap?: Snippet<[Gap]>;  // what stands in the place of a page that isn't ready
+    check: (page: string) => void;
+    topic?: string | null;  // of the tour to start with, "" for its beginning
+  }
+  const {practice, settings, unchecked, doubtful = new Set(), gap, check, topic = null}: Props = $props();
 
   const output = new AudioOutput("sounds/");
   const player = untrack(() => new Player(practice, output));  // the screen is for one piece
   const tour = untrack(() => new Tour(practice, player));
   onDestroy(() => { tour.stop(); player.close(); });
 
+  onMount(() => { if (topic !== null) tour.start(topic); });
+
+  const pageIndex = $derived(practice.line?.page ?? 0), page = $derived(practice.piece.pages[pageIndex].id);
+  const several = $derived(practice.piece.pages.length + (practice.piece.gaps?.length ?? 0) > 1);
   const style = $derived(styleFor(settings.names, language()));
-  const notes = $derived(phone.current ? practice.lineNotes : practice.timeline.notes);  // whose octaves the keyboard shows
+  const number = $derived(practice.piece.pages[pageIndex].number ?? pageIndex + 1);
+
+  // The keys stay where they are when a page joins, until the place gets there.
+  let covered = $state.raw<ReadonlySet<string>>(new Set());
+  $effect.pre(() => {
+    if (!covered.has(page)) covered = new Set(untrack(() => practice.piece.pages).map(page => page.id));
+  });
+  const coveredNotes = $derived(practice.timeline.notes.filter(note => covered.has(practice.piece.pages[practice.timeline.bars[note.bar].page].id)));
+  const notes = $derived(phone.current ? practice.lineNotes : coveredNotes);  // whose octaves the keyboard shows
   const whiteKeys = $derived(keysFor(notes).filter(key => !key.black).length);
   // without the piano both hands are still stepped, but not shown
   const rows = $derived(practice.rows.filter(row => practice.piano || row.startsWith("V")));
+
+  // The button to mark the page goes when that is done, or the music reaches another page. The focus goes on to the next one.
+  $effect.pre(() => {
+    if (!unchecked.has(page) && document.activeElement?.matches(".check")) document.querySelector<HTMLElement>("[data-tour=help]")?.focus();
+  });
 
   function startTour(id?: string) {
     settings.welcomed = true;
@@ -50,18 +76,26 @@
 <svelte:window onkeydown={onkey} onkeyup={onkey} />
 
 <main style:--white-keys={whiteKeys}>
-  <div>
-    <header>
-      <div>
-        <h1>{practice.piece.title}</h1>
-        {#if practice.piece.composer}<small>{practice.piece.composer}</small>{/if}
-      </div>
-      <Help topics={tour.topics} {startTour} />
-      <SettingsMenu {settings} />
-    </header>
-    {#if !settings.welcomed}<Welcome start={() => startTour()} close={() => settings.welcomed = true} />{/if}
-  </div>
-  <Sheet {practice} {player} ongoto={goTo} onpicture={() => output.load()} />
+  <header>
+    <a class="back" data-tour="library" href="#library" aria-label={t("Back to library")} title={t("Back to library")}><Icon name="library" /><span>{t("Library")}</span></a>
+    <div>
+      <h1>{practice.piece.title}</h1>
+      {#if practice.piece.composer}<small>{practice.piece.composer}</small>{/if}
+      {#if unchecked.has(page)}
+        {#if doubtful.has(page)}
+          <small class="unchecked" title={t("Probably not read well. It may help to take the picture again and add it anew.")}>{t("Page {page}: probably not read well", {page: number})}</small>
+        {:else}
+          <small class="unchecked">{several ? t("Page {page}: not checked yet", {page: number}) : t("Not checked yet")}</small>
+        {/if}
+      {/if}
+    </div>
+    {#if unchecked.has(page)}
+      <button class="check" aria-label={t("Mark page as checked")} title={t("Mark page as checked")} onclick={() => check(page)}><Icon name="tick" /><span>{t("Mark page as checked")}</span></button>
+    {/if}
+    <Help topics={tour.topics} {startTour} />
+    <SettingsMenu {settings} />
+  </header>
+  <Sheet {practice} {player} ongoto={goTo} onpicture={() => output.load()} {gap} />
   <div class="notes">
     {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
     {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
@@ -92,13 +126,26 @@
   h1, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h1 { margin: 0; font-size: 19px; line-height: 1.3; }
   small { color: var(--quiet); font-size: 14px; }
+  .back, .check { flex: none; display: inline-flex; align-items: center; min-height: 44px; border-radius: 10px; }
+  .back { gap: 2px; margin-left: -8px; padding: 0 10px 0 4px; color: var(--text); text-decoration: none; }
+  .back:hover { background: var(--panel); }
+  .check { gap: 6px; }
+  .unchecked { flex: none; margin-left: auto; color: var(--warning); }
 
+  @media (width < 1100px) {
+    .check { justify-content: center; width: 48px; padding: 0; }
+    .check span { display: none; }
+  }
   @media (width < 680px), (height < 500px) {
     main { --side: 8px; --keyboard-height: clamp(72px, 30vh - 110px, 150px); grid-template-rows: auto minmax(25dvh, 1fr); }
     header { padding-block: 2px; }
     header > div { flex-direction: column; gap: 0; }
     h1 { max-width: 100%; font-size: 17px; }
     small { max-width: 100%; font-size: 13px; line-height: 1.3; }
+    .back { justify-content: center; width: 44px; margin-left: -4px; padding: 0; }
+    .back span { display: none; }
+    .unchecked { margin-left: 0; }
+    small:has(+ .unchecked) { display: none; }  /* there is room for one line below the title */
   }
   @media (height < 600px) and (width < 560px) {
     main { --keyboard-height: 64px; }

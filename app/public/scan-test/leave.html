@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SheetCursor</title>
+<noscript><meta http-equiv="refresh" content="0; url=../"></noscript>
+<p>The app can read sheet music itself now: <a href="../">to the app</a>.</p>
+<script type="module">
+// Clears away what the scan test page noted in the browser and goes to the app. All other old addresses lead here. This one is
+// new, so no server or browser can still have the old page under it.
+try {
+  sessionStorage.removeItem("proof-reloads");
+  // other pages at the same github.io address have notes too, so delete only the old page's
+  for (const key of Object.keys(localStorage)) if (/^proof-(running$|gpu-)/.test(key)) localStorage.removeItem(key);
+  // The browser would look for the new sw.js by itself, but later. It does the rest, also after this page has gone.
+  const scope = new URL("./", location).href;
+  await (await navigator.serviceWorker.getRegistrations()).find(worker => worker.scope === scope)?.update();
+} catch { /* the browser blocks site data, or there is no connection; the app works all the same */ }
+location.replace("../");
+</script>
+</html>

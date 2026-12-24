@@ -1,5 +1,6 @@
 <!-- The button of the sustain pedal, with an arrow that opens the choice of when the pedal changes. -->
 <script lang="ts">
+  import Menu from "../Menu.svelte";
   import {t} from "../text/i18n.svelte.ts";
   import type {PedalRule} from "../timeline/pedal.ts";
   import Icon from "./Icon.svelte";
@@ -16,48 +17,23 @@
   const current = $derived(rules.find(rule => rule.value === practice.pedalRule)?.label ?? "");
 
   const id = $props.id();
-  let arrow: HTMLElement, menu: HTMLElement;
-  let place = $state.raw({right: 0, bottom: 0});  // of the menu, in pixels from the left and from below
-
-  function onbeforetoggle(event: ToggleEvent) {
-    const {right, top} = arrow.getBoundingClientRect();
-    if (event.newState === "open") place = {right, bottom: innerHeight - top + 6};
-  }
-  function ontoggle(event: ToggleEvent) {
-    if (event.newState === "open") menu.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
-  }
+  let menu: Menu;
 
   function choose(rule: PedalRule) {
     practice.pedalRule = rule;
     practice.pedal = true;
-    close();
-  }
-  function close() {
-    menu.hidePopover();
-    arrow.focus();
-  }
-
-  function onkeydown(event: KeyboardEvent) {
-    if (event.key === "Tab") return close();  // and on from the arrow
-    const items = [...menu.querySelectorAll<HTMLElement>("button")], at = items.indexOf(document.activeElement as HTMLElement);
-    const to = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1}[event.key];
-    if (to === undefined) return;
-    event.preventDefault();  // else the page scrolls
-    items.at(to % items.length)?.focus();
+    menu.close();
   }
 </script>
-
-<svelte:window onresize={() => menu.hidePopover()} />
 
 <span class={["split", practice.pedal && "on"]} data-tour="pedal">
   <button aria-label={t("Sustain pedal")} aria-pressed={practice.pedal} title={t("Sustain pedal on or off (P). It changes {rule}.", {rule: current})}
     onclick={() => practice.pedal = !practice.pedal}><Icon name="pedal" /></button>
-  <button class="arrow" bind:this={arrow} aria-label={t("When the pedal changes")} title={t("When the pedal changes")}
+  <button class="arrow" aria-label={t("When the pedal changes")} title={t("When the pedal changes")}
     aria-haspopup="menu" popovertarget={id}><Icon name="more" /></button>
 </span>
 
-<div {id} bind:this={menu} popover role="menu" tabindex="-1" aria-label={t("The pedal changes")}
-  style:--right="{place.right}px" style:bottom="{place.bottom}px" {onbeforetoggle} {ontoggle} {onkeydown}>
+<Menu {id} bind:this={menu} label={t("The pedal changes")}>
   <p aria-hidden="true">{t("The pedal changes")}</p>
   {#each rules as {value, label} (value)}
     {const checked = $derived(value === practice.pedalRule)}
@@ -65,7 +41,7 @@
       <span class="tick">{#if checked}<Icon name="tick" />{/if}</span>{label}
     </button>
   {/each}
-</div>
+</Menu>
 
 <style>
   button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; }
@@ -85,16 +61,7 @@
     .split button { width: 44px; }
   }
 
-  [popover] {
-    --width: min(300px, 100vw - 16px);
-    inset: auto auto auto clamp(8px, var(--right) - var(--width), 100vw - var(--width) - 8px);
-    width: var(--width);
-    padding: 12px 8px 8px;
-  }
-  p { margin: 0; padding: 0 8px 6px; color: var(--quiet); font-size: 14px; }
-  [popover] button { width: 100%; justify-content: start; gap: 8px; padding: 4px 8px; line-height: 1.25; text-align: left; }
-  [popover] button:hover, [popover] button:focus { background: var(--panel); }
-  [popover] button:focus-visible { outline-offset: -3px; }
+  p { margin: 0; padding: 4px 8px 6px; color: var(--quiet); font-size: 14px; }
   [aria-checked="true"] { font-weight: 700; }
   .tick { flex: none; width: 24px; height: 24px; }
 </style>

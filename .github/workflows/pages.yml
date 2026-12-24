@@ -1,4 +1,4 @@
-# Builds the app and the scan test page and publishes them: https://renegrob.github.io/sheetcursor/
+# Builds the scanner's files and the app and publishes them: https://renegrob.github.io/sheetcursor/
 name: Publish the site
 on:
   push:
@@ -21,11 +21,11 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
-          path: proof/cache
-          key: downloads-${{ hashFiles('proof/pins.json') }}
-      - run: pip install -r proof/requirements.txt
-      - run: python proof/build_site.py
-      - run: python -m pytest proof/tests/test_build.py
+          path: scanner/cache
+          key: downloads-${{ hashFiles('scanner/pins.json') }}
+      - run: pip install -r scanner/requirements.txt
+      - run: python scanner/build.py  # before the app, which lists these files
+      - run: python -m pytest scanner
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "26.15.1"
@@ -35,7 +35,7 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
-      - run: cp -r app/dist site && cp -r proof/site site/scan-test  # the app at the top
+      - run: cp -r app/dist site && cp -r scanner/dist site/scanner
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: site

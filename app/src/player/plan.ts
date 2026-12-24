@@ -4,11 +4,11 @@ import type {Practice} from "../practice/practice.svelte.ts";
 import {midi} from "../score/read.ts";
 import {TICKS} from "../score/types.ts";
 import {clicksOf} from "../timeline/beats.ts";
+import type {Place} from "../timeline/spots.ts";
 import type {Step} from "../timeline/steps.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
 
 export type Playable = Pick<Practice, "timeline" | "steps" | "order" | "loop" | "tempo" | "pedalSpans">;
-export type Place = Pick<Step, "bar" | "pass" | "from">;  // from: as printed; it can be the bar's end
 export interface Sound { at: number; until: number; midi: number }  // seconds from the start of the plan
 export interface Plan {
   step: number | null;  // the index of the step it begins with; null in a gap, where only the beat goes on
@@ -19,7 +19,7 @@ export interface Plan {
   next: Place | null;  // where it goes on if nothing is changed until then
 }
 
-const GRACE = 0.08;  // seconds for each grace note
+export const GRACE = 0.08;  // seconds for each grace note
 
 /** Grace notes sound at the end of what comes before their step. With `first` nothing did, so the plan begins with its own. */
 export function planFrom(p: Playable, place: Place, first = false): Plan {
@@ -60,11 +60,11 @@ function graceNotes(p: Playable, step: Step, main: number, each: number, pedal: 
   }));
 }
 
-const byRow = (notes: TimedNote[]) => Map.groupBy(notes, note => note.row);
-const graceCount = (step: Step) => Math.max(0, ...[...byRow(step.grace).values()].map(notes => notes.length));
+export const byRow = (notes: TimedNote[]) => Map.groupBy(notes, note => note.row);
+export const graceCount = (step: Step) => Math.max(0, ...[...byRow(step.grace).values()].map(notes => notes.length));
 
 /** When a note whose key goes up at `keyUp` ends: the pedal holds a piano note on, and nothing sounds beyond a jump. */
-function soundEnd(p: Playable, step: Step, note: TimedNote, keyUp: number, pedal: boolean) {
+export function soundEnd(p: Playable, step: Step, note: TimedNote, keyUp: number, pedal: boolean) {
   const span = pedal && !note.row.startsWith("V") && p.pedalSpans.find(([down, up]) => down < keyUp && keyUp < up);
   return Math.min(span ? span[1] : keyUp, nextJump(p, step));
 }
@@ -75,7 +75,7 @@ const sameBar = (a: Visit, b: Visit) => a.bar === b.bar && a.pass === b.pass;
 const stepAt = (p: Playable, place: Place) => p.steps.find(step => sameBar(step, place) && step.from === place.from);
 
 /** The bars in playing order; pass: how often the bar came before. */
-function visitsOf({timeline, order, loop}: Playable): Visit[] {
+export function visitsOf({timeline, order, loop}: Playable): Visit[] {
   if (loop) return Array.from({length: loop.to - loop.from + 1}, (_, i) => ({bar: loop.from + i, pass: 0}));
   const passes = timeline.bars.map(() => 0);
   return (order === "repeats" ? timeline.repeated : [...passes.keys()]).map(bar => ({bar, pass: passes[bar]++}));
@@ -92,22 +92,23 @@ function barEnd({timeline}: Playable, bar: number) {
   return start + length;
 }
 
-/** The end of the last bar before the playing order leaves the printed one. */
-function nextJump(p: Playable, step: Place) {
+/** The end of the last bar before the playing order leaves the printed one, or comes to a missing page. */
+export function nextJump(p: Playable, step: Place) {
   const visits = visitsOf(p);
   let {bar} = step;
-  for (let i = visitOf(visits, step) + 1; i > 0 && visits[i]?.bar === bar + 1; i++) bar++;
+  for (let i = visitOf(visits, step) + 1; i > 0 && visits[i]?.bar === bar + 1 && !p.timeline.bars[bar].gap; i++) bar++;
   return barEnd(p, bar);
 }
 
-/** The place itself, or at the end of its bar or outside the loop the start of the bar that follows. null at the end. */
+/** The place itself, or at the end of its bar or outside the loop the start of the bar that follows. null at the end and before a missing page, to which rests lead too. */
 export function onward(p: Playable, place: Place): Place | null {
   const {steps, loop, timeline: {bars}} = p, visits = visitsOf(p), here = visitOf(visits, place);
   if (here >= 0 && place.from < barEnd(p, place.bar)) return {...visits[here], from: place.from};
   const next = visits[here + 1] ?? (loop ? visits[0] : undefined);
-  if (!next) return null;
+  if (!next || bars[place.bar].gap && next.bar === place.bar + 1) return null;
   const from = bars[next.bar].start, left = loop ? visits : visits.slice(here + 1);
   const more = left.some(visit => steps.some(step => sameBar(step, visit)));
   const tiedOver = !loop && next.bar === place.bar + 1 && steps.some(step => step.struck.some(n => n.start < from && n.end > from));
-  return more || tiedOver ? {...next, from} : null;
+  const toGap = !loop && left.some(visit => bars[visit.bar].gap);
+  return more || tiedOver || toGap ? {...next, from} : null;
 }

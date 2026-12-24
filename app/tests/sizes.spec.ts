@@ -1,8 +1,12 @@
 // The layouts, from a wide screen to a small phone, in every language.
 import type {Page} from "@playwright/test";
-import {expect, test, useVoicePage} from "./app.ts";
+import {readFile} from "node:fs/promises";
+import {addPieces, expect, openExample, test, useVoicePage} from "./app.ts";
+import {rawScan, standIn} from "./reading.ts";
 
-test.use({contextOptions: {reducedMotion: "reduce"}});
+// with Chrome's own made-up camera
+test.use({contextOptions: {reducedMotion: "reduce"},
+  launchOptions: {args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]}});
 
 const LANGUAGES = ["en", "de", "fr", "it"];
 const FILES = "**/pieces/fuer-elise";
@@ -13,8 +17,132 @@ interface Saved { language?: string; welcomed?: boolean }
 async function open(page: Page, [width, height]: number[], saved: Saved = {}) {
   await page.addInitScript(saved => localStorage.setItem("sheetcursor-settings", JSON.stringify(saved)), {welcomed: true, ...saved});
   await page.setViewportSize({width, height});
-  await page.goto("./");
+  await openExample(page);
   await expect(page.locator(".band")).toBeVisible();
+}
+
+/** The library with short and long names and tags, and pages that are checked and not. */
+async function openLibrary(page: Page, [width, height]: number[], saved: Saved = {}) {
+  await page.addInitScript(saved => localStorage.setItem("sheetcursor-settings", JSON.stringify(saved)), saved);
+  await page.setViewportSize({width, height});
+  await page.goto("./");
+  await addPieces(page, {title: LONG, tags: ["Kammermusik", "Donaudampfschifffahrtsgesellschaft"], pages: [false, true, false]},
+    {title: "Aria", tags: ["a", "b"]});
+  await expect(page.locator(".piece")).toHaveCount(3);
+}
+const LONG = "Waldhornkonzertsonatensatz Nr. 12 in Es-Dur, Bearbeitung für Klavier";
+
+/** In the open window for adding sheet music: a good page, an empty one, and a file that can't be opened. */
+async function choosePages(page: Page) {
+  const white = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), {width: 900, height: 1200});
+    canvas.getContext("2d")!.fillStyle = "#fff";
+    canvas.getContext("2d")!.fillRect(0, 0, 900, 1200);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  await page.locator("dialog[open] input[type=file]").first().setInputFiles([
+    {name: `${LONG}.jpg`, mimeType: "image/jpeg", buffer: await readFile("public/pieces/fuer-elise/page-1.jpg")},
+    {name: "2.jpg", mimeType: "image/jpeg", buffer: Buffer.from(white, "base64")},
+    {name: `${LONG}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF")}]);
+  await expect(page.locator("dialog[open] .save")).toBeEnabled();
+}
+
+/** The library as it is after a visit in which pages were not added. */
+async function returnToDraft(page: Page) {
+  await page.evaluate(() => new Promise(done => {
+    indexedDB.open("sheetcursor").onsuccess = event => {
+      const db = (event.target as IDBOpenDBRequest).result, transaction = db.transaction("drafts", "readwrite");
+      transaction.objectStore("drafts").put({id: "draft", title: "", pages: Array.from({length: 12}, (_, i) => ({id: `${i}`}))});
+      transaction.oncomplete = () => done(db.close());
+    };
+  }));
+  await page.reload();
+  await expect(page.locator("section .main")).toBeVisible();
+}
+
+/** Of the piece with the long name the first page was probably not read well, the second waits to be read, and the third could not be.
+    Another piece waits as a whole, and one was read and not backed up. */
+async function withUnreadPages(page: Page) {
+  const raw = await rawScan("mayer"), [first, ...others] = raw.systems;
+  await addPieces(page, {title: "Suite"});
+  await page.evaluate(([title, raw, doubtful]) => new Promise(done => {
+    indexedDB.open("sheetcursor").onsuccess = event => {
+      const db = (event.target as IDBOpenDBRequest).result, transaction = db.transaction("pages", "readwrite"), pages = transaction.objectStore("pages");
+      const change = (id: string, values: object) => {
+        pages.get(id).onsuccess = ({target}) => pages.put({...(target as IDBRequest).result, example: undefined, ...values});
+      };
+      const scan = {homr: "1", at: Date.now(), raw};
+      change(`${title} 1`, {scan: {...scan, raw: doubtful}, previous: scan});
+      change("Aria 1", {state: "waiting"});
+      change("Suite 1", {scan});
+      change(`${title} 2`, {state: "waiting"});
+      change(`${title} 3`, {state: "failed", reason: "unreadable", unusable: {homr: "1", at: 1, raw}});
+      transaction.oncomplete = () => done(db.close());
+    };
+  }), [LONG, raw, {...raw, systems: [{...first, staves: 1}, ...others]}] as const);
+  await page.reload();
+}
+
+/** All that is shown before and while pages are read, on a device that probably has too little memory for it. */
+async function throughReading(page: Page, look: (what: string) => Promise<void>) {
+  await withUnreadPages(page);
+  const strip = page.locator(".reading"), dialog = page.locator("dialog[open]"), trouble = (kind?: string) => page.evaluate(kind => { (window as any).trouble = kind; }, kind);
+  await expect(strip).toBeVisible();
+  await expect(page.locator("section .close")).toHaveCount(2);  // of the introduction and the suggestion to back up
+  await look("pages wait");
+  await page.locator(".piece a", {hasText: "Aria"}).click();
+  await expect(page.locator("main ol .picture")).toBeVisible();
+  await expect(strip.last()).toBeVisible();
+  await look("a piece without notes");
+  await page.locator("main > a").click();
+  await strip.locator("button").click();
+  await expect(dialog.locator(".main")).toBeVisible();
+  await look("why it can't read");
+  await dialog.locator("div button:not(.main)").click();
+  await expect(dialog.locator("p")).toHaveCount(2);
+  await look("question");
+  await trouble("download");
+  await dialog.locator(".main").click();
+  await expect(strip.locator(".problem")).toBeVisible();
+  await look("a problem");
+  await trouble();
+  await strip.locator("button").click();
+  await expect(strip.locator("b")).toBeVisible();
+  await look("being read");
+  await page.locator(".piece", {hasText: LONG}).locator(".more").click();
+  await page.locator("[role=menu]:popover-open button").nth(1).click();
+  await expect(dialog.locator(".about .unchecked")).toHaveCount(2);  // not checked, and the doubt
+  await look("pages");
+  await page.keyboard.press("Escape");
+  await page.locator(".piece a", {hasText: LONG}).click();
+  await expect(page.locator(".gap")).toHaveCount(2);
+  await expect(page.locator("header .unchecked")).toHaveAttribute("title");  // the doubt
+  await look("practising");
+}
+const littleMemory = (page: Page) => page.addInitScript(() => Object.defineProperty(navigator, "deviceMemory", {value: 2}));
+
+/** Folds open all that can be in the topmost window. */
+const unfold = (page: Page) => page.evaluate(() => {
+  for (const fold of [...document.querySelectorAll("dialog[open]")].at(-1)!.querySelectorAll("details")) fold.open = true;
+});
+
+/** From the open settings: what the app is, and then its credits, with some of the licence texts and all that is built in. */
+async function openCredits(page: Page, look: (what: string) => Promise<void>) {
+  await page.locator("#settings > button").click();
+  await expect(page.locator("dialog[open] h3").first()).toBeVisible();
+  await look("about");
+  await page.locator("dialog[open] div > button").click();
+  await page.evaluate(() => {
+    for (const fold of document.querySelectorAll<HTMLDetailsElement>("dialog[open] dialog[open] details")) {
+      if (fold.querySelector("details") || fold.querySelector("pre")) fold.open = true;
+    }
+  });
+  await look("credits");
+}
+
+async function startTour(page: Page) {
+  await page.locator(".help").click();
+  await page.locator("dialog[open] .main").click();
 }
 
 /** The example as a piece of three pages. */
@@ -28,11 +156,12 @@ const faults = (page: Page) => page.evaluate(() => {
   const faults: string[] = [];
   const name = (el: Element) => `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent.trim()}`.slice(0, 60);
   const seen = (el: Element) => el.checkVisibility({visibilityProperty: true}) && el.getClientRects().length > 0;
-  const all = [...document.querySelectorAll("body *")].filter(el => seen(el) && !el.closest(".scroller > *, .only-heard, svg"));
+  const sheet = document.querySelector(".scroller"), dialog = document.querySelector("dialog[open]");  // the library scrolls, a dialog too
+  const all = [...(dialog ?? document.body).querySelectorAll("*")].filter(el => seen(el) && !el.closest(".scroller > *, .only-heard, svg"));
   for (const el of all) {
     const box = el.getBoundingClientRect();
     if (box.left < -0.5 || box.right > innerWidth + 0.5) faults.push(`wider than the window: ${name(el)}`);
-    if (box.top < -0.5 || box.bottom > innerHeight + 0.5) faults.push(`below the window: ${name(el)}`);
+    if (sheet && !dialog && (box.top < -0.5 || box.bottom > innerHeight + 0.5)) faults.push(`below the window: ${name(el)}`);
   }
   for (const button of all.filter(el => el.matches("button"))) {
     const box = button.getBoundingClientRect(), text = document.createRange();
@@ -54,7 +183,10 @@ const faults = (page: Page) => page.evaluate(() => {
     const room = list.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - arrow;
     if (canvas.measureText(list.selectedOptions[0].text).width > room) faults.push(`cut off: ${name(list)}`);
   }
-  if (document.querySelector(".scroller")!.getBoundingClientRect().height < innerHeight / 4) faults.push("the sheet is too low");
+  for (const el of [document.documentElement, ...document.querySelectorAll("dialog[open] > div")]) {
+    if (el.scrollWidth > el.clientWidth) faults.push(`scrolls sideways: ${name(el)}`);
+  }
+  if (sheet && sheet.getBoundingClientRect().height < innerHeight / 4) faults.push("the sheet is too low");
   return faults;
 });
 
@@ -77,11 +209,95 @@ for (const [width, height, touch] of [[1440, 900, false], [1024, 768, true], [76
   test.describe(`${width} x ${height}`, () => {
     test.use({hasTouch: touch});
     for (const language of LANGUAGES) {
-      test(`everything fits, with and without the welcome line: ${language}`, async ({page}) => {
-        await open(page, [width, height], {language, welcomed: false});
+      test(`everything fits, also where a page is not checked yet: ${language}`, async ({page}) => {
+        await open(page, [width, height], {language});
         expect(await faults(page)).toEqual([]);
-        await page.locator("section .close").click();
+        await page.goto("./");
+        await addPieces(page, {title: LONG, pages: [false, true]});
+        await page.locator(".piece a", {hasText: LONG}).click();
+        await expect(page.locator(".check")).toBeVisible();
         expect(await faults(page)).toEqual([]);
+        expect((await page.locator("h1").boundingBox())!.width).toBeGreaterThan(70);
+        await page.locator("[popovertarget=settings]").click();
+        await expect(page.locator("#settings")).toBeVisible();
+        expect(await faults(page)).toEqual([]);
+      });
+
+      test(`the library with its menus and windows fits: ${language}`, async ({page}) => {
+        await openLibrary(page, [width, height], {language});
+        const look = async (what: string) => expect([what, await faults(page)]).toEqual([what, []]);
+        const inWindow = async (what: string) => {
+          const box = (await page.locator(what).boundingBox())!;
+          expect([what, box.x >= 0, box.y >= 0, box.x + box.width <= width, box.y + box.height <= height]).toEqual([what, true, true, true, true]);
+        };
+        const more = page.locator(".more").last(), item = (at: number) => page.locator("[role=menu]:popover-open button").nth(at);
+        await look("library");
+        await page.locator("[popovertarget=settings]").click();
+        await inWindow("#settings");
+        await openCredits(page, async what => { await inWindow("dialog[open] dialog[open], dialog[open]:not(:has(dialog[open]))"); await look(what); });
+        for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+        await page.locator(".help").click();
+        await unfold(page);
+        await look("help");
+        await page.keyboard.press("Escape");
+        for (const [at, window] of [[0, "tags"], [1, "pages"], [2, "export"], [-1, "delete"]] as const) {  // -1: the last
+          await more.click();
+          await inWindow("[role=menu]:popover-open");
+          await look("menu");
+          await item(at).click();
+          await inWindow("dialog[open]");
+          if (window === "export") await expect(page.locator("dialog[open] .main")).toBeEnabled();
+          if (window === "pages") await page.locator(".select input").first().check();
+          await look(window);
+          await page.keyboard.press("Escape");
+        }
+        await page.keyboard.press("Escape");
+        await page.evaluate(() => { delete (window as any).showSaveFilePicker; });
+        await page.locator(".tools .everything").click();
+        const download = page.waitForEvent("download");
+        await page.locator("dialog[open] .main").click();
+        await expect(page.locator("dialog[open]")).toContainText("sheetcursor-");
+        await look("is it saved");
+        await page.locator("dialog[open] .main").click();
+        await expect(page.locator("dialog[open]")).toHaveCount(0);
+        await look("exported");
+        await page.locator("input[type=file][accept*=zip]").setInputFiles(await (await download).path());
+        await expect(page.locator("dialog[open] label")).toHaveCount(3);
+        await inWindow("dialog[open]");
+        await look("import");
+        await page.keyboard.press("Escape");
+        await page.locator(".tools .main").click();
+        await inWindow("dialog[open]");
+        await look("add");
+        if (!touch) {  // others open the camera app
+          await page.locator("dialog[open] button.main").first().click();
+          await expect(page.locator("dialog[open] dialog[open] video")).toBeVisible();
+          await look("camera");
+          await page.keyboard.press("Escape");
+        }
+        await choosePages(page);
+        await look("pages to add");
+        await page.keyboard.press("Escape");
+        await look("discard");
+        await page.locator("dialog[open] dialog[open] .danger").click();
+        await returnToDraft(page);
+        await look("a draft waits");
+        const top = () => page.locator(".piece").first().evaluate(piece => piece.getBoundingClientRect().top + scrollY);
+        const before = await top();
+        await page.locator("button.select").click();
+        await page.locator(".piece button").first().click();
+        await look("selecting");
+        if (width >= 700) expect(await top()).toBe(before);  // nothing jumps
+      });
+
+      test(`what is shown before and while pages are read fits: ${language}`, async ({page}) => {
+        await standIn(page);
+        await littleMemory(page);
+        await openLibrary(page, [width, height], {language});
+        await throughReading(page, async what => expect([what, await faults(page)]).toEqual([what, []]));
+        const gaps = await page.locator(".gap").evaluateAll(gaps => gaps.map(gap => [...gap.querySelectorAll("*")]
+          .every(({scrollWidth, clientWidth}) => scrollWidth <= clientWidth || !clientWidth) && gap.scrollWidth <= gap.clientWidth));
+        expect(gaps).toEqual([true, true]);
       });
     }
   });
@@ -90,10 +306,10 @@ for (const [width, height, touch] of [[1440, 900, false], [1024, 768, true], [76
 for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [844, 390], [667, 375], [320, 568]]) {
   for (const language of LANGUAGES) {
     test(`the tour's card leaves free what it marks, ${width} x ${height}: ${language}`, async ({page}) => {
-      await open(page, [width, height], {language, welcomed: false});
-      await page.locator("section button").first().click();
-      for (let number = 1; number <= 10; number++) {
-        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 10$`));
+      await open(page, [width, height], {language});
+      await startTour(page);
+      for (let number = 1; number <= 11; number++) {
+        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 11$`));
         for (let look = 0; look < 3; look++) {
           await page.waitForTimeout(150);  // the demonstration goes on meanwhile
           expect([number, await cardFaults(page), await faults(page)]).toEqual([number, [], []]);
@@ -105,8 +321,8 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
 }
 
 test("on a phone the card stays put while the band moves along its line", async ({page}) => {
-  await open(page, [390, 844], {welcomed: false});
-  await page.locator("section button").first().click();
+  await open(page, [390, 844]);
+  await startTour(page);
   const places = await page.evaluate(async () => {
     const cards = new Set<string>(), bands = new Set<string>();
     for (const start = performance.now(); performance.now() - start < 4000;) {
@@ -259,7 +475,7 @@ test("after a resize or rotation the current line is scrolled back into view", a
 });
 
 test("a line too high for the window can be scrolled, and stepping along it leaves it there", async ({page}) => {
-  await open(page, [844, 390], {welcomed: false});  // the welcome line takes the room
+  await open(page, [844, 330]);
   const scrolled = () => page.locator(".scroller").evaluate(sheet => sheet.scrollTop);
   await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, 50));
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
@@ -386,7 +602,10 @@ test.describe("scrolling with a finger", () => {
     await finger.lift();
     await playsOn(page);
     expect(await scrolledTo(page)).toBe(there);
-    await page.clock.fastForward(5000);
+    await page.clock.fastForward(3000);
+    await playsOn(page, 1);
+    expect(await scrolledTo(page)).toBe(there);
+    await page.clock.fastForward(2000);
     await expect.poll(async () => (await linesShown(page)).lines[0]).toBeGreaterThanOrEqual(4);
 
     await swipe(page, 300);
@@ -477,7 +696,7 @@ test("on a wide screen a click beside the page doesn't keep the sheet from follo
 
 test("on a phone the message about a page without its picture stays in view along its lines", async ({page}) => {
   await severalPages(page);
-  await page.route(`${FILES}/page-2.jpg`, route => route.abort());
+  await page.route(`${FILES}/page-2.jpg`, route => route.fulfill({contentType: "image/jpeg", body: "damaged"}));
   await open(page, [390, 844]);
   for (let i = 0; i < 220; i++) await page.keyboard.press("ArrowRight");
   expect((await linesShown(page)).lines[0]).toBe(6);  // the third of the second page
@@ -555,7 +774,22 @@ const paleTexts = (page: Page) => page.evaluate(() => {
 
 test("small text has enough contrast, wherever it stands", async ({page}) => {
   const good = {count: true, pale: []};
-  await open(page, [1440, 900], {welcomed: false});
+  await openLibrary(page, [1440, 900]);
+  expect(await paleTexts(page)).toEqual(good);
+  await page.locator(".more").last().click();
+  await page.locator("[role=menu]:popover-open button").nth(1).click();
+  await page.locator(".select input").first().check();
+  expect(await paleTexts(page)).toEqual(good);
+  await page.keyboard.press("Escape");
+  await page.locator(".tools .main").click();
+  expect(await paleTexts(page)).toEqual(good);
+  await choosePages(page);
+  expect(await paleTexts(page)).toEqual(good);
+  await page.keyboard.press("Escape");
+  await page.locator("dialog[open] dialog[open] .danger").click();
+  await page.locator("button.select").click();
+  expect(await paleTexts(page)).toEqual(good);
+  await open(page, [1440, 900]);
   expect(await paleTexts(page)).toEqual(good);
   const held = page.locator(".key.held").first();
   for (let i = 0; i < 130 && !await held.count(); i++) await page.keyboard.press("ArrowRight");
@@ -565,28 +799,57 @@ test("small text has enough contrast, wherever it stands", async ({page}) => {
   const button = (name: string) => page.getByRole("button", {name, exact: true});
   for (const name of ["When the pedal changes", "Settings", "Help"]) {
     await button(name).click();
+    if (name === "Help") await unfold(page);
     expect([name, await paleTexts(page)]).toEqual([name, good]);
     await page.keyboard.press("Escape");
   }
-  await button("Start the tour").click();
+  await button("Settings").click();
+  await openCredits(page, async what => expect([what, await paleTexts(page)]).toEqual([what, good]));
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+  await startTour(page);
   await button("Topics").click();
   expect(await paleTexts(page)).toEqual(good);
+});
+
+test("so does what is shown before and while pages are read", async ({page}) => {
+  await standIn(page);
+  await littleMemory(page);
+  await openLibrary(page, [1440, 900]);
+  await throughReading(page, async what => expect([what, await paleTexts(page)]).toEqual([what, {count: true, pale: []}]));
 });
 
 for (const [width, height] of [[1024, 768], [390, 844], [844, 390]]) {
   test.describe(`with a finger, ${width} x ${height}`, () => {
     test.use({hasTouch: true});
     test("everything to tap is at least 44 pixels wide and high", async ({page}) => {
-      await open(page, [width, height], {welcomed: false});
-      const small = () => page.evaluate(() => [...document.querySelectorAll("button, select, input")]
-        .filter(el => el.checkVisibility()).map(el => ({name: el.outerHTML.slice(0, 90), box: el.getBoundingClientRect()}))
+      await openLibrary(page, [width, height]);
+      const small = () => page.evaluate(() => [...document.querySelectorAll("button, select, input, summary, .grip, .piece a, .back")]
+        .filter(el => el.checkVisibility()).map(el => el.closest("label.select") ?? el).map(el => ({name: el.outerHTML.slice(0, 90), box: el.getBoundingClientRect()}))
         .filter(({box}) => box.width < 44 || box.height < 44).map(({name, box}) => `${name} ${box.width} x ${box.height}`));
+      expect(await small()).toEqual([]);
+      await page.locator(".help").tap();
+      expect(await small()).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.locator(".more").last().tap();
+      expect(await small()).toEqual([]);
+      await page.locator("[role=menu]:popover-open button").nth(1).tap();
+      await page.locator(".select input").first().tap();
+      expect(await small()).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.locator(".tools .main").tap();
+      await choosePages(page);
+      expect(await small()).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.locator("dialog[open] dialog[open] .danger").tap();
+      await returnToDraft(page);
+      expect(await small()).toEqual([]);
+      await open(page, [width, height]);
       expect(await small()).toEqual([]);
       await page.locator("[data-tour='loop-button']").tap();
       await page.getByRole("button", {name: "When the pedal changes"}).tap();
       expect(await small()).toEqual([]);
       await page.keyboard.press("Escape");
-      await page.getByRole("button", {name: "Start the tour"}).tap();
+      await startTour(page);
       expect(await small()).toEqual([]);
     });
   });
@@ -597,7 +860,7 @@ test("with the Tab key the focus can be seen on everything", async ({page}) => {
   await page.locator("[data-tour='loop-button']").click();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   const unseen: string[] = [], stops = new Set<string>();
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 23; i++) {
     await page.keyboard.press("Tab");
     const at = await page.evaluate(() => {
       const el = document.activeElement!, {outlineStyle, outlineWidth, outlineOffset} = getComputedStyle(el), box = el.getBoundingClientRect();
@@ -616,6 +879,6 @@ test("with the Tab key the focus can be seen on everything", async ({page}) => {
     stops.add(at.name);
     if (!at.seen) unseen.push(at.name);
   }
-  expect(stops.size).toBeGreaterThanOrEqual(17);  // two in the top bar, 15 controls
+  expect(stops.size).toBeGreaterThanOrEqual(18);  // three in the top bar, 15 controls
   expect(unseen).toEqual([]);
 });

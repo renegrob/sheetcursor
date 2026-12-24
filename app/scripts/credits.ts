@@ -32,8 +32,16 @@ const packagesOf = (ids: string[]) =>
 /** Provides `virtual:credits`, the licences of what the app is built from, and stops a build if one is missing. */
 export function creditsPlugin(): Plugin {
   let dev = false;
+  const inWorkers: string[] = [];  // Vite bundles each web worker apart, before the bundle that starts it is written
+  const workerModules: Plugin = {
+    name: "credits-of-workers",
+    generateBundle(_options, bundle) {
+      inWorkers.push(...Object.values(bundle).flatMap(file => file.type === "chunk" ? file.moduleIds : []));
+    },
+  };
   return {
     name: "credits",
+    config: () => ({worker: {plugins: () => [workerModules]}}),
     configResolved(config) { dev = config.command === "serve"; },
     resolveId: id => id === "virtual:credits" ? VIRTUAL : null,
     load(id) {
@@ -43,7 +51,7 @@ export function creditsPlugin(): Plugin {
       return `export default ${credits};`;
     },
     renderChunk(code, _chunk, _options, meta) {
-      const credits = creditsFor(packagesOf(Object.values(meta.chunks).flatMap(chunk => chunk.moduleIds)));
+      const credits = creditsFor(packagesOf([...inWorkers, ...Object.values(meta.chunks).flatMap(chunk => chunk.moduleIds)]));
       return code.includes(PLACEHOLDER) ? code.replace(PLACEHOLDER, () => JSON.stringify(credits)) : null;
     },
   };

@@ -1,0 +1,7 @@
+# What build.py and test_build.py need (Python 3.12)
+onnx==1.24.0
+numpy==2.5.5
+protobuf==7.37.1
+ml_dtypes==0.7.0
+typing_extensions==4.16.0
+pytest==9.2.0

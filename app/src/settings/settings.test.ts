@@ -21,6 +21,29 @@ test("settings survive a new Settings, and saving a piece keeps its other values
   expect(second.forPiece("b")).toEqual({});
 });
 
+test("two tabs take over each other's changes and erase none", () => {
+  const storage = memory(), here = new Settings(storage), there = new Settings(storage);
+  there.savePiece("a", {tempo: 60});
+  there.language = "de";
+  here.savePiece("a", {pedal: false});
+  here.savePiece("b", {tempo: 90});
+  expect(there.forPiece("a")).toEqual({tempo: 60, pedal: false});
+  there.removePiece("a");
+  expect(here.language).toBe("de");
+  expect([here.forPiece("a"), here.forPiece("b")]).toEqual([{}, {tempo: 90}]);
+  here.names = "german";
+  window.dispatchEvent(new StorageEvent("storage"));  // the browser tells the other tab
+  expect(there.names).toBe("german");
+});
+
+test("values that find no room last for the visit", () => {
+  const storage = memory(JSON.stringify({language: "de"})), settings = new Settings(storage);
+  storage.setItem = () => { throw new DOMException("", "QuotaExceededError"); };
+  settings.language = "fr";
+  settings.savePiece("a", {tempo: 90});
+  expect([settings.language, settings.forPiece("a")]).toEqual(["fr", {tempo: 90}]);
+});
+
 test("a damaged entry counts as missing", () => {
   for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("printed");
   const settings = new Settings(memory(JSON.stringify({

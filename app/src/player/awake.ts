@@ -1,7 +1,8 @@
-// Keeps the screen on while the music plays: the hands are on the piano, not on the screen.
+// Keeps the screen on while the music plays, as the hands are on the piano, and while pages are read, as a dark phone slows that
+// down. Both may want it at once: each has a lock of its own.
 
-/** Asks for a lit screen until the returned function is called. A refusal is ignored. */
-export function stayAwake(): () => void {
+/** Asks for a lit screen until the returned function is called. `answer` is told each time whether the browser does it. */
+export function stayAwake(answer: (on: boolean) => void = () => {}): () => void {
   let ended = false;
   const locks: WakeLockSentinel[] = [];
   const letGo = () => { for (const lock of locks.splice(0)) void lock.release().catch(() => {}); };
@@ -10,8 +11,9 @@ export function stayAwake(): () => void {
     try {
       locks.push(await navigator.wakeLock.request("screen"));
       if (ended) letGo();
+      else answer(true);
     } catch {
-      // not supported, or the battery is low
+      if (!ended) answer(false);  // not supported, or the battery is low
     }
   };
   document.addEventListener("visibilitychange", ask);  // the browser lets go whenever the user leaves the page

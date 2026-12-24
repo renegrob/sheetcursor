@@ -234,4 +234,16 @@ export const TOPICS: Topic[] = [
       press("settings");
     },
   },
+  {
+    id: "add", target: "library",
+    title: english("Your own sheet music"),
+    text: english("This button leads to the library. There you add photos, pictures and PDFs with “Add sheet music”."),
+    async show(_p, _player, wait, press) {
+      await wait(0.8);
+      press("library");
+    },
+  },
 ];
+
+/** What the tour shows with the example, which has no voice. For where the example isn't open yet. */
+export const EXAMPLE_TOPICS = TOPICS.filter(topic => topic.id !== "voice");

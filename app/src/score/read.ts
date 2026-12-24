@@ -1,7 +1,7 @@
 // Reads homr's MusicXML of one page.
 import {placeSteps} from "./places.ts";
 import {english} from "../text/english.ts";
-import {ScoreError, TICKS, type Bar, type Layout, type Meter, type Note, type PageScore, type Row} from "./types.ts";
+import {ScoreError, TICKS, type Bar, type Clef, type Layout, type Meter, type Note, type PageScore} from "./types.ts";
 
 export {ScoreError};
 
@@ -13,32 +13,43 @@ const text = (el: Element, selector: string) => el.querySelector(selector)?.text
 
 /** What one bar collects from all parts. Times stay unrounded until the end, so that they don't drift. */
 interface Draft {
-  end: number;
+  ends: Map<string, number>;  // by part and staff
   meter: Meter | null;
   repeatStart: boolean;
   repeatEnd: number;
   endingStart: number[];
   endingStop: boolean;
+  key: number | null;
+  clefs: Clef[];
 }
 
 export function readPage(xml: string, layout: Layout): PageScore {
+  return placeSteps(readNotes(xml, layout.width), layout);
+}
+
+/** The page with the places as homr gave them, for a picture of this width. */
+export function readNotes(xml: string, width: number): PageScore {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.querySelector("parsererror")) throw new ScoreError(english("not readable as XML"));
-  const parts = [...doc.querySelectorAll("score-partwise > part")];
-  if (!parts.some(part => part.querySelector("measure"))) throw new ScoreError(english("no part with a bar"));
+  const all = [...doc.querySelectorAll("score-partwise > part")];
+  if (!all.some(part => part.querySelector("measure"))) throw new ScoreError(english("no part with a bar"));
+  const parts = withoutTablature(all);
 
   const drafts: Draft[] = [], notes: Note[] = [], pedal: PageScore["pedal"] = [];
-  const rows = rowsOf(parts);
   parts.forEach((part, p) => {
     let divisions = 1;
     part.querySelectorAll(":scope > measure").forEach((measure, bar) => {
-      const draft = drafts[bar] ??= {end: 0, meter: null, repeatStart: false, repeatEnd: 0, endingStart: [], endingStop: false};
+      const draft = drafts[bar] ??= {ends: new Map(), meter: null, repeatStart: false, repeatEnd: 0, endingStart: [], endingStop: false,
+        key: null, clefs: []};
       let now = 0, previous = 0;  // the next note's start, and the last one's for its chord
       const ticks = (el: Element, selector: string) => Number(text(el, selector)) * TICKS / divisions;
       for (const el of measure.children) {
         if (el.tagName === "attributes") {
           divisions = Number(text(el, "divisions")) || divisions;
-          draft.meter ??= meterOf(el);
+          const meter = meterOf(el);
+          if (!draft.meter || (draft.meter.guessed && meter && !meter.guessed)) draft.meter = meter;  // another part may have it printed
+          draft.key ??= keyOf(el);
+          draft.clefs.push(...clefsOf(el, p, Math.round(now)));
         } else if (el.tagName === "backup") {
           now = Math.max(0, now - ticks(el, "duration"));
         } else if (el.tagName === "forward") {
@@ -57,17 +68,17 @@ export function readPage(xml: string, layout: Layout): PageScore {
           const start = !grace && el.querySelector("chord") ? previous : now;
           const end = start + (grace ? 0 : ticks(el, "duration"));
           if (!el.querySelector("chord") && !grace) [previous, now] = [start, end];
-          draft.end = Math.max(draft.end, end);
-          const pitch = el.querySelector("pitch");
-          if (!pitch) continue;
           const staff = Number(text(el, "staff")) || 1, at = Math.round(start);
+          draft.ends.set(`${p} ${staff}`, Math.max(draft.ends.get(`${p} ${staff}`) ?? 0, end));
+          const pitch = el.querySelector("pitch"), step = pitch && text(pitch, "step");
+          if (!step || !/^[A-G]$/.test(step)) continue;  // an import can have anything there, and downloads are written from it
           notes.push({
-            id: 0, bar, at, length: Math.round(end) - at, row: rows[p](staff), staff,
-            step: text(pitch, "step") as Note["step"], alter: Number(text(pitch, "alter")), octave: Number(text(pitch, "octave")),
+            id: 0, bar, at, length: Math.round(end) - at, part: p, staff,
+            step: step as Note["step"], alter: Number(text(pitch, "alter")), octave: Number(text(pitch, "octave")),
             tieStart: el.querySelector(`tie[type="start"], tied[type="start"]`) !== null,
             tieStop: el.querySelector(`tie[type="stop"], tied[type="stop"]`) !== null,
             ...(grace && {graceTo: at}),
-            x: placeOf(el, layout),
+            x: placeOf(el, width),
           });
         }
       }
@@ -77,18 +88,31 @@ export function readPage(xml: string, layout: Layout): PageScore {
   notes.sort((a, b) => a.bar - b.bar || a.at - b.at);
   notes.forEach((note, id) => note.id = id);
   pedal.sort((a, b) => a.bar - b.bar || a.at - b.at);
-  return placeSteps({bars: barsOf(drafts), notes, pedal}, layout);
+  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf)};
 }
 
-/** For each part the row of each of its staves. */
-function rowsOf(parts: Element[]): ((staff: number) => Row)[] {
-  const staves = parts.map(part => Math.max(1, ...[...part.querySelectorAll("staves, staff")].map(el => Number(el.textContent))));
-  let voices = 0;
-  return staves.map(count => {
-    if (count > 1) return staff => staff === 1 ? "R" : "L";
-    const row: Row = parts.length === 1 ? "R" : `V${++voices}`;
-    return () => row;
-  });
+const stavesOf = (part: Element) => Math.max(1, ...[...part.querySelectorAll("staves, staff")].map(el => Number(el.textContent)));
+
+/** homr takes guitar tablature for staves with a C clef and hardly a note. They are left out where another part has notes. */
+function withoutTablature(parts: Element[]): Element[] {
+  const hasNotes = (part: Element) => part.querySelectorAll("pitch").length >= Math.max(1, part.querySelectorAll("measure").length);
+  const onlyC = (part: Element) => {
+    const signs = [...part.querySelectorAll("clef > sign")];
+    return signs.length > 0 && signs.every(sign => sign.textContent === "C");
+  };
+  return parts.some(hasNotes) ? parts.filter(part => hasNotes(part) || !onlyC(part)) : parts;
+}
+
+function keyOf(attributes: Element): number | null {
+  const fifths = text(attributes, "key > fifths");
+  return fifths ? Number(fifths) : null;
+}
+
+function clefsOf(attributes: Element, part: number, at: number): Clef[] {
+  return [...attributes.querySelectorAll("clef")].map(clef => ({
+    at, part, staff: Number(clef.getAttribute("number")) || 1, sign: text(clef, "sign") as Clef["sign"],
+    line: Number(text(clef, "line")), octave: Number(text(clef, "clef-octave-change")),
+  })).filter(({sign}) => /^[A-Za-z]+$/.test(sign));  // as with the notes
 }
 
 /** Null without a time signature of a whole number of beats over a note value from a whole to a 32nd. */
@@ -96,7 +120,8 @@ function meterOf(attributes: Element): Meter | null {
   const time = attributes.querySelector("time");
   if (!time || time.querySelectorAll("beats").length !== 1) return null;
   const beats = Number(text(time, "beats")), beatType = Number(text(time, "beat-type"));
-  return Number.isInteger(beats) && beats > 0 && [1, 2, 4, 8, 16, 32].includes(beatType) ? {beats, beatType} : null;
+  return Number.isInteger(beats) && beats > 0 && [1, 2, 4, 8, 16, 32].includes(beatType)
+    ? {beats, beatType, ...(time.getAttribute("print-object") === "no" && {guessed: true})} : null;
 }
 
 function readBarline(barline: Element, draft: Draft) {
@@ -110,13 +135,9 @@ function readBarline(barline: Element, draft: Draft) {
 }
 
 function barsOf(drafts: Draft[]): Bar[] {
-  let inForce: Meter = {beats: 4, beatType: 4};  // for an empty bar before any time signature
-  const bars = drafts.map(draft => {
-    inForce = draft.meter ?? inForce;
-    return {
-      length: Math.round(draft.end) || inForce.beats * 4 * TICKS / inForce.beatType, meter: draft.meter,
-      repeatStart: draft.repeatStart, repeatEnd: draft.repeatEnd, endings: [] as number[],
-    };
+  const bars = drafts.map(({ends, meter, repeatStart, repeatEnd, key, clefs}): Bar => {
+    const rounded = [...ends.values()].map(Math.round);
+    return {length: Math.max(0, ...rounded), ends: rounded, meter, repeatStart, repeatEnd, endings: [], key, clefs};
   });
   drafts.forEach((draft, first) => {
     if (!draft.endingStart.length) return;
@@ -136,10 +157,10 @@ function lastOfEnding(drafts: Draft[], first: number) {
 }
 
 /** homr notes where it saw each note: a comment "imgpos: X, Y" in pixels of the picture. */
-function placeOf(note: Element, layout: Layout) {
+function placeOf(note: Element, width: number) {
   for (const node of note.childNodes) {
     const found = node.nodeType === Node.COMMENT_NODE && /imgpos:\s*([\d.]+)/.exec(node.textContent!);
-    if (found) return Number(found[1]) / layout.width;
+    if (found) return Number(found[1]) / width;
   }
   return null;
 }

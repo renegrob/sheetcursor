@@ -1,4 +1,4 @@
-import {describe, expect, test, vi} from "vitest";
+import {describe, expect, onTestFinished, test, vi} from "vitest";
 import {userEvent} from "vitest/browser";
 import {AudioOutput, Mixer, loadSounds, type Sounds} from "./audio.ts";
 
@@ -90,7 +90,17 @@ test("notes and clicks have a volume each", async () => {
   expect(loudest(samples, 1.5, 1.7)).toBeGreaterThan(0.05);
 });
 
-test("the clock runs evenly before there is sound, and on as it starts", async () => {
+/** Without a click the browser allows no sound. */
+async function clickSomewhere() {
+  const button = document.body.appendChild(document.createElement("button"));
+  await userEvent.click(button);
+  button.remove();
+}
+
+// On a busy computer the audio clock can start with a step, about 50 ms. A clock that is wrong is so at every try.
+const BUSY = {retry: 3};
+
+test("the clock runs evenly before there is sound, and on as it starts", BUSY, async () => {
   const out = new AudioOutput("/not-there/"), before = performance.now() / 1000, start = out.now();
   const strayed = () => Math.abs((out.now() - start) - (performance.now() / 1000 - before));
   const pause = () => new Promise(done => setTimeout(done, 50));
@@ -100,9 +110,7 @@ test("the clock runs evenly before there is sound, and on as it starts", async (
   await pause();
   expect(strayed()).toBeLessThan(0.01);
 
-  const button = document.body.appendChild(document.createElement("button"));
-  await userEvent.click(button);  // without it the browser allows no sound
-  button.remove();
+  await clickSomewhere();
   await out.ready();
   for (let i = 0; i < 3; i++) {
     await pause();
@@ -114,4 +122,131 @@ test("the clock runs evenly before there is sound, and on as it starts", async (
   expect((close.mock.contexts[0] as AudioContext).state).toBe("closed");
   close.mockRestore();
   out.note({at: 0, until: 1, midi: 60}, out.now());  // nothing to hear, but no harm
+});
+
+describe("the audio clock rests to save the battery", () => {
+  const real = (ms: number) => new Promise(done => realTimeout(done, ms)), realTimeout = setTimeout;
+  const long = {at: 0, until: 60, midi: 60};
+
+  /** An output that is ready, its context, and how loud it is now. The timers of the output wait for vi. */
+  async function started() {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...to: unknown[]) => AudioNode, samples = new Float32Array(256);
+    let ear!: AnalyserNode;
+    const spy = vi.spyOn(AudioNode.prototype, "connect").mockImplementation(function (this: AudioNode, ...to: unknown[]) {
+      if (to[0] === this.context.destination) {
+        ear = new AnalyserNode(this.context, {fftSize: 256});
+        connect.call(this, ear);
+      }
+      return connect.apply(this, to);
+    } as typeof connect as any);
+    const out = new AudioOutput("/not-there/");
+    await clickSomewhere();
+    await out.ready();
+    spy.mockRestore();
+    vi.useFakeTimers({toFake: ["setTimeout", "clearTimeout"]});
+    onTestFinished(() => { out.close(); vi.useRealTimers(); });
+    const level = () => { ear.getFloatTimeDomainData(samples); return Math.max(...samples.map(Math.abs)); };
+    return {out, context: ear.context as AudioContext, level};
+  }
+
+  /** Milliseconds from asking for the sound until a note is heard. */
+  async function delay({out, level}: Awaited<ReturnType<typeof started>>) {
+    const asked = performance.now();
+    await out.ready();
+    out.note(long, out.now());
+    while (level() < 0.02 && performance.now() - asked < 2000) await real(1);
+    return performance.now() - asked;
+  }
+
+  test("5 seconds after a pause; the next note comes without a delay, and the clock is right", BUSY, async () => {
+    const sound = await started(), {out, context} = sound;
+    out.note(long, out.now());
+    await real(100);
+    out.silence();
+    out.idle();
+    vi.advanceTimersByTime(4900);
+    await real(400);  // the fading out
+    expect(context.state).toBe("running");
+    const clock = performance.now() / 1000 - out.now();
+    // The best of a few tries: a busy computer misses some, but a delay that is built in would show in all of them.
+    let best = Infinity;
+    for (let tries = 0; tries < 5 && best >= 100; tries++) {
+      vi.advanceTimersByTime(tries ? 5000 : 100);
+      await expect.poll(() => context.state).toBe("suspended");
+      await real(300);
+      best = Math.min(best, await delay(sound));
+      out.silence();
+      out.idle();
+    }
+    expect(best).toBeLessThan(100);
+    expect(Math.abs(performance.now() / 1000 - out.now() - clock)).toBeLessThan(0.04);
+  });
+
+  test("not while a note still sounds, but after it", async () => {
+    const {out, context} = await started();
+    out.note(long, out.now());
+    out.idle();
+    vi.advanceTimersByTime(20_000);
+    await real(100);
+    expect(context.state).toBe("running");
+    out.silence();
+    vi.advanceTimersByTime(5000);
+    await expect.poll(() => context.state).toBe("suspended");
+  });
+
+  test("not once more was asked for, however long that has gaps", async () => {
+    const {out, context} = await started();
+    out.idle();
+    vi.advanceTimersByTime(4000);
+    await out.ready();
+    vi.advanceTimersByTime(20_000);
+    await real(100);
+    expect(context.state).toBe("running");
+  });
+
+  test("a note asked for while it is just going to rest is heard", async () => {
+    const sound = await started(), {out, context} = sound;
+    const suspend = context.suspend.bind(context);
+    context.suspend = async () => { await real(50); await suspend(); };  // some browsers take their time
+    out.idle();
+    vi.advanceTimersByTime(5000);
+    expect(await delay(sound)).toBeLessThan(2000);  // else nothing was heard
+    await real(200);
+    expect(context.state).toBe("running");
+    expect(sound.level()).toBeGreaterThan(0.01);
+  });
+
+  test("a rest that the browser never confirms holds up the next note only for a moment", async () => {
+    const {out, context} = await started();
+    context.suspend = () => new Promise(() => {});
+    out.idle();
+    vi.advanceTimersByTime(5000);
+    const ready = out.ready().then(() => "ready");
+    await vi.advanceTimersByTimeAsync(500);  // the player waits for a second
+    expect(await Promise.race([ready, real(500)])).toBe("ready");
+  });
+
+  test("closing while a note waits for the rest tells only who asked for the note", async () => {
+    const {out, context} = await started(), unhandled = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener("unhandledrejection", unhandled);
+    onTestFinished(() => window.removeEventListener("unhandledrejection", unhandled));
+    const suspend = context.suspend.bind(context);
+    context.suspend = async () => { await suspend(); await real(50); };
+    out.idle();
+    vi.advanceTimersByTime(5000);
+    await real(20);
+    const failed = out.ready().then(() => false, () => true);
+    out.close();
+    expect(await failed).toBe(true);
+    await real(50);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test("once closed it waits for nothing, also with a note left", async () => {
+    const {out} = await started();
+    out.note(long, out.now());
+    out.close();
+    out.idle();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

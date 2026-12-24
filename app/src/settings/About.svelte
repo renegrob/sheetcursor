@@ -4,13 +4,15 @@
   import {t} from "../text/i18n.svelte.ts";
   import Credits from "./Credits.svelte";
   import {parts, SOURCE} from "./credits.ts";
+  import {HOMR_NOTICE, WEIGHTS_NOTICE} from "./scanner-credits.ts";
 
   let credits: Dialog;
 </script>
 
-<p>{t("Shows which notes and keys to play, and helps you practise. Nothing you do here is sent anywhere.")}</p>
+<p>{t("Reads your sheet music, shows which notes and keys to play, and helps you practise. Nothing you do here is sent anywhere.")}</p>
 
 <h3>{t("Licence")}</h3>
+<p lang="en">© 2026 the SheetCursor contributors</p>
 <p>{t("Free software under the GNU AGPL 3.0, without any warranty.")}</p>
 <p>
   <a href={SOURCE} target="_blank" rel="noreferrer">{t("Source code")}</a>
@@ -18,6 +20,8 @@
 </p>
 
 <h3>{t("Built with")}</h3>
+<p lang="en">{HOMR_NOTICE}</p>
+<p lang="en">{WEIGHTS_NOTICE}</p>
 <ul>
   {#each parts as {name, licence}}<li>{name} <small>{t(licence)}</small></li>{/each}
 </ul>

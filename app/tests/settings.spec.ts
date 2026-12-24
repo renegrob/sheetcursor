@@ -1,5 +1,7 @@
 import type {Locator, Page} from "@playwright/test";
-import {expect, test} from "./app.ts";
+import {existsSync} from "node:fs";
+import {SCANNER} from "../scripts/scanner-files.ts";
+import {expect, openExample, test} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});
 
@@ -11,13 +13,13 @@ const lang = (page: Page) => page.locator("html").getAttribute("lang");
 const language = (page: Page) => page.locator("select:has(option[value='fr'])");
 
 async function openIn(page: Page, choice: string) {
-  await page.goto("./");
+  await openExample(page);
   await button(page, "Settings").click();
   await list(page, "Language").selectOption(choice);
 }
 
 test("a choice in the settings changes everything at once and is kept", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(language(page)).toBeHidden();
   await button(page, "Settings").click();
   expect(await chosen(list(page, "Language"))).toBe("Automatic");
@@ -40,7 +42,7 @@ test("a choice in the settings changes everything at once and is kept", async ({
 });
 
 test("note names go with the language until the user picks some", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(rightHand(page)).toHaveText("E5");
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
   await expect(rightHand(page)).toHaveText("B4");
@@ -61,7 +63,7 @@ test.describe("in a browser set to Swiss German", () => {
   test.use({locale: "de-CH"});
   test("the app starts in German, also for the reason why a piece can't be shown", async ({page}) => {
     await page.route("**/page-1.musicxml", route => route.fulfill({body: "<nothing"}));
-    await page.goto("./");
+    await page.goto("./#piece/fuer-elise");
     await expect(page.getByRole("alert")).toHaveText("Dieses Stück kann nicht gezeigt werden: nicht als XML lesbar");
     expect(await lang(page)).toBe("de");
   });
@@ -78,7 +80,7 @@ test("with storage blocked the app opens and a choice lasts for the visit", asyn
 });
 
 test("Escape closes one window after the other, and the focus returns to the button that opened it", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await button(page, "Settings").press("Enter");
   await button(page, "About and licences").press("Enter");
   const about = page.getByRole("dialog", {name: "About SheetCursor"}), credits = page.getByRole("dialog", {name: "Credits and licences"});
@@ -102,7 +104,7 @@ test("Escape closes one window after the other, and the focus returns to the but
 });
 
 test("the space bar on a focused button plays or pauses and does not press it", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await button(page, "Metronome").focus();
   await page.keyboard.press("Space");
   await expect(button(page, "Pause")).toBeVisible();
@@ -112,7 +114,7 @@ test("the space bar on a focused button plays or pauses and does not press it", 
 });
 
 test("everything the app uses is credited, with its licence text", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await button(page, "Settings").click();
   await button(page, "About and licences").click();
   const about = page.getByRole("dialog", {name: "About SheetCursor"});
@@ -129,6 +131,10 @@ test("everything the app uses is credited, with its licence text", async ({page}
     [/VCSL/, ["CC0 1.0", "metronome"], "CC0 1.0 Universal"],
     ["Leipzig", ["SIL Open Font License 1.1", "example"], "SIL OPEN FONT LICENSE Version 1.1"],
     [/^svelte /, ["MIT"], "Permission is hereby granted"],
+    ["Xpdf", ["Apache-2.0", "PDF.js"], "Copyright 1996-2003 Glyph & Cog, LLC"],
+    ["MurmurHash3", ["Apache-2.0", "PDF.js"], "Copyright 2014 Opera Software ASA"],
+    ["core-js", ["MIT", "PDF.js"], "Denis Pushkarev"],
+    [/^pdfjs-dist /, ["Apache-2.0"], "http://www.apache.org/licenses/"],
   ] as const) {
     for (const fact of facts) await expect(entry(name)).toContainText(fact);
     await expect(entry(name).getByText(licence)).toBeHidden();
@@ -138,21 +144,52 @@ test("everything the app uses is credited, with its licence text", async ({page}
   for (const fact of ["Mutopia Project", "Stelios Samelis", "Public domain", "Verovio"]) await expect(entry("Für Elise")).toContainText(fact);
 });
 
-for (const [choice, settings, about] of [
-  ["en", "Settings", "About and licences"], ["de", "Einstellungen", "Info und Lizenzen"],
-  ["fr", "Réglages", "À propos et licences"], ["it", "Impostazioni", "Informazioni e licenze"],
-]) {
-  test(`on a phone everything fits in the width: ${choice}`, async ({page}) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await openIn(page, choice);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", {name: /^(Loop|Boucle|Ripeti)$/}).click();
-    await button(page, settings).click();
-    await button(page, about).click();
-    const outside = await page.evaluate(() => [...document.querySelectorAll("button, select, input, summary, a, h1, h2, dialog, [popover]")]
-      .map(el => ({box: el.getBoundingClientRect(), text: el.outerHTML.slice(0, 80)}))
-      .filter(({box}) => box.width && (box.left < 0 || box.right > innerWidth)).map(({text}) => text));
-    expect(outside).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+const openAbout = async (page: Page) => {
+  await page.goto("./");
+  await button(page, "Settings").click();
+  await button(page, "About and licences").click();
+  return page.getByRole("dialog", {name: "About SheetCursor"});
+};
+
+test("what the scanner consists of is credited, with the licence texts that come with it, once read also offline", async ({page, context}) => {
+  test.skip(!existsSync(SCANNER), "needs scanner/dist, see the README");
+  const about = await openAbout(page);
+  for (const notice of ["© 2026 the SheetCursor contributors", "Uses homr (https://github.com/liebharc/homr), licensed under AGPL-3.0", "homr model weights by the homr contributors"]) await expect(about).toContainText(notice);
+  await about.getByRole("button", {name: "All credits and licence texts"}).click();
+  const credits = page.getByRole("dialog", {name: "Credits and licences"});
+  const entry = (name: string) => credits.locator("div > ul > li").filter({has: page.getByRole("link", {name, exact: true})});
+  const read = async (name: string, title: string, text: string) => {
+    await entry(name).getByText(title, {exact: true}).first().click();
+    await expect(entry(name).getByText(text).first()).toBeVisible();
+  };
+  await read("homr", "Licence text: homr-LICENSE_EXCEPTION.md", "Additional permission under section 7");
+  await read("homr model weights", "Licence text: cc-by-sa-4.0.txt", "Attribution-ShareAlike 4.0 International");
+  await expect(entry("homr model weights")).toContainText("We repackaged the decoder");
+  await expect(entry("FFmpeg 4.4.1").getByRole("link", {name: /^FFmpeg-n4.4.1.tar.gz/})).toHaveAttribute("href", /releases\/download\/.+\/FFmpeg-n4.4.1.tar.gz$/);
+  await entry("OpenCV 4.11.0").getByText("What is built into it").click();
+  const detectors = entry("OpenCV 4.11.0").getByRole("listitem").filter({hasText: "Detectors of faces, eyes and people"});
+  await detectors.getByText("Licence text").click();
+  for (const holder of ["Intel Corporation", "Joseph Howse", "Hannes Kruppa and Bernt Schiele"]) await expect(detectors).toContainText(holder);
+  await entry("Pillow 12.2.0").getByText("What is built into it").click();
+  await expect(entry("Pillow 12.2.0")).toContainText("FreeType 2.13.3");
+  const zip = await entry("homr").getByRole("link", {name: /^homr_src.zip/}).getAttribute("href");
+  expect((await page.request.get(zip!)).headers()["content-length"]).toMatch(/^\d{6}$/);
+
+  await entry("homr").getByText("Licence text: homr-LICENSE_EXCEPTION.md").click();
+  await context.setOffline(true);
+  await read("homr", "Licence text: homr-LICENSE_EXCEPTION.md", "Additional permission under section 7");
+  await read("oemer", "Licence text", "could not be loaded");
+});
+
+test("the licence texts are loaded only when they are asked for, and if that fails it says so", async ({page}) => {
+  let asked = 0;
+  await page.route("**/About-*.js", route => {
+    asked++;
+    return route.abort();
   });
-}
+  await openExample(page);
+  await page.waitForLoadState("networkidle");
+  expect(asked).toBe(0);
+  await expect((await openAbout(page)).getByRole("alert")).toContainText("could not be loaded");
+  expect(asked).toBeGreaterThan(0);
+});

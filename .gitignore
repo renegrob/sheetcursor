@@ -1,6 +1,6 @@
 .superpowers/
-proof/site/
-proof/cache/
+scanner/dist/
+scanner/cache/
 proof/results/
 __pycache__/
 .pytest_cache/

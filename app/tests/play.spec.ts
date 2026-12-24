@@ -1,5 +1,8 @@
 import type {Page} from "@playwright/test";
-import {expect, test} from "./app.ts";
+import {fileURLToPath} from "node:url";
+import {expect, openExample, test, usePictureAddress} from "./app.ts";
+
+const PICTURE = fileURLToPath(new URL("../public/pieces/fuer-elise/page-1.jpg", import.meta.url));
 
 /** Listens to all that goes to the loudspeakers, and notes when the band moves. */
 async function watch(page: Page) {
@@ -19,7 +22,7 @@ async function watch(page: Page) {
       return connect.apply(this, to);
     } as typeof AudioNode.prototype.connect;
   });
-  await page.goto("./");
+  await openExample(page);
   await page.locator(".band").evaluate(band => new MutationObserver(() => (window as any).watched.moves.push(performance.now()))
     .observe(band, {attributes: true}));
 }
@@ -36,9 +39,10 @@ function countSounds(page: Page) {
 
 /** The picture of the sheet comes, or fails, only when the returned function is called. */
 async function holdPicture(page: Page) {
+  await usePictureAddress(page, "held.jpg");
   let answer!: (comes: boolean) => void;
   const answered = new Promise<boolean>(done => { answer = done; });
-  await page.route("**/page-1.jpg", async route => await answered ? route.continue() : route.abort());
+  await page.route("**/held.jpg", async route => await answered ? route.fulfill({path: PICTURE}) : route.abort());
   return answer;
 }
 
@@ -81,7 +85,7 @@ test("the step buttons move by one step and sound", async ({page}) => {
 for (const picture of ["loaded", "failed"]) {
   test(`the sounds are fetched only once the picture has ${picture}`, async ({page}) => {
     const sounds = countSounds(page), answer = await holdPicture(page);
-    await page.goto("./", {waitUntil: "domcontentloaded"});
+    await openExample(page);
     await expect(page.locator(".band")).toBeVisible();
     await page.waitForTimeout(200);
     expect(sounds()).toBe(0);
@@ -93,7 +97,7 @@ for (const picture of ["loaded", "failed"]) {
 for (const name of ["Play", "Step forward"]) {
   test(`"${name}" fetches the sounds without waiting for the picture`, async ({page}) => {
     const sounds = countSounds(page), answer = await holdPicture(page);
-    await page.goto("./", {waitUntil: "domcontentloaded"});
+    await openExample(page);
     await button(page, name).click();
     await expect.poll(sounds).toBe(28);
     answer(true);

@@ -3,7 +3,8 @@ import {bar, note, page} from "../../tests/pieces.ts";
 import {TICKS, type Bar, type Note, type Row} from "../score/types.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
 import {joinPages} from "../timeline/timeline.ts";
-import {onward, planFrom, strikeStep, type Place, type Plan, type Playable} from "./plan.ts";
+import {onward, planFrom, strikeStep, type Plan, type Playable} from "./plan.ts";
+import type {Place} from "../timeline/spots.ts";
 
 const C4 = 60, D4 = 62, E4 = 64, G4 = 67;
 

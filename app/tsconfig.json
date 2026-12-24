@@ -16,5 +16,5 @@
     "noEmit": true
   },
   "include": ["*.ts", "scripts", "src", "tests"],
-  "exclude": ["tests/old-page"]
+  "exclude": ["tests/old-page", "src/sw.ts"]
 }

@@ -1,6 +1,6 @@
 import type {Page} from "@playwright/test";
 import {readFile} from "node:fs/promises";
-import {expect, test} from "./app.ts";
+import {expect, openExample, test} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});  // the band and the sheet are at their place at once
 
@@ -43,7 +43,7 @@ const printedHeads = (page: Page, xml: string) => page.evaluate(xml => {
 }, xml);
 
 test("the app opens on the first note of the example", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(page.getByRole("heading", {name: "Für Elise"})).toBeVisible();
   await expect(sheet(page)).toBeVisible();
   await expect(row(page, "Right")).toHaveText(/^Right\s*E5$/);
@@ -53,7 +53,7 @@ test("the app opens on the first note of the example", async ({page}) => {
 });
 
 test("a tap on the sheet goes to that place", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   const box = (await sheet(page).boundingBox())!;
   await sheet(page).click({position: {x: box.width * 0.35, y: box.height * 0.15}});  // the start of bar 2
   await expect(row(page, "Right")).toHaveText(/^Right\s*A4$/);
@@ -63,7 +63,7 @@ test("a tap on the sheet goes to that place", async ({page}) => {
 });
 
 test("the band stands on the note heads at every step, and the sheet scrolls along", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(page.locator(".band")).toBeVisible();
   const folder = new URL("../public/pieces/fuer-elise/", import.meta.url);
   const {width, height} = JSON.parse(await readFile(new URL("page-1.layout.json", folder), "utf8"));
@@ -85,13 +85,10 @@ test("the band stands on the note heads at every step, and the sheet scrolls alo
   expect(moments[129].some(head => Math.abs(head.x / width - x) < 0.01)).toBe(true);
 });
 
-for (const [what, answer, reason] of [
-  ["is no music", {body: "<nothing"}, "not readable as XML"],
-  ["can't be downloaded", {status: 404}, "page-1.musicxml could not be downloaded"],
-] as const) {
-  test(`a piece that ${what} shows its reason`, async ({page}) => {
-    await page.route("**/page-1.musicxml", route => route.fulfill(answer));
-    await page.goto("./");
-    await expect(page.getByRole("alert")).toHaveText(`This piece can't be shown: ${reason}`);
-  });
-}
+test("a piece that is no music shows its reason", async ({page}) => {
+  await page.route("**/page-1.musicxml", route => route.fulfill({body: "<nothing"}));
+  await page.goto("./#piece/fuer-elise");
+  await expect(page.getByRole("alert")).toHaveText("This piece can't be shown: not readable as XML");
+  await page.getByRole("link", {name: "Back to library"}).click();
+  await expect(page.getByRole("link", {name: "Für Elise"})).toBeVisible();
+});

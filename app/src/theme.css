@@ -32,7 +32,14 @@ button, select {
   cursor: pointer;
 }
 button:hover { border-color: var(--text); }
+button.main { border-color: var(--text); background: var(--text); color: #fff; }
+button.danger { border-color: var(--warning); color: var(--warning); }
+button:disabled { border: 1px dashed var(--line); background: none; color: var(--quiet); cursor: default; }
+input:not([type]) { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 :focus-visible { outline: 3px solid var(--right); outline-offset: 2px; }
+
+/* a text that folds open */
+summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 
 /* a menu that opens from a button */
 [popover] { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 6px 24px #0003; max-height: calc(100dvh - 62px); }
@@ -44,3 +51,9 @@ button:hover { border-color: var(--text); }
 [data-row="R"] { --row: var(--right); }
 [data-row="L"] { --row: var(--left); }
 [data-row^="V"] { --row: var(--voice); }
+
+.tag { min-width: 48px; min-height: 36px; border-radius: 18px; font-size: 15px; overflow-wrap: anywhere; }
+.tag[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: #fff; }
+@media (any-pointer: coarse) {
+  .tag { min-height: 44px; border-radius: 22px; }
+}

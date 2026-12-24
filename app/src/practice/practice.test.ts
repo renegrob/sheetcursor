@@ -22,7 +22,7 @@ const layout = (lines: number) => ({width: 1000, height: 1000, systems:
   Array.from({length: lines}, (_, i) => ({top: 0.1 + i * 0.3, bottom: 0.3 + i * 0.3, bars: [0, 0.5, 1]}))});
 
 const piece = (...pages: Bar[][]): Piece => ({id: "made-up", title: "Made up", tempo: 80,
-  pages: pages.map(bars => ({picture: "", xml: xml(bars), layout: layout(Math.ceil(bars.length / 2))}))});
+  pages: pages.map((bars, i) => ({id: `page ${i + 1}`, picture: "", xml: xml(bars), layout: layout(Math.ceil(bars.length / 2))}))});
 
 const none = {getItem: () => null, setItem: () => {}} as unknown as Storage;
 const practice = (p: Piece, settings = new Settings(none)) => new Practice(p, settings);
@@ -34,7 +34,7 @@ const at = (p: Practice) => p.step && [p.step.bar, (p.step.from - p.timeline.bar
 test("Für Elise starts with both hands and the piano, at its own tempo", async () => {
   const file = (name: string) => commands.readFile(`public/pieces/fuer-elise/${name}`);
   const p = practice({id: "fuer-elise", title: "Für Elise", tempo: 72, pages: [
-    {picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]});
+    {id: "", picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]});
   expect([p.hands, p.piano, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "printed", null]);
   expect([p.sound, p.metronome, p.pedal, p.pedalRule, p.tempo]).toEqual([true, false, true, "sheet", 72]);
   expect(p.rows).toEqual(["R", "L"]);
@@ -101,7 +101,7 @@ test("a stored rule for marks counts for nothing in a piece without them", () =>
 test("a piece without hands starts with its voices shown, so that the screen isn't empty, and has no piano", () => {
   const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>C</step><octave>4</octave></pitch>` +
     "<duration>4</duration></note></measure></part>";
-  const p = practice({...piece(), pages: [{picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]});
+  const p = practice({...piece(), pages: [{id: "", picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]});
   expect([p.hasVoice, p.voice, p.hasPiano, p.piano, p.rows, p.steps.length]).toEqual([true, true, false, false, ["V1", "V2"], 1]);
   p.piano = true;
   expect(p.piano).toBe(false);
@@ -269,5 +269,120 @@ describe("a tap on the sheet", () => {
     p.hands = "right";
     p.goTo(0, 0.1, 0.8);
     expect(at(p)).toEqual([3, 0]);
+  });
+});
+
+describe("pages that are read while someone practises", () => {
+  /** Page, bar on it and quarter of the current step, all from 0. */
+  const place = (p: Practice) => {
+    const bar = p.timeline.bars[p.step!.bar];
+    return [p.piece.pages[bar.page].id, bar.barOnPage, (p.step!.from - bar.start) / 10080];
+  };
+  const [first, second, third] = piece([usual, usual], [usual, usual], [usual, usual]).pages;
+  const gap = (number: number, before: number) => ({id: `page ${number}`, number, before});
+  /** Page 1 of three, the others not ready. */
+  const started = (settings = new Settings(none)) => practice({...piece(), pages: [first], gaps: [gap(2, 1), gap(3, 1)]}, settings);
+  /** Page 1 read again, with these bars. */
+  const again = (...bars: Bar[]) => ({...piece(bars).pages[0], picture: "same"});
+
+  test("one that joins at the end changes nothing but the steps that follow", () => {
+    const p = started();
+    p.select(4);
+    Object.assign(p, {hands: "right", tempo: 61, metronome: true, sound: false, pedal: false});
+    p.loop = {from: 0, to: 1};
+    const state = () => [place(p), p.place, p.loop, p.hands, p.piano, p.voice, p.tempo, p.metronome, p.sound, p.pedal, p.pedalRule, p.line];
+    const before = state(), steps = p.steps.length;
+    p.setPages([first, second], [gap(3, 2)]);
+    expect(state()).toEqual(before);
+    expect([p.steps.length, p.timeline.bars.length, p.piece.gaps]).toEqual([2 * steps, 4, [gap(3, 2)]]);
+    p.loop = {from: 2, to: 9};
+    expect(p.loop).toEqual({from: 2, to: 3});
+  });
+
+  test("one that joins before the place leaves it there, also if nobody has gone anywhere yet", () => {
+    for (const steps of [0, 4]) {
+      const p = practice({...piece(), pages: [second], gaps: [gap(1, 0)]});
+      for (let i = 0; i < steps; i++) p.forward();
+      p.loop = {from: 0, to: 1};
+      const before = place(p);
+      p.setPages([first, second]);
+      expect([place(p), p.loop, p.loopPlaces.map(({page}) => page)]).toEqual([before, {from: 2, to: 3}, [1, 1]]);
+    }
+  });
+
+  test("with an earlier page read again, step and loop stay on their page and bar", () => {
+    const p = practice(piece([usual, usual], [usual, usual]));
+    p.order = "repeats";
+    p.select(10);
+    p.loop = {from: 1, to: 2};
+    for (const bars of [[usual, usual, usual], [usual, usual]]) {
+      p.setPages([again(...bars), second]);
+      expect([place(p), p.loop]).toEqual([["page 2", 1, 1], {from: 1, to: bars.length}]);
+    }
+  });
+
+  test("on the page that is read again they stay too, or go to the nearest bar left", () => {
+    const p = practice(piece([usual, usual, usual], [usual]));
+    p.select(5);
+    p.loop = {from: 1, to: 2};
+    p.setPages([again(usual, usual), second]);
+    expect([place(p), p.loop]).toEqual([["page 1", 1, 2], {from: 1, to: 1}]);
+    p.setPages([again(usual), second]);
+    expect([place(p), p.loop]).toEqual([["page 1", 0, 0], {from: 0, to: 0}]);
+  });
+
+  test("a bar that got shorter is not left for the next one", () => {
+    const p = practice(piece([usual, usual])), short = first.xml.replace(/<note><rest\/><duration>1<\/duration><staff>1<\/staff><\/note>/g, "");
+    p.select(2);
+    const cut = short.replace(/<backup>.*?<\/backup>.*?(?=<\/measure>)/, "");  // only quarters 0 and 1 are left in the first bar
+    p.setPages([{...first, xml: cut}]);
+    expect([p.timeline.bars[0].length / 10080, place(p)]).toEqual([2, ["page 1", 0, 0]]);
+  });
+
+  test("when their page is gone, they go to the next one, or else to the one before", () => {
+    const p = practice(piece([usual, usual], [usual, usual], [usual, usual]));
+    p.select(10);
+    p.loop = {from: 3, to: 3};
+    p.setPages([first, third]);
+    expect([place(p), p.loop]).toEqual([["page 3", 0, 0], {from: 2, to: 2}]);
+    p.setPages([first]);
+    expect([place(p), p.loop]).toEqual([["page 1", 1, 0], {from: 1, to: 1}]);
+  });
+
+  test("pages in another order take the place along", () => {
+    const p = practice(piece([usual, usual], [usual, usual]));
+    p.select(4);
+    p.loop = {from: 1, to: 2};
+    p.setPages([second, first]);
+    expect([place(p), p.loop]).toEqual([["page 1", 1, 1], {from: 0, to: 3}]);
+  });
+
+  test("a hand that turns out to be the voice is shown, so that the place isn't lost", () => {
+    const one = (id: string, staves: number[]): Piece["pages"][number] => ({id, picture: "", layout: layout(1), xml: `<score-partwise>${staves.map((n, i) =>
+      `<part id="P${i}"><measure><attributes><divisions>1</divisions><staves>${n}</staves></attributes>` + Array.from({length: n}, (_, staff) =>
+        `<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><staff>${staff + 1}</staff></note>`).join("<backup><duration>4</duration></backup>") +
+      "</measure></part>").join("")}</score-partwise>`});
+    const song = one("a", [1, 2]), middle = one("b", [1]), end = one("c", [1, 2]);
+    const p = practice({...piece(), pages: [song, middle]});
+    p.select(1);
+    expect([p.voice, p.step!.struck[0].row]).toEqual([false, "R"]);
+    p.setPages([song, middle, end]);
+    expect([place(p), p.voice, p.step!.struck[0].row]).toEqual([["b", 0, 0], true, "V1"]);
+
+    const other = practice({...piece(), pages: [song, middle]});  // not on that page
+    other.setPages([song, middle, end]);
+    expect([place(other), other.voice]).toEqual([["a", 0, 0], false]);
+  });
+
+  test("what the tour has tried out is put back to the same place, though a page came before it", () => {
+    const p = practice({...piece(), pages: [second], gaps: [gap(1, 0)]});
+    p.select(4);
+    p.loop = {from: 1, to: 1};
+    const putBack = p.tryOut();
+    p.select(0);
+    p.loop = null;
+    p.setPages([first, second]);
+    putBack();
+    expect([place(p), p.loop]).toEqual([["page 2", 1, 1], {from: 3, to: 3}]);
   });
 });

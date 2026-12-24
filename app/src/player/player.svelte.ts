@@ -1,10 +1,12 @@
 // Plays the piece: plans one step after the other a little ahead, and moves the place along.
 import {untrack} from "svelte";
-import type {Practice} from "../practice/practice.svelte.ts";
-import {samePlace, type Step} from "../timeline/steps.ts";
+import {busy} from "../busy.ts";
+import type {Gap, Practice} from "../practice/practice.svelte.ts";
+import type {Place, Spot} from "../timeline/spots.ts";
+import type {Step} from "../timeline/steps.ts";
 import type {Output} from "./audio.ts";
 import {stayAwake} from "./awake.ts";
-import {onward, planFrom, strikeStep, untilJump, type Place, type Plan} from "./plan.ts";
+import {onward, planFrom, strikeStep, untilJump} from "./plan.ts";
 
 const EARLY = 0.06;  // seconds a step is planned ahead, so that a late timer doesn't shift it
 const PATIENCE = 1000;  // milliseconds to wait for the sound
@@ -14,15 +16,17 @@ export class Player {
   #out: Output;
   #playing = $state(false);
   #silent = $state(false);
+  #halt = $state.raw<{step: Spot; end: Spot} | null>(null);  // where it paused because the next page is missing
   #run = 0;  // counts what the user starts and stops, to drop what still waited for the sound
   #at = 0;  // when the next plan begins
   // the settings of what was planned last
   #tempo = 0;
   #loop: Practice["loop"] = null;
   #order?: Practice["order"];
-  #here?: Step;  // the step the player went to last; undefined while it doesn't play
+  #here?: Spot;  // the step the player went to last; undefined while it doesn't play
   #timer?: ReturnType<typeof setTimeout>;
   #letSleep = () => {};
+  #ended = () => {};
   #stopEffects: () => void;
 
   constructor(p: Practice, out: Output) {
@@ -42,11 +46,19 @@ export class Player {
   /** Playing without sound, because the browser doesn't give any. */
   get silent() { return this.#silent; }
 
+  /** The page for which it paused, as that isn't ready, unless someone went elsewhere since. */
+  get gap(): Gap | undefined {
+    const end = this.#halt && this.#p.placeOf(this.#halt.end);
+    return end ? this.#p.gapAfter(end.bar) : undefined;
+  }
+  get waiting() { return this.gap !== undefined; }
+
   async play() {
     if (this.#playing || !this.#start()) return;
     const run = ++this.#run;
     this.#playing = true;
     this.#letSleep = stayAwake();
+    this.#ended = busy();
     const heard = await this.#answer(() => { if (run === this.#run) this.#silent = false; });
     if (run !== this.#run) return;
     this.#silent = !heard;
@@ -62,7 +74,9 @@ export class Player {
     this.#here = undefined;
     clearTimeout(this.#timer);
     this.#out.silence();
+    this.#out.idle();
     this.#letSleep();
+    this.#ended();
   }
 
   /** Pauses, and ends the sound of a step struck by hand too. */
@@ -70,15 +84,20 @@ export class Player {
     this.pause();
     this.#run++;
     this.#out.silence();
+    this.#out.idle();
   }
 
   /** Sounds the current step once. */
   async strike() {
     if (this.#playing || !this.#p.step) return;
     const run = ++this.#run;
-    if (!await this.#answer() || run !== this.#run || !this.#p.step) return;
-    const at = this.#out.now();
-    for (const note of strikeStep(this.#p, this.#p.index)) this.#out.note(note, at + note.at);
+    const heard = await this.#answer();
+    if (run !== this.#run) return;
+    if (heard && this.#p.step) {
+      const at = this.#out.now();
+      for (const note of strikeStep(this.#p, this.#p.index)) this.#out.note(note, at + note.at);
+    }
+    this.#out.idle();
   }
 
   forward() { this.#stepTo(() => this.#p.forward()); }
@@ -97,6 +116,7 @@ export class Player {
 
   #stepTo(move: () => void) {
     this.pause();
+    this.#halt = null;
     const before = this.#p.step;
     move();
     if (this.#p.step !== before || this.#p.loop) void this.strike();  // at either end of the piece nothing moves
@@ -117,10 +137,12 @@ export class Player {
     return !loop || (step.bar >= loop.from && step.bar <= loop.to);
   };
 
-  /** The current step; the first one instead at the end of the piece or outside the loop. */
-  #start() {
-    const {step, steps, loop} = this.#p;
-    return !loop && step === steps.at(-1) ? steps[0] : this.#inside(step);
+  /** The current step; the first one instead at the end of the piece or outside the loop. After a pause for a missing page that page, once it is there. */
+  #start(): Place | undefined {
+    const end = this.#halt && this.#p.placeOf(this.#halt.end), after = end && onward(this.#p, end);
+    if (after) return after;
+    const {step, steps, loop, timeline: {bars}} = this.#p;
+    return !loop && step === steps.at(-1) && !bars.at(-1)?.gap ? steps[0] : this.#inside(step);
   }
 
   #inside(step: Step | undefined) {
@@ -129,8 +151,9 @@ export class Player {
 
   /** When the user goes elsewhere while it plays, it goes on from there at once. */
   #follow() {
-    const {index, steps, step} = this.#p;
-    if (!this.#here || index === samePlace(steps, this.#here)) return;  // it was the player, or other hands or another order
+    const {index, step} = this.#p;
+    if (!this.#here && this.#halt && index !== this.#p.indexOf(this.#halt.step)) this.#halt = null;
+    if (!this.#here || index === this.#p.indexOf(this.#here)) return;  // it was the player, or other hands, pages or another order
     clearTimeout(this.#timer);
     this.#out.silence();
     const place = this.#inside(step);
@@ -138,23 +161,30 @@ export class Player {
     else this.pause();
   }
 
-  #begin(step: Step) {
+  #begin(place: Place) {
+    this.#halt = null;
     this.#at = this.#out.now() + EARLY;
     this.#remember();
-    this.#plan(step, true);
+    this.#plan(place, true);
   }
 
-  /** Goes on where the last plan ended. The user may have changed anything since. */
-  #goOn(last: Plan) {
-    const p = this.#p, out = this.#out, place = onward(p, last.end);
-    if (!place) return this.pause();
+  /** Goes on where the last plan ended. The user may have changed anything since, and pages may have joined. */
+  #goOn(last: {end: Spot; next: Spot | null}) {
+    const p = this.#p, out = this.#out, end = p.placeOf(last.end), expected = last.next && p.placeOf(last.next);
+    const place = end && onward(p, end);
+    if (!place) {
+      this.pause();
+      if (end && p.step && p.timeline.bars[end.bar].gap) this.#halt = {step: p.spotOf(p.step), end: last.end};
+      return;
+    }
     if (p.tempo !== this.#tempo) out.stretch(this.#at, this.#tempo / p.tempo);  // the notes that ring on
-    const jump = place.bar !== last.next?.bar || place.from !== last.next.from;
+    // without an expected place the piece ended there, until a page joined
+    const jump = expected ? place.bar !== expected.bar || place.from !== expected.from : place.from !== end.from;
     if (jump) out.silence();
     this.#at = Math.max(this.#at, out.now());  // after a long halt go on from now, instead of catching up
     if (p.loop !== this.#loop || p.order !== this.#order) out.cut(this.#at + untilJump(p, place));  // it may jump sooner now
     this.#remember();
-    this.#plan(place, jump);
+    this.#plan(place, jump || !expected);
   }
 
   #remember() {
@@ -165,12 +195,13 @@ export class Player {
   #plan(place: Place, first: boolean) {
     const p = this.#p, out = this.#out, plan = planFrom(p, place, first);
     if (plan.step !== null) {
-      this.#here = p.steps[plan.step];
+      this.#here = p.spotOf(p.steps[plan.step]);
       p.select(plan.step);
     }
     for (const note of plan.notes) out.note(note, this.#at + note.at);
     for (const click of plan.clicks) out.click(click.first, this.#at + click.at);
     this.#at += plan.seconds;
-    this.#timer = setTimeout(() => this.#goOn(plan), (this.#at - EARLY - out.now()) * 1000);
+    const last = {end: p.spotOf(plan.end), next: plan.next && p.spotOf(plan.next)};
+    this.#timer = setTimeout(() => this.#goOn(last), (this.#at - EARLY - out.now()) * 1000);
   }
 }

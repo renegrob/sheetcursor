@@ -20,13 +20,13 @@ function made(bars: number, rows: Row[], tempo = 100): Piece {
   const piano = part("P2", 2, `${hand("R", 1)}<backup><duration>4</duration></backup>${hand("L", 2)}`);
   const voice = (id: string) => part(id, 1, notes(1));  // two of them, if there is no piano: one alone counts as a hand
   const xml = `<score-partwise>${rows.includes("V") ? voice("P1") : ""}${rows.some(row => row !== "V") ? piano : voice("P2")}</score-partwise>`;
-  return {id: "made-up", title: "Made up", tempo, pages: [{picture: "", xml, layout: layout(bars)}]};
+  return {id: "made-up", title: "Made up", tempo, pages: [{id: "", picture: "", xml, layout: layout(bars)}]};
 }
 
 async function elise(): Promise<Piece> {
   const file = (name: string) => commands.readFile(`public/pieces/fuer-elise/${name}`);
   return {id: "fuer-elise", title: "Für Elise", tempo: 72, pages: [
-    {picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]};
+    {id: "", picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]};
 }
 
 /** Counts what is planned to sound, and what of it is still to come or sounding. */
@@ -42,6 +42,7 @@ class Ear implements Output {
   stretch() {}
   cut() {}
   silence() { this.ringing = false; }
+  idle() {}
   close() {}
 }
 
@@ -123,10 +124,10 @@ describe("going through the topics", () => {
 
 describe("the demonstrations", () => {
   const PIECES: [string, () => Piece | Promise<Piece>, string][] = [
-    ["Für Elise", elise, "place steps notes play tempo hands loop pedal room keys"],
-    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room keys"],
-    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room keys"],
-    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop keys"],
+    ["Für Elise", elise, "place steps notes play tempo hands loop pedal room keys add"],
+    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room keys add"],
+    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room keys add"],
+    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop keys add"],
   ];
 
   test.each(PIECES)("%s: each takes at most 8 seconds, leaves no sound, no change and nothing saved", async (_, piece, ids) => {

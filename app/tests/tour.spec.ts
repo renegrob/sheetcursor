@@ -1,5 +1,7 @@
 import type {Page} from "@playwright/test";
-import {expect, test} from "./app.ts";
+import {existsSync} from "node:fs";
+import {SCANNER} from "../scripts/scanner-files.ts";
+import {expect, openExample, test} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});
 
@@ -15,23 +17,21 @@ const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 async function startTour(page: Page, topic?: string) {
   await page.goto("./");
   await welcome(page).getByRole("button", {name: "Start the tour"}).click();
+  await expect(card(page)).toBeFocused();  // once the example is open
   if (!topic) return;
   await inCard(page, "Topics").click();
   await inCard(page, topic).click();
 }
 
 test.describe("the welcome line", () => {
-  test("stands above the sheet without covering it, and takes neither focus nor keys", async ({page}) => {
+  test("offers the tour in the library, without taking the focus, and not in practice", async ({page}) => {
     await page.goto("./");
     await expect(welcome(page)).toContainText("New here? Take a short tour.");
-    const line = (await welcome(page).boundingBox())!, sheet = (await page.locator(".scroller").boundingBox())!;
-    const header = (await page.locator("header").first().boundingBox())!;
-    expect([line.y, sheet.y]).toEqual([header.y + header.height, line.y + line.height]);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByText("Bar 0, step 2", {exact: true})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(welcome(page)).toBeVisible();
+    await openExample(page);
+    await expect(welcome(page)).toHaveCount(0);
   });
 
   for (const [name, action, cards] of [["closed", "Close the introduction", 0], ["used", "Start the tour", 1]] as const) {
@@ -40,8 +40,8 @@ test.describe("the welcome line", () => {
       await welcome(page).getByRole("button", {name: action}).click();
       await expect(welcome(page)).toHaveCount(0);
       await expect(card(page)).toHaveCount(cards);
-      await page.reload();
-      await expect(button(page, "Play")).toBeVisible();
+      await page.goto("./");
+      await expect(page.getByRole("link", {name: "Für Elise"})).toBeVisible();
       await expect(welcome(page)).toHaveCount(0);
     });
   }
@@ -49,9 +49,10 @@ test.describe("the welcome line", () => {
 
 test("the card stays put while the band moves, but not where the band comes under it", async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await page.goto("./");
+  await openExample(page);
   while (!await page.getByText("Bar 7, step 1", {exact: true}).count()) await page.keyboard.press("ArrowRight");  // in the second line
-  await welcome(page).getByRole("button", {name: "Start the tour"}).click();
+  await button(page, "Help").click();
+  await button(page, "Start the tour").click();
   const places = await page.evaluate(async () => {
     const cards = new Set<string>(), bands = new Set<string>();
     for (const start = performance.now(); performance.now() - start < 6000;) {
@@ -95,7 +96,7 @@ test("the buttons, the list and the keys go through the topics", async ({page}) 
 
   await inCard(page, "Topics").click();
   await expect(card(page).getByRole("listitem")).toHaveText(["Your place on the sheet", "Step by step", "Note names and keys", "Play",
-    "Tempo and metronome", "Left, both, right", "Practise a passage", "Sustain pedal", "More room for the sheet", "Settings and keys"]);
+    "Tempo and metronome", "Left, both, right", "Practise a passage", "Sustain pedal", "More room for the sheet", "Settings and keys", "Your own sheet music"]);
   await inCard(page, "More room for the sheet").click();
   await expect(title(page)).toHaveText("More room for the sheet");
   await expect(card(page).getByRole("listitem")).toHaveCount(0);
@@ -111,7 +112,7 @@ test("the buttons, the list and the keys go through the topics", async ({page}) 
 test("Escape ends the tour, everything is as before, and the focus returns", async ({page}) => {
   await startTour(page);
   await page.keyboard.press("Escape");
-  await expect(button(page, "Help")).toBeFocused();  // the button in the line is gone
+  await expect(button(page, "Help")).toBeFocused();  // the button in the library is gone
   await button(page, "Help").click();
   await page.getByRole("dialog", {name: "Help"}).getByRole("button", {name: "Tempo and metronome"}).click();
   await pressed(page, "Metronome");
@@ -227,7 +228,7 @@ test.describe("another control ends the tour and does its job from the state bef
     for (const [shown, topic, then] of [["Pause", "Play", "Play"], ["Play", "Settings and keys", "Pause"]]) {
       for (const press of ["click", "Space"]) {
         test(`${press} while it shows ${shown}, ${before} before the tour`, async ({page}) => {
-          await page.goto("./");
+          await openExample(page);
           if (before === "playing") await button(page, "Play").click();
           await button(page, "Help").click();
           await page.getByRole("dialog", {name: "Help"}).getByRole("button", {name: topic, exact: true}).click();
@@ -295,23 +296,42 @@ test("the text is read out, and nothing is animated for those who don't want it"
   }
 });
 
-test("Help lists the topics, the keys and what is missing, and starts the tour", async ({page}) => {
-  await page.goto("./");
+test("Help lists the topics, folds open what it explains, and starts the tour", async ({page}) => {
+  await openExample(page);
   await button(page, "Help").click();
   const help = page.getByRole("dialog", {name: "Help"});
-  await expect(help.getByRole("list").first().getByRole("button")).toHaveCount(10);
-  await expect(help.getByRole("row")).toHaveCount(10);
-  for (const key of ["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "M", "T", "P"]) {
-    await expect(help.getByRole("rowheader", {name: key, exact: true})).toBeVisible();
+  await expect(help.getByRole("list").first().getByRole("button")).toHaveCount(11);
+  for (const [question, answers] of [
+    ["What reading sheet music needs", ["Chrome or Edge", "Android", "only once", ...existsSync(SCANNER) ? [/about 2\d\d MB/] : []]],
+    ["How to take a good photo", ["flat", "straight above", "even light", "whole page"]],
+    ["What the marks on pieces and pages mean", ["Not checked yet", "at least one page", "Probably not read well", "Not backed up", "Yes, it's saved"]],
+    ["Where your sheet music is, and how to back it up", ["only in this browser", "private window", "Export everything", "another device", "Import"]],
+    ["What the two downloads are for", ["MusicXML", "MIDI", "neither is a backup"]],
+    ["What it can't do yet", ["read with some mistakes", "handwritten", "Tablature", "Pedal marks", "D.S., D.C. and coda", "only instrument"]],
+    ["Keys while you practise", ["Right arrow or Page Down", "Left arrow or Page Up", "Space bar"]],
+  ] as const) {
+    const fold = help.getByRole("group").filter({hasText: question});
+    for (const answer of answers) await expect(fold.getByText(answer).first()).toBeHidden();
+    await fold.getByText(question).click();
+    for (const answer of answers) await expect(fold.getByText(answer).first()).toBeVisible();
   }
-  for (const missing of ["D.S., D.C. and coda", "Scanning your own sheets", "only instrument"]) await expect(help).toContainText(missing);
+  await expect(help.getByRole("rowheader")).toHaveText(["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "M", "T", "P"]);
   await help.getByRole("button", {name: "Practise a passage"}).click();
   await expect(help).toBeHidden();
   await expect(title(page)).toHaveText("Practise a passage");
-  await expect(welcome(page)).toHaveCount(0);
 
   await button(page, "Help").click();  // another control too
   await expect(card(page)).toHaveCount(0);
   await help.getByRole("button", {name: "Start the tour"}).click();
   await expect(title(page)).toHaveText("Your place on the sheet");
+});
+
+test("the topic on one's own sheet music points at the way to the library, which works then", async ({page}) => {
+  await startTour(page, "Your own sheet music");
+  await expect(card(page)).toContainText("“Add sheet music”");
+  const [frame, link] = await Promise.all([page.locator(".frame"), page.locator(".back")].map(async place => (await place.boundingBox())!));
+  expect(frame).toEqual(link);
+  await page.getByRole("link", {name: "Back to library"}).click();
+  await expect(card(page)).toHaveCount(0);
+  await expect(button(page, "Add sheet music")).toBeVisible();
 });

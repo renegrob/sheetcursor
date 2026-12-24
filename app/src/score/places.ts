@@ -12,9 +12,9 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
   }
   const notes = page.notes.map(note => ({...note}));
   page.bars.forEach((_, bar) => {
-    const starts = [...Map.groupBy(notes.filter(n => n.bar === bar), n => n.at)].sort(([a], [b]) => a - b).map(([, together]) => together);
+    const steps = stepsOf(notes.filter(n => n.bar === bar)), starts = steps.map(([, together]) => together);
     const [left, right] = lines[bar];
-    const seen = starts.map(middle).map(x => x === null ? null : Math.min(Math.max(x, left), right));
+    const seen = steps.map(([at, together]) => layout.steps?.[bar]?.[at] ?? middle(together)).map(x => x === null ? null : Math.min(Math.max(x, left), right));
     const xs = fill(seen, left, right);
     for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + APART);
     starts.forEach((together, i) => {
@@ -25,10 +25,17 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
   return {...page, notes};
 }
 
-/** Grace notes stand before their step, so they count only where there is nothing else. */
-function middle(notes: Note[]) {
+/** The notes of a bar that start together, by their time. */
+export const stepsOf = (notes: Note[]) => [...Map.groupBy(notes, n => n.at)].sort(([a], [b]) => a - b);
+
+/** Where homr saw the notes of a step. Grace notes stand before their step, so they count only where there is nothing else. */
+export function seenAt(notes: Note[]): number[] {
   const main = notes.filter(n => n.graceTo === undefined);
-  const xs = (main.length ? main : notes).flatMap(n => n.x ?? []).sort((a, b) => a - b);
+  return (main.length ? main : notes).flatMap(n => n.x ?? []);
+}
+
+function middle(notes: Note[]) {
+  const xs = seenAt(notes).sort((a, b) => a - b);
   return xs.length ? xs[(xs.length - 1) >> 1] : null;
 }
 

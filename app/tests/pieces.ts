@@ -10,11 +10,13 @@ export async function elisePage() {
 }
 
 export const bar = (quarters = 4, more: Partial<Bar> = {}): Bar =>
-  ({length: quarters * TICKS, meter: null, repeatStart: false, repeatEnd: 0, endings: [], ...more});
+  ({length: quarters * TICKS, ends: [], meter: null, repeatStart: false, repeatEnd: 0, endings: [], key: null, clefs: [], ...more});
 
-/** `pitch` is like "C4". */
-export const note = (bar: number, at: number, length: number, pitch = "C4", row: Row = "R", more: Partial<Note> = {}): Note =>
-  ({id: 0, bar, at: at * TICKS, length: length * TICKS, row, staff: row === "L" ? 2 : 1, step: pitch[0] as Note["step"],
+/** `pitch` is like "C4". `row` is what page() makes of its part and staff. */
+export const note = (bar: number, at: number, length: number, pitch = "C4", row: Row = "R", more: Partial<Note> = {}): Note & {row: Row} =>
+  ({id: 0, bar, at: at * TICKS, length: length * TICKS, row, part: Number(row.slice(1)), staff: row === "L" ? 2 : 1, step: pitch[0] as Note["step"],
     alter: 0, octave: Number(pitch.slice(1)), tieStart: false, tieStop: false, x: 0.5, ...more});
 
-export const page = (bars: Bar[], notes: Note[] = [], pedal: PageScore["pedal"] = []): PageScore => ({bars, notes, pedal});
+/** `parts`: the staves of each part; without it a piano and two voices. */
+export const page = (bars: Bar[], notes: Note[] = [], pedal: PageScore["pedal"] = [], parts = [2, 1, 1]): PageScore =>
+  ({bars, notes, pedal, parts});

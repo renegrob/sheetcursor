@@ -1,9 +1,10 @@
 // The state of the practice screen, and what the controls do.
 import {readPage} from "../score/read.ts";
-import {TICKS, type Layout, type Row} from "../score/types.ts";
+import {TICKS, type Layout, type PageScore, type Row} from "../score/types.ts";
 import type {PieceSettings, Settings} from "../settings/settings.svelte.ts";
 import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
+import {nearestSpot, placeOf, spotOf, type Place, type Spot} from "../timeline/spots.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
 import {joinPages, type TimedNote, type Timeline} from "../timeline/timeline.ts";
 
@@ -12,8 +13,13 @@ export interface Piece {
   title: string;
   composer?: string;
   tempo: number;  // quarter notes per minute
-  pages: {picture: string; xml: string; layout: Layout}[];
+  pages: Page[];
+  gaps?: Gap[];
 }
+/** `number`: of the page in the whole piece, if some are left out. */
+export interface Page { id: string; number?: number; picture: string; xml: string; layout: Layout }
+/** A page that can't be practised yet. `before`: the index of the page that it stands before, or how many there are at the end. */
+export interface Gap { id: string; number: number; before: number }
 export type Hands = "both" | "right" | "left";
 
 const HANDS: Hands[] = ["both", "right", "left"];
@@ -25,27 +31,31 @@ function linesOf(layout: Layout) {
 }
 
 export class Practice {
-  readonly piece: Piece;
-  readonly timeline: Timeline;
-  readonly hasVoice: boolean;
-  readonly hasPiano: boolean;
+  #piece = $state.raw() as Piece;
+  #timeline = $state.raw() as Timeline;
   #settings: Settings;
-  #rows: Row[];  // all that the piece has: R, L, then the voices
+  #scores = new WeakMap<Page, PageScore>();  // so that only a new page is read when it joins
+  readonly #ids: string[] = $derived.by(() => this.#piece.pages.map(page => page.id));
+  readonly #rows: Row[] = $derived.by(() => [...new Set(this.#timeline.notes.map(note => note.row))]  // all: R, L, then the voices
+    .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true})));
+  readonly hasVoice: boolean = $derived.by(() => this.#rows.some(row => row.startsWith("V")));
+  readonly hasPiano: boolean = $derived.by(() => this.#rows.some(row => !row.startsWith("V")));
 
   hands = $state<Hands>("both");
   #piano = $state(true);
   voice = $state(false);
-  #loop = $state<{from: number; to: number} | null>(null);
+  #loop = $state.raw<{from: Spot; to: Spot} | null>(null);
   sound = $state(true);
   metronome = $state(false);
   #pedal = $state(true);
   #pedalRule = $state<PedalRule>("harmony");
   #tempo = $state(100);
-  readonly slowest: number;  // of the slider, in quarters
+  readonly #unit: number = $derived.by(() => tempoUnit(this.#timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS);  // in quarters
+  readonly slowest: number = $derived.by(() => 30 * this.#unit);  // of the slider, in quarters
   #trying = false;
   #triedOrder = $state<Order>();
   // The step last gone to. It stays while the shown steps change, so that changing back returns to it.
-  #chosen = $state.raw<Step>();
+  #chosen = $state.raw<Spot>();
   #moves = $state(0);
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
@@ -53,29 +63,61 @@ export class Practice {
     return !this.piano || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
   readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
-  readonly index: number = $derived.by(() => samePlace(this.steps, this.#chosen));
+  readonly index: number = $derived.by(() => this.#chosen ? this.indexOf(this.#chosen) : 0);
+  readonly #bars: {from: number; to: number} | null = $derived.by(() => {
+    const from = this.#loop && this.placeOf(this.#loop.from)?.bar, to = this.#loop && this.placeOf(this.#loop.to)?.bar;
+    return from == null || to == null ? null : {from: Math.min(from, to), to: Math.max(from, to)};
+  });
   /** From when to when the sustain pedal is down, in printed time. */
   readonly pedalSpans: [number, number][] = $derived.by(() => this.pedal ? pedalSpans(this.timeline, this.pedalRule) : []);
 
   constructor(piece: Piece, settings: Settings) {
-    this.piece = piece;
     this.#settings = settings;
-    this.timeline = joinPages(piece.pages.map(page => readPage(page.xml, page.layout)));
-    this.#rows = [...new Set(this.timeline.notes.map(note => note.row))]
-      .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true}));
-    this.hasVoice = this.#rows.some(row => row.startsWith("V"));
-    this.hasPiano = this.#rows.some(row => !row.startsWith("V"));
+    this.#join(piece);
     this.voice = !this.hasPiano;  // else the screen would be empty
 
     const saved = settings.forPiece(piece.id);
-    const unit = tempoUnit(this.timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS;  // in quarters
-    const fastest = 200 * unit;  // as on the slider
-    this.slowest = 30 * unit;
+    const fastest = 200 * this.#unit;  // as on the slider
     this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
     this.#pedal = saved.pedal ?? true;
     const marked = this.timeline.pedal !== null;
     this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
   }
+
+  get piece() { return this.#piece; }
+  get timeline() { return this.#timeline; }
+
+  #join(piece: Piece) {
+    const scores = piece.pages.map(page => {
+      const score = this.#scores.get(page) ?? readPage(page.xml, page.layout);
+      this.#scores.set(page, score);
+      return score;
+    });
+    this.#timeline = joinPages(scores, piece.gaps?.map(gap => gap.before));
+    this.#piece = piece;
+  }
+
+  /**
+   * Pages were read, read again, moved or deleted. Step and loop stay on their page and bar, or go to the nearest one
+   * left, and all that was chosen stays. Those that didn't change should be the same objects as before.
+   */
+  setPages(pages: Page[], gaps: Gap[] = []) {
+    const before = this.#ids, ids = pages.map(page => page.id), {step} = this;
+    const page = step && before[this.timeline.bars[step.bar].page];
+    const chosen = this.#chosen ?? (step && this.spotOf(step)), loop = this.#loop;
+    this.#join({...this.#piece, pages, gaps});
+    this.#chosen = chosen && nearestSpot(chosen, before, ids);
+    this.#loop = loop && {from: nearestSpot(loop.from, before, ids), to: nearestSpot(loop.to, before, ids)};
+    // The staff that counted as a hand can turn out to be the voice. Without it, nothing of the page would be shown.
+    const here = page === undefined ? -1 : ids.indexOf(page);
+    if (here >= 0 && !this.voice && !this.steps.some(step => this.timeline.bars[step.bar].page === here)) this.voice = true;
+  }
+
+  /** A place by its page and bar, for when pages change. */
+  spotOf(place: Place): Spot { return spotOf(this.#timeline, this.#ids, place); }
+  placeOf(spot: Spot): Place | null { return placeOf(this.#timeline, this.#ids, spot); }
+  /** The index of the step at a spot, or of the next one. */
+  indexOf(spot: Spot): number { return samePlace(this.steps, this.placeOf(spot)); }
 
   get order() { return this.#triedOrder ?? this.#settings.order; }
   set order(order: Order) {
@@ -86,10 +128,14 @@ export class Practice {
   get piano() { return this.#piano && this.hasPiano; }
   set piano(piano) { this.#piano = piano; }
   /** Bar indexes, both included; kept in order and within the piece. */
-  get loop() { return this.#loop; }
-  set loop(loop) {
-    const within = (bar: number) => Math.min(Math.max(bar, 0), this.timeline.bars.length - 1);
-    this.#loop = loop && {from: within(Math.min(loop.from, loop.to)), to: within(Math.max(loop.from, loop.to))};
+  get loop() { return this.#bars; }
+  set loop(loop: {from: number; to: number} | null) {
+    const {bars} = this.timeline;
+    const at = (bar: number) => {
+      const within = Math.min(Math.max(bar, 0), bars.length - 1);
+      return this.spotOf({bar: within, pass: 0, from: bars[within].start});
+    };
+    this.#loop = loop && {from: at(loop.from), to: at(loop.to)};
   }
   get tempo() { return this.#tempo; }
   set tempo(tempo) { this.#tempo = tempo; this.#save({tempo}); }
@@ -104,11 +150,12 @@ export class Practice {
 
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
-    const {hands, piano, voice, loop, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen;
+    const {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
     this.#trying = true;
     return () => {
-      Object.assign(this, {hands, piano, voice, loop, tempo, sound, metronome, pedal, pedalRule});
+      Object.assign(this, {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule});
       this.#chosen = chosen;
+      this.#loop = loop;
       this.#triedOrder = undefined;
       this.#trying = false;
     };
@@ -124,6 +171,12 @@ export class Practice {
     if (!step) return null;
     const first = steps.findIndex(other => other.bar === step.bar && other.pass === step.pass);
     return {bar: this.timeline.bars[step.bar].number, step: index - first + 1};
+  }
+
+  /** The page that is missing right after this bar. */
+  gapAfter(bar: number): Gap | undefined {
+    const {page, gap} = this.timeline.bars[bar];
+    return gap && this.piece.gaps?.find(({before}) => before === page + 1);
   }
 
   /** The line a bar is on, with its page. */
@@ -161,7 +214,7 @@ export class Practice {
 
   select(index: number) {
     const step = this.steps[index];
-    if (step) this.#chosen = step;
+    if (step) this.#chosen = this.spotOf(step);
   }
 
   /** Counts the steps back and forward, also those at either end of the piece that lead nowhere. */

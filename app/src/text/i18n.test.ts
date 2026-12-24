@@ -52,6 +52,10 @@ describe("the translations", () => {
     expect(Object.values(fr).filter(text => /[^\u00a0][:;!?]/.test(text))).toEqual([]);
   });
 
+  test("the law differs by country, so no text speaks of fair use", () => {
+    expect([...used, ...[de, fr, it].flatMap(texts => Object.values(texts))].filter(text => /fair[ -]use/i.test(text))).toEqual([]);
+  });
+
   test("German is written as in Switzerland", () => {
     expect(Object.values(de).filter(text => /[ß„“”]/.test(text))).toEqual([]);
   });

@@ -1,6 +1,7 @@
 import {flushSync} from "svelte";
 import {afterEach, beforeEach, expect, test, vi} from "vitest";
-import {Practice, type Hands} from "../practice/practice.svelte.ts";
+import {isBusy} from "../busy.ts";
+import {Practice, type Hands, type Piece} from "../practice/practice.svelte.ts";
 import {Settings} from "../settings/settings.svelte.ts";
 import type {Output} from "./audio.ts";
 import type {Sound} from "./plan.ts";
@@ -11,7 +12,7 @@ interface Bar { R?: number[]; L?: number[]; repeat?: boolean; grace?: boolean } 
 const graced = "<note><grace/><pitch><step>D</step><octave>5</octave></pitch><staff>1</staff></note>";
 const usual: Bar = {R: [0, 1], L: [0, 2]};  // both hands: a step on quarters 0, 1 and 2
 
-function practice(...bars: Bar[]) {
+function made(id: string, ...bars: Bar[]): Piece["pages"][number] {
   const hand = (quarters: number[] = [], staff: number) => [0, 1, 2, 3].map(q =>
     `<note>${quarters.includes(q) ? `<pitch><step>C</step><octave>${6 - staff}</octave></pitch>` : "<rest/>"}` +
     `<duration>1</duration><staff>${staff}</staff></note>`).join("");
@@ -19,7 +20,11 @@ function practice(...bars: Bar[]) {
     `${b.grace ? graced : ""}${hand(b.R, 1)}<backup><duration>4</duration></backup>${hand(b.L, 2)}` +
     `${b.repeat ? `<barline><repeat direction="backward"/></barline>` : ""}</measure>`).join("")}</part></score-partwise>`;
   const layout = {width: 1000, height: 1000, systems: [{top: 0, bottom: 1, bars: bars.map((_, i) => i / bars.length).concat(1)}]};
-  const p = new Practice({id: "made-up", title: "Made up", tempo: 60, pages: [{picture: "", xml, layout}]},
+  return {id, picture: "", xml, layout};
+}
+function practice(...bars: Bar[]) { return withPages([made("1", ...bars)]); }
+function withPages(pages: Piece["pages"], gaps: Piece["gaps"] = []) {
+  const p = new Practice({id: "made-up", title: "Made up", tempo: 60, pages, gaps},
     new Settings({getItem: () => null, setItem: () => {}} as unknown as Storage));
   p.pedal = false;
   return p;
@@ -32,8 +37,10 @@ class Paper implements Output {
   volumes: boolean[][] = [];
   stretched: number[][] = [];
   silenced = 0;
+  resting = false;  // nothing more is coming
   closed = false;
-  constructor(public ready: () => Promise<void> = async () => {}) {}
+  constructor(private answer: () => Promise<void> = async () => {}) {}
+  ready() { this.resting = false; return this.answer(); }
   now() { return performance.now() / 1000; }
   note(s: Sound, at: number) { this.notes.push({at, length: s.until - s.at, midi: s.midi}); }
   click(_first: boolean, at: number) { this.clicks.push(at); }
@@ -41,6 +48,7 @@ class Paper implements Output {
   stretch(from: number, factor: number) { this.stretched.push([from - this.notes[0].at, factor]); }
   cut(at: number) { for (const note of this.notes) note.length = Math.min(note.length, Math.max(0, at - note.at)); }
   silence() { this.silenced++; }
+  idle() { this.resting = true; }
   close() { this.closed = true; }
   /** When there was something to hear, in seconds after the first note. */
   get times() { return [...new Set(this.notes.map(n => Math.round((n.at - this.notes[0].at) * 1000) / 1000))]; }
@@ -96,6 +104,18 @@ test("pausing silences once and plans nothing more; playing goes on from the sam
   await playing.play();
   await wait(1.5);
   expect([p.index, out.times]).toEqual([2, [0, 1]]);
+});
+
+test("the app is busy only while it plays", async () => {
+  const {player: one} = player(practice(usual));
+  expect(isBusy()).toBe(false);
+  void one.play();
+  expect(isBusy()).toBe(true);
+  one.pause();
+  expect(isBusy()).toBe(false);
+  void one.play();
+  one.close();
+  expect(isBusy()).toBe(false);
 });
 
 test("at the end it stops, and playing starts from the beginning", async () => {
@@ -291,6 +311,29 @@ test("stepping by hand pauses, moves and strikes once, without clicks and pedal"
   expect(out.notes.length).toBe(3);
 });
 
+test("the sound may rest after a pause, the end or a struck step, but not while it plays", async () => {
+  const {out, player: playing} = player(practice({R: [0]}, {}, {R: [3]}));
+  await playing.play();
+  await wait(10);  // through a long rest
+  expect([playing.playing, out.resting]).toEqual([true, false]);
+  playing.pause();
+  expect(out.resting).toBe(true);
+  await playing.play();
+  expect(out.resting).toBe(false);
+  await wait(20);
+  expect([playing.playing, out.resting]).toEqual([false, true]);
+  await playing.strike();
+  expect(out.resting).toBe(true);
+});
+
+test("a step struck while the sound doesn't answer leaves it resting", async () => {
+  const {out, player: playing} = player(practice(usual), new Paper(() => new Promise(() => {})));
+  void playing.strike();
+  expect(out.resting).toBe(false);
+  await wait(1.1);
+  expect(out.resting).toBe(true);
+});
+
 test("without an answer from the sound it goes on silently after a second, and the sound may join in", async () => {
   let answer = () => {};
   const {p, out, player: playing} = player(practice(usual), new Paper(() => new Promise(done => { answer = done; })));
@@ -361,4 +404,89 @@ test("it keeps the screen on while playing, and closes the sound at the end", as
   playing.close();
   request.mockRestore();
   expect([playing.playing, release.mock.calls.length, out.closed]).toEqual([false, 1, true]);
+});
+
+const missing = {id: "2", number: 2, before: 1};
+
+test("a page that joins while the music plays is played on into, and what sounds is left alone", async () => {
+  const {p, out, player: playing} = player(withPages([made("1", usual)], [missing]));
+  await playing.play();
+  await wait(3);  // in the last step
+  p.setPages([p.piece.pages[0], made("2", usual)]);
+  await wait(3.5);
+  expect([playing.playing, p.step!.bar, out.silenced, out.times]).toEqual([true, 1, 0, [0, 1, 2, 4, 5, 6]]);
+});
+
+test("an earlier page that is read again, or joins, neither stops the music nor moves it", async () => {
+  const {p, out, player: playing} = player(withPages([made("1", usual), made("3", usual, usual)]));
+  p.select(3);
+  await playing.play();
+  await wait(1.5);
+  p.setPages([made("1", usual, usual, usual), p.piece.pages[1]]);
+  flushSync();
+  await wait(1);
+  p.setPages([p.piece.pages[0], made("2", usual), p.piece.pages[1]]);
+  flushSync();
+  await wait(3);
+  expect([playing.playing, p.timeline.bars[p.step!.bar], out.silenced, out.times]).toMatchObject([true, {page: 2, barOnPage: 1}, 0, [0, 1, 2, 4, 5]]);
+});
+
+test("where a page isn't ready it pauses and says so, and goes on from there once it is", async () => {
+  const {p, player: playing} = player(withPages([made("1", usual), made("3", usual)], [missing]));
+  await playing.play();
+  await wait(4.5);
+  expect([playing.playing, playing.waiting, p.index]).toEqual([false, true, 2]);
+  await playing.play();  // still not there: not from the beginning
+  expect([playing.playing, playing.waiting, p.index]).toEqual([true, false, 2]);
+  await wait(2.5);
+  expect([playing.playing, playing.waiting]).toEqual([false, true]);
+  p.setPages([p.piece.pages[0], made("2", usual), p.piece.pages[1]]);
+  expect(playing.waiting).toBe(false);
+  await playing.play();
+  expect([playing.playing, p.step!.bar, p.place]).toEqual([true, 1, {bar: 2, step: 1}]);
+  playing.forward();
+  expect(playing.waiting).toBe(false);
+});
+
+test("a missing last page is no end: playing doesn't start from the beginning", async () => {
+  const {p, player: playing} = player(withPages([made("1", usual)], [missing]));
+  await playing.play();
+  await wait(5);
+  expect([playing.playing, playing.waiting]).toEqual([false, true]);
+  await playing.play();
+  expect(p.index).toBe(2);
+  playing.back();
+  expect(playing.waiting).toBe(false);
+});
+
+test("a loop that ends before a missing page goes round", async () => {
+  const {p, player: playing} = player(withPages([made("1", usual, usual)], [missing]));
+  p.loop = {from: 1, to: 1};
+  await playing.play();
+  await wait(9);
+  expect([playing.playing, p.step!.bar]).toEqual([true, 1]);
+});
+
+test("rests before a missing page don't hide that it is missing", async () => {
+  const {p, out, player: playing} = player(withPages([made("1", usual, {L: [0]}, {L: [0]})], [missing]));
+  p.hands = "right";
+  p.metronome = true;
+  await playing.play();
+  await wait(11);
+  expect([playing.playing, playing.gap, p.step!.bar]).toEqual([true, undefined, 0]);
+  await wait(1.5);
+  expect([playing.playing, playing.gap, out.clicks.length]).toEqual([false, missing, 12]);
+  p.setPages([p.piece.pages[0], made("2", {R: [1]})]);
+  await playing.play();
+  await wait(1.5);
+  expect([playing.playing, p.step!.bar]).toEqual([true, 3]);
+});
+
+test("a page that joins before the place takes nothing from what is said about the missing one", async () => {
+  const {p, player: playing} = player(withPages([made("2", usual)], [{id: "1", number: 1, before: 0}, {id: "3", number: 3, before: 1}]));
+  await playing.play();
+  await wait(4.5);
+  p.setPages([made("1", usual), p.piece.pages[0]], [{id: "3", number: 3, before: 2}]);
+  flushSync();
+  expect(playing.gap?.number).toBe(3);
 });

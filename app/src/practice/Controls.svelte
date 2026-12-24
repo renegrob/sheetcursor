@@ -94,7 +94,7 @@
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
   </span>
 
-  <p role="status">{player.silent ? t("No sound: this browser doesn't play any here.") : ""}</p>
+  <p role="status">{player.silent ? t("No sound: this browser doesn't play any here.") : player.gap ? t("Page {page} isn't ready yet. Once it is, you can play on.", {page: player.gap.number}) : ""}</p>
 </div>
 
 <style>

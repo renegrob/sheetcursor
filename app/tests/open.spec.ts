@@ -1,9 +1,6 @@
 import {expect, test} from "@playwright/test";
-import {fileURLToPath} from "node:url";
 import {APP} from "./app.ts";
 import {serve} from "./server.ts";
-
-const OLD_PAGE = fileURLToPath(new URL("old-page", import.meta.url));  // sw.js is the old one, unchanged
 
 test("the built app opens from its subfolder and asks only its own address", async ({page}) => {
   const server = await serve(APP);
@@ -16,7 +13,7 @@ test("the built app opens from its subfolder and asks only its own address", asy
     await expect(page).toHaveTitle("SheetCursor");
     await expect(page.locator("h1")).toBeVisible();
     expect(errors).toEqual([]);
-    expect(requested.filter(url => !url.startsWith(server.url) && !url.startsWith("data:"))).toEqual([]);
+    expect(requested.filter(url => !url.startsWith(server.url) && !/^(data|blob):/.test(url))).toEqual([]);
   } finally {
     server.stop();
   }
@@ -44,44 +41,6 @@ test("a browser that is too old is told so, in its language", async ({browser}) 
     await Promise.all(Object.keys(TOO_OLD).map(locale => told(locale, noGroups)));
     await told("en-GB", () => { delete (HTMLElement.prototype as Partial<HTMLElement>).popover; });
     await told("en-GB", noGroups, true);  // much older ones can't even read the app's code
-  } finally {
-    server.stop();
-  }
-});
-
-test("the old address of the test page's credits leads to the new one", async ({page}) => {
-  const server = await serve(APP);
-  try {
-    await page.route("**/scan-test/credits.html", route => route.fulfill({contentType: "text/html", body: "the credits"}));
-    await page.goto(`${server.url}credits.html`);
-    await expect(page).toHaveURL(`${server.url}scan-test/credits.html`);
-  } finally {
-    server.stop();
-  }
-});
-
-// The test page lived at this address before. Its service worker and its files are still in those browsers.
-test("a browser with the old test page's service worker gets the app and loses that worker", async ({page}) => {
-  const server = await serve(OLD_PAGE);
-  const kept = () => page.evaluate(async () =>
-    ({workers: (await navigator.serviceWorker.getRegistrations()).length, caches: (await caches.keys()).sort()}));
-  try {
-    await page.goto(server.url);
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-      await caches.open("another-project");  // the same address has other sites too
-    });
-    expect(await kept()).toEqual({workers: 1, caches: ["another-project", "proof-0123456789ab"]});
-
-    server.publish(APP);
-    await page.goto(server.url);
-    await expect(page).toHaveTitle("SheetCursor");
-    await expect.poll(kept, {timeout: 20_000}).toEqual({workers: 0, caches: ["another-project"]});  // Chrome picks when to look for a new worker
-
-    await page.goto(server.url);
-    await expect(page).toHaveTitle("SheetCursor");
-    expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
-    expect(await kept()).toEqual({workers: 0, caches: ["another-project"]});
   } finally {
     server.stop();
   }

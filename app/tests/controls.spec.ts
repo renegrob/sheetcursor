@@ -1,5 +1,5 @@
 import type {Page} from "@playwright/test";
-import {expect, test, useVoicePage} from "./app.ts";
+import {expect, openExample, test, usePictureAddress, useVoicePage} from "./app.ts";
 
 test.use({contextOptions: {reducedMotion: "reduce"}});
 
@@ -13,7 +13,7 @@ const chosen = (page: Page, name: string) => list(page, name).locator("option:ch
 
 async function openWithVoice(page: Page) {
   await useVoicePage(page);
-  await page.goto("./");
+  await openExample(page);
   await expect(button(page, "Voice")).toBeVisible();  // keys do nothing before
 }
 
@@ -24,13 +24,13 @@ async function openIn(page: Page, beats: number, beatType: number) {
       .replace(/<beats>\d+<\/beats>\s*<beat-type>\d+<\/beat-type>/g, `<beats>${beats}</beats><beat-type>${beatType}</beat-type>`);
     await route.fulfill({response, body});
   });
-  await page.goto("./");
+  await openExample(page);
 }
 
 test("every control has a name, a tooltip and enough height, and nothing is out of reach", async ({page}) => {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({width, height});
-    await page.goto("./");
+    await openExample(page);
     await button(page, "Loop").click();
     const controls = page.locator(".controls").locator("button:visible, select, input");
     await expect(controls).toHaveCount(15);
@@ -46,7 +46,7 @@ test("every control has a name, a tooltip and enough height, and nothing is out 
 });
 
 test("the place is told by bar and step", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(page.getByText("Bar 0, step 1", {exact: true})).toBeVisible();
   await button(page, "Step forward").click();
   await button(page, "Step forward").click();
@@ -54,7 +54,7 @@ test("the place is told by bar and step", async ({page}) => {
 });
 
 test("the switches tell their state", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   for (const [name, on] of [["Metronome", "false"], ["Loop", "false"], ["Piano", "true"], ["Sustain pedal", "true"]]) {
     expect(await pressed(page, name)).toBe(on);
     await button(page, name).click();
@@ -67,7 +67,7 @@ test("the switches tell their state", async ({page}) => {
 });
 
 test("the tempo is given in quarter notes", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   const slider = page.getByRole("slider", {name: "Tempo"});
   await expect(slider).toHaveAttribute("aria-valuetext", "72 quarter notes per minute");
   expect([await slider.getAttribute("min"), await slider.getAttribute("max")]).toEqual(["30", "200"]);
@@ -88,7 +88,7 @@ for (const [beats, beatType, shown, text] of [[6, 8, 48, "dotted quarter"], [2, 
 }
 
 test("a loop shades its bars, and its ends move each other along", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(list(page, "Loop from bar")).toHaveCount(0);
   await button(page, "Loop").click();
   const ends = async () => [await chosen(page, "Loop from bar"), await chosen(page, "Loop to bar")];
@@ -113,7 +113,7 @@ test("a loop shades its bars, and its ends move each other along", async ({page}
 });
 
 test("one hand can be shown alone", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   const hands = group(page, "Hands");
   await expect(hands.getByRole("button")).toHaveText(["Left", "Both", "Right"]);
   await expect(hands.getByRole("button", {pressed: true})).toHaveText("Both");
@@ -124,7 +124,7 @@ test("one hand can be shown alone", async ({page}) => {
 });
 
 test("without the piano its rows, hands and keyboard are gone and the sheet has the space", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   const height = async (what = ".scroller") => (await page.locator(what).boundingBox())!.height;
   const before = await height(), piano = await height("section:has(.row)") + await height(".keys");
   await button(page, "Piano").click();
@@ -139,7 +139,7 @@ const rules = (page: Page) => page.getByRole("menu", {name: "The pedal changes"}
 const rule = (page: Page, name: string) => page.getByRole("menuitemradio", {name, exact: true});
 
 test("the arrow on the pedal button offers when it changes, and a choice also switches it on", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   await expect(rules(page)).toHaveCount(0);
   await button(page, CHANGES).click();
   await expect(rules(page)).toHaveText(["as marked on the sheet", "with the harmony", "every bar", "every bar and new bass note"]);
@@ -159,7 +159,7 @@ test("the arrow on the pedal button offers when it changes, and a choice also sw
 });
 
 test("the pedal's menu works with the keyboard, and the practice keys wait while it is open", async ({page}) => {
-  await page.goto("./");
+  await openExample(page);
   const arrow = button(page, CHANGES);
   await arrow.press("Enter");
   await expect(rule(page, "as marked on the sheet")).toBeFocused();
@@ -189,7 +189,7 @@ test("the pedal's menu works with the keyboard, and the practice keys wait while
 test("the pedal's menu opens above its button inside the window, and a click elsewhere closes it", async ({page}) => {
   for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
     await page.setViewportSize({width, height});
-    await page.goto("./");
+    await openExample(page);
     await button(page, CHANGES).click();
     await expect(rules(page)).toHaveCount(4);
     const menu = (await page.getByRole("menu").boundingBox())!, arrow = (await button(page, CHANGES).boundingBox())!;
@@ -229,7 +229,7 @@ test("a note says when it is held or a grace note, not only by its look", async 
 
 test("without sound it says so", async ({page}) => {
   await page.addInitScript(() => { AudioContext.prototype.resume = () => new Promise(() => {}); });
-  await page.goto("./");
+  await openExample(page);
   const status = page.getByRole("status");  // there from the start, or screen readers miss the change
   await expect(status).toHaveText("");
   expect(await status.evaluate(line => getComputedStyle(line).position)).toBe("absolute");  // takes no room
@@ -240,8 +240,8 @@ test("without sound it says so", async ({page}) => {
 });
 
 test("a picture that fails to load gives its reason, and the rest can be used", async ({page}) => {
-  await page.route(`${PAGE}.jpg`, route => route.abort());
-  await page.goto("./");
+  await usePictureAddress(page, "missing.jpg");
+  await openExample(page);
   await expect(page.getByRole("alert")).toHaveText("Page 1 can't be shown: its picture could not be loaded.");
   await button(page, "Step forward").click();
   await expect(group(page, "Right")).toHaveText(/D♯5$/);

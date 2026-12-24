@@ -16,20 +16,19 @@
 <style>
   section {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: 4px 12px;
-    padding: 4px var(--side);
-    border-bottom: 1px solid var(--line);
+    padding: 8px 8px 8px 18px;
+    border-radius: 12px;
     background: var(--panel);
   }
-  div { display: flex; gap: 12px; }
-  span { line-height: 1.25; }
-  button { flex: none; }
+  div { display: flex; gap: 8px; }
+  span { flex: 1 1 130px; line-height: 1.25; }  /* where the buttons are wide, they go below the text */
   .close { width: 44px; padding: 0; border-color: transparent; background: none; font-size: 22px; line-height: 1; }
 
-  @media (max-width: 640px) {
-    section { flex-wrap: wrap; }
-    span { flex: 1 1 130px; }  /* where the buttons are wide, they go below the text */
+  @media (width < 500px) {
+    div { flex: 1 1 100%; justify-content: space-between; }
   }
 </style>

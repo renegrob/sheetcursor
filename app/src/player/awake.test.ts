@@ -22,3 +22,13 @@ test("a refusal is ignored", async () => {
   await Promise.resolve();
   letGo();
 });
+
+test("whoever asks is told whether the screen stays on", async () => {
+  const answer = vi.fn(), request = vi.spyOn(navigator.wakeLock, "request").mockRejectedValueOnce(new DOMException("no", "NotAllowedError"));
+  const letGo = stayAwake(answer);
+  await vi.waitFor(() => expect(answer.mock.calls).toEqual([[false]]));
+  request.mockResolvedValue({release: async () => {}} as unknown as WakeLockSentinel);
+  comeBack();
+  await vi.waitFor(() => expect(answer.mock.calls).toEqual([[false], [true]]));
+  letGo();
+});
