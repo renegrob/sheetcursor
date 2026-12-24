@@ -246,7 +246,7 @@ The yellow band stands only in the current line. The keyboard shows only the oct
 A key shows its name only where it fits.
 
 Scrolling by hand is respected on every screen. While the music plays, the sheet follows it again 5 seconds after the last
-scroll; while it is stopped, at the next step. Play, a tap on the sheet and turning the phone bring the current line back at once.
+scroll, or after the last finger was lifted from it; while it is stopped, at the next step. Play, a tap on the sheet and turning the phone bring the current line back at once.
 
 ### Help and the tour
 

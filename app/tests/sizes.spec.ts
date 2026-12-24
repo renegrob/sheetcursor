@@ -281,17 +281,26 @@ async function playsOn(page: Page, steps = 3) {
 test.describe("scrolling with a finger", () => {
   test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
 
-  /** Moves the sheet by a real touch: down, to what is before, with a positive distance. */
-  async function swipe(page: Page, distance: number) {
-    const {x, y, width, height} = (await page.locator(".scroller").boundingBox())!, before = await scrolledTo(page);
+  /** A real finger over the middle of the sheet. It moves in small parts, from where it was put down. */
+  async function fingerOver(page: Page, offset = 0) {
+    const {x, y, width, height} = (await page.locator(".scroller").boundingBox())!;
     const devtools = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", moved?: number) => devtools.send("Input.dispatchTouchEvent",
-      {type, touchPoints: moved === undefined ? [] : [{x: x + width / 2, y: y + (height - distance) / 2 + moved}]});
-    await touch("touchStart", 0);
-    for (let i = 1; i <= 8; i++) await touch("touchMove", distance * i / 8);
+      {type, touchPoints: moved === undefined ? [] : [{x: x + width / 2, y: y + height / 2 + offset + moved}]});
+    return {
+      put: () => touch("touchStart", 0),
+      move: async (distance: number) => { for (let i = 1; i <= 8; i++) await touch("touchMove", distance * i / 8); },
+      lift: async () => { await touch("touchEnd"); await devtools.detach(); },
+    };
+  }
+
+  /** Moves the sheet: down, to what is before, with a positive distance. */
+  async function swipe(page: Page, distance: number) {
+    const before = await scrolledTo(page), finger = await fingerOver(page, -distance / 2);
+    await finger.put();
+    await finger.move(distance);
     await page.waitForTimeout(100);  // held still, so that the sheet doesn't glide on
-    await touch("touchEnd");
-    await devtools.detach();
+    await finger.lift();
     expect((before - await scrolledTo(page)) / distance).toBeGreaterThan(0.5);
   }
 
@@ -362,10 +371,77 @@ test.describe("scrolling with a finger", () => {
     await atTop(page, 2);
     await atTop(page, 3);  // the app's own scrolling doesn't keep it from following
   });
+
+  test("while it plays a finger holds the sheet as long as it is down, and 5 seconds more", async ({page}) => {
+    await openFurtherOn(page);
+    await play(page).tap();
+    const finger = await fingerOver(page, -150);
+    await finger.put();
+    await finger.move(300);
+    await playsOn(page, 1);
+    const there = await scrolledTo(page);
+    await page.clock.fastForward(6000);
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBe(there);
+    await finger.lift();
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBe(there);
+    await page.clock.fastForward(5000);
+    await expect.poll(async () => (await linesShown(page)).lines[0]).toBeGreaterThanOrEqual(4);
+
+    await swipe(page, 300);
+    await tapLine(page, 2, 0.6);
+    await atTop(page, 2);
+    const rest = await scrolledTo(page), resting = await fingerOver(page);
+    await resting.put();
+    await expect.poll(async () => (await linesShown(page)).current).toBe(3);
+    expect(await scrolledTo(page)).toBe(rest);
+    await resting.lift();
+  });
+
+  test("a step where there is none, at either end of the piece, brings the current line back too", async ({page}) => {
+    await severalPages(page);
+    await open(page, [390, 844]);
+    await swipe(page, -300);
+    await page.keyboard.press("ArrowLeft");
+    await atTop(page, 0);
+    for (let i = 0; i < 392; i++) await page.keyboard.press("ArrowRight");
+    const end = await scrolledTo(page);
+    await swipe(page, 300);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => scrolledTo(page)).toBe(end);
+  });
+
+  test("a finger stops the smooth scrolling and takes the sheet along", async ({page}) => {
+    await page.emulateMedia({reducedMotion: "no-preference"});
+    await severalPages(page);
+    await open(page, [390, 844]);
+    await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, 900));
+    const from = await scrolledTo(page), finger = await fingerOver(page, 100);
+    await play(page).tap();  // the first line is far up
+    await expect.poll(() => scrolledTo(page), {intervals: [10]}).toBeLessThan(from);
+    await finger.put();
+    await finger.move(-200);
+    await page.waitForTimeout(100);
+    const there = await scrolledTo(page);
+    expect(there).toBeGreaterThan(250);  // more than the finger alone does from the top
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBe(there);
+    await finger.lift();
+    await playsOn(page);
+    expect(await scrolledTo(page)).toBe(there);
+  });
 });
 
 for (const [how, scroll] of [
   ["the wheel", async page => { await page.mouse.move(700, 300); await page.mouse.wheel(0, 5000); }],
+  ["the scroll bar", async page => {  // the browser of the tests hides it, so only its events: a press at the right edge, and a scroll
+    await page.mouse.move(1435, 300);
+    await page.mouse.down();
+    await playsOn(page, 1);  // held for a moment, while the music goes on
+    await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, 5000));
+    await page.mouse.up();
+  }],
   ["the keyboard", async page => { await page.locator(".scroller").focus(); await page.keyboard.press("End"); }],
 ] as [string, (page: Page) => Promise<void>][]) {
   test(`on a wide screen too, playing leaves the sheet for 5 seconds where it was moved with ${how}`, async ({page}) => {
@@ -384,6 +460,20 @@ for (const [how, scroll] of [
     await expect(page.locator(".band")).toBeInViewport({ratio: 1});
   });
 }
+
+test("on a wide screen a click beside the page doesn't keep the sheet from following", async ({page}) => {
+  await open(page, [1440, 700]);
+  await page.evaluate(() => {
+    const page = document.querySelector(".page")!, box = page.getBoundingClientRect();
+    page.dispatchEvent(new MouseEvent("click", {clientX: box.left + box.width * 0.75, clientY: box.top + box.height * 0.4, bubbles: true}));  // the end of line 2
+  });
+  const before = await scrolledTo(page);
+  await play(page).click();
+  await playsOn(page, 1);
+  await page.mouse.click(5, 300);
+  expect(await scrolledTo(page)).toBe(before);
+  await expect.poll(() => scrolledTo(page), {timeout: 4000}).toBeGreaterThan(before + 20);
+});
 
 test("on a phone the message about a page without its picture stays in view along its lines", async ({page}) => {
   await severalPages(page);

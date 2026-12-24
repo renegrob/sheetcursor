@@ -46,6 +46,7 @@ export class Practice {
   #triedOrder = $state<Order>();
   // The step last gone to. It stays while the shown steps change, so that changing back returns to it.
   #chosen = $state.raw<Step>();
+  #moves = $state(0);
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
     if (row.startsWith("V")) return this.voice;
@@ -163,10 +164,14 @@ export class Practice {
     if (step) this.#chosen = step;
   }
 
+  /** Counts the steps back and forward, also those at either end of the piece that lead nowhere. */
+  get moves() { return this.#moves; }
+
   forward() { this.#move(1); }
   back() { this.#move(-1); }
 
   #move(by: 1 | -1) {
+    this.#moves++;
     const {steps, index} = this;
     if (!this.loop) return this.select(index + by);
     const {from, to} = this.loop;

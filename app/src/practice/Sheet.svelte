@@ -17,6 +17,7 @@
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
   const AROUND = 0.03;  // of the page: the most a phone shows above and below its lines
+  const SCROLL_BAR = 16;  // pixels, its usual width
   const PATIENCE = 5000;  // milliseconds after scrolling by hand until the sheet follows the music again
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let scroller: HTMLElement;
@@ -40,14 +41,24 @@
 
   // While the user looks elsewhere, the sheet stays there.
   let byHand = false, scrolledAt = 0;
+  let held = false;  // a finger is on it
   function moved() {
+    if (!byHand) scroller.scrollTo({top: scroller.scrollTop, behavior: "instant"});  // else the app's own smooth scroll would go on against it
     byHand = true;
     scrolledAt = performance.now();
+  }
+  function ontouch({touches}: TouchEvent) {
+    held = [...touches].some(({target}) => scroller.contains(target as Node));
+    moved();
+  }
+  /** Its scroll bar, also one that lies over the sheet; not the space beside the pages. */
+  function onpointerdown({target, clientX}: PointerEvent) {
+    if (target === scroller && clientX >= scroller.getBoundingClientRect().right - SCROLL_BAR) moved();
   }
   function onkeydown({key, target}: KeyboardEvent) {
     if (/^(ArrowUp|ArrowDown|Home|End)$/.test(key) && (target === scroller || target === document.body)) moved();
   }
-  // These end it: a turned phone, the start of the music, a step while it is stopped, and one while it plays after some time.
+  // These end it, once no finger is down: a turned phone, the start of the music, a step while it is stopped, and one while it plays after some time.
   $effect(() => {
     void width;
     byHand = false;
@@ -56,13 +67,13 @@
     if (player.playing) byHand = false;
   });
   $effect(() => {
-    void place;
+    void [place, practice.moves];
     if (!untrack(() => player.playing) || performance.now() - scrolledAt >= PATIENCE) byHand = false;
   });
 
   $effect(() => {
-    void [place, player.playing, width, height, phone.current];
-    if (!byHand) untrack(follow);
+    void [place, practice.moves, player.playing, width, height, phone.current];
+    if (!byHand && !held) untrack(follow);
   });
 
   /** Scrolls to the current line: on a phone to have it at the top, else if it isn't fully visible. */
@@ -89,10 +100,11 @@
 
 <svelte:window {onkeydown} />
 
-<!-- Only what the user does counts as scrolling by hand, and then how the sheet moves on from that. Pressed itself, the scroller is its scroll bar. -->
+<!-- Only what the user does counts as scrolling by hand, and then how the sheet moves on from that. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="scroller" bind:this={scroller} bind:clientWidth={width} bind:clientHeight={height}
-  ontouchmove={moved} onwheel={moved} onpointerdown={event => { if (event.target === scroller) moved(); }} onscroll={() => { if (byHand) moved(); }}>
+  ontouchstart={ontouch} ontouchmove={moved} ontouchend={ontouch} ontouchcancel={ontouch} onwheel={moved}
+  {onpointerdown} onscroll={() => { if (byHand) moved(); }}>
   {#each practice.piece.pages as {picture, layout}, i}
     {const {from, to} = $derived(partOf(layout))}
     <div class="view" style:aspect-ratio="{layout.width} / {layout.height * (to - from)}">
