@@ -8,6 +8,7 @@ import {withTab} from "../frets/score.ts";
 import {planFrom} from "../player/plan.ts";
 import {pageOf} from "../scanner/layout.ts";
 import {midi} from "../score/read.ts";
+import {Editing} from "./editing.svelte.ts";
 import {Settings} from "../settings/settings.svelte.ts";
 import {Practice, type Page} from "./practice.svelte.ts";
 
@@ -27,7 +28,7 @@ const names = (p: Practice) => p.step!.struck.map(note => midi(note));
 
 test("the guitar plays the notes until another line is chosen, and that is kept", () => {
   const settings = new Settings(none), p = open(after, settings);
-  expect([p.instrument.id, p.played, p.choices, names(p), p.voice, p.hasOthers]).toEqual(["guitar", 1, [{line: 1, tab: false}, {line: 2, tab: true}, {line: 3, tab: true}], [76], false, true]);
+  expect([p.instrument.id, p.played, p.choices, names(p), p.voice, p.hasOthers]).toEqual(["guitar", 1, [{line: 1, number: 1, tab: false}, {line: 2, number: 2, tab: true}, {line: 3, number: 3, tab: true}], [76], false, true]);
   const {top} = p.line!;
   p.select(2);
   p.played = 3;
@@ -72,6 +73,56 @@ test("when its tablature is read, an open piece changes to the guitar, unless an
 test("where there are no notes above, the first line of tablature is played", () => {
   const p = open(pageWith([low], false).after);
   expect([p.played, p.choices, names(p)]).toEqual([2, [], [43]]);
+});
+
+test("a staff in which nothing was read is no line, and one that is sung counts in the numbers", () => {
+  const part = (id: string, music: string) => `<part id="${id}"><measure><attributes><divisions>1</divisions></attributes>${music}</measure><measure>${music}</measure></part>`;
+  const rest = "<note><rest/><duration>4</duration></note>", note = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration></note>", more = (music: string) =>
+    ({...after, xml: after.xml.replace('<part id="tab1">', `${part("P2", music)}<part id="tab1">`)});
+  const p = open(more(rest));
+  expect([p.hasInstrument, names(p), p.choices.map(({number}) => number)]).toEqual([true, [76], [1, 2, 3]]);
+  p.voice = true;
+  expect(p.rows).toEqual(["R", "V2", "V3"]);
+  const sung = open(more(note));
+  expect([names(sung), sung.choices]).toEqual([[72], [{line: 0, number: 1, tab: false}, {line: 1, number: 2, tab: false}, {line: 2, number: 3, tab: true}, {line: 3, number: 4, tab: true}]]);
+  sung.played = 0;
+  expect([names(sung), sung.played]).toEqual([[76], 0]);
+});
+
+test("the guitar's own notes sound as low when another line is played", () => {
+  const p = open(after), heard = () => planFrom(p, p.step!).notes.map(({midi}) => midi).sort();
+  expect(heard()).toEqual([64]);
+  p.played = 2;
+  p.voice = true;
+  expect(heard()).toEqual([43, 64, 69]);
+});
+
+/** With a pencil, whose corrections are put on the page. */
+function correcting(page: Page) {
+  const p = open(page), e = new Editing(p, changes => p.setPages([{...page, edits: changes[0].edits}]));
+  e.on = true;
+  return {p, e};
+}
+
+test("a number read as X sounds again once it is corrected", () => {
+  const {p, e} = correcting(after);
+  p.played = 3;
+  p.select(3);
+  e.setPitch(57, 3);
+  const {bar, pass, from, struck: [note]} = p.step!;
+  expect([note.muted, planFrom(p, {bar, pass, from}).notes.length]).toEqual([undefined, 1]);
+});
+
+test("a note put into a bar where only the tablature was read doesn't shorten it", () => {
+  const {raw, picture} = scanned([[low]]), read = readTab(raw, picture, placesOf(raw));
+  const page = pageOf(raw), doc = new DOMParser().parseFromString(page.xml, "application/xml");
+  doc.querySelectorAll("measure")[1].querySelectorAll("note").forEach(note => note.remove());
+  const {p, e} = correcting({id: "one", picture: "", ...withTab({...page, xml: new XMLSerializer().serializeToString(doc)}, read)});
+  p.select(4);
+  e.goTo(0, XS[5] / 1600, page.layout.systems[0].top);
+  e.setPitch(64);
+  expect(p.timeline.bars.map(({length}) => length / 10080)).toEqual([4, 4]);
+  expect(p.timeline.notes.filter(({bar, row}) => bar === 1 && row === "R").length).toBe(1);
 });
 
 test("the piano has neither the lines nor their choice", () => {

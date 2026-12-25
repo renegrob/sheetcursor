@@ -19,8 +19,8 @@ interface Sign { x: number; frets?: Fret[]; readings: Reading[] }
 type Away = (x: number, away: number) => number;  // the ink so many rows above or below the outer string
 
 /** `edges`: where the bars start and the last one ends, as fractions of the picture's width. `lengths`: how long each should be, in ticks.
- * `stems`: whether there are any. Without them, the lengths mean nothing. */
-export function rhythmOf(staff: TabStaff, frets: Fret[], edges: number[], lengths: number[]): {bars: TabBar[]; stems: boolean} {
+ * `stems`: how many of the `chords` have one. Without them, the lengths mean nothing. */
+export function rhythmOf(staff: TabStaff, frets: Fret[], edges: number[], lengths: number[]): {bars: TabBar[]; stems: number; chords: number} {
   const chords = columnsOf(frets, ({x}) => x), {ink, width, strings} = staff;
   const above: Away = (x, away) => ink[(Math.round(strings[0][x]) - away) * width + x] ?? 0, below: Away = (x, away) => ink[(Math.round(strings[5][x]) + away) * width + x] ?? 0;
   const [upper, lower] = [above, below].map(away => chords.map(chord => stemAt(away, middleOf(chord), width))), up = count(upper) >= count(lower);
@@ -32,11 +32,14 @@ export function rhythmOf(staff: TabStaff, frets: Fret[], edges: number[], length
     return {x, frets: chord, readings: [{length: dotted ? plain * 1.5 : plain, cost: 0}, {length: dotted ? plain : plain * 1.5, cost: 3}]};
   });
   const signs = [...struck, ...restsOn(staff, chords)].sort((a, b) => a.x - b.x), start = staff.xOf(0), one = staff.xOf(1) - start;
+  let before: TabNote | undefined;
   const bars = lengths.map((length, bar) => {
     const [from, to] = [edges[bar], edges[bar + 1]].map(x => (x - start) / one);
-    return barOf(staff, signs.filter(({x}) => x >= from && x < to), length);
+    const found = barOf(staff, signs.filter(({x}) => x >= from && x < to), length, before), last = found.notes.at(-1);
+    before = last && {...last, at: last.at - length};
+    return found;
   });
-  return {bars, stems: count(stems) * 2 > chords.length};
+  return {bars, stems: count(stems), chords: chords.length};
 }
 
 const count = (all: unknown[]) => all.filter(Boolean).length;
@@ -133,8 +136,8 @@ function restReadings(wide: number, high: number): Reading[] {
   return [...lengths.map((length, i) => ({length: length * TICKS, cost: i ? 0.5 + i / 2 : 0})), {length: null, cost: 2.5}];
 }
 
-/** Reads the signs of a bar so that they fill it, if there is just one best way. */
-function barOf(staff: TabStaff, signs: Sign[], length: number): TabBar {
+/** Reads the signs of a bar so that they fill it, if there is just one best way. `before`: the last chord of the bar before, seen from this one. */
+function barOf(staff: TabStaff, signs: Sign[], length: number, before?: TabNote): TabBar {
   if (!signs.some(({frets}) => frets)) return {notes: [], fits: true};
   let ways = new Map([[0, {cost: 0, count: 1, picked: [] as Reading[]}]]);  // by the time that is filled
   for (const {readings} of signs) {
@@ -154,7 +157,7 @@ function barOf(staff: TabStaff, signs: Sign[], length: number): TabBar {
   signs.forEach(({frets}, i) => {
     const {length} = picked[i];
     if (length === null) return;
-    if (frets) notes.push({frets, at, length, tied: isTied(staff, notes.at(-1), frets, at)});
+    if (frets) notes.push({frets, at, length, tied: isTied(staff, notes.at(-1) ?? before, frets, at)});
     at += length;
   });
   return {notes, fits};

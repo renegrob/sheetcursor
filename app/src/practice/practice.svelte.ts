@@ -8,7 +8,7 @@ import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
 import {nearestSpot, placeOf, spotOf, type Place, type Spot} from "../timeline/spots.ts";
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
-import {joinPages, type TimedNote, type Timeline} from "../timeline/timeline.ts";
+import {areSingle, joinPages, stavesOf, type TimedNote, type Timeline} from "../timeline/timeline.ts";
 
 export interface Piece {
   id: string;
@@ -60,11 +60,12 @@ export class Practice {
   #tempo = $state(100);
   #instrument = $state<InstrumentId>("piano");
   #played = $state<number>();
-  /** The lines to choose from: 1 has the notes, those from 2 on are tablature. Empty where there is no choice. */
-  readonly choices: {line: number; tab: boolean}[] = $derived.by(() => {
+  /** The lines to choose from: 1 has the notes, those above it 0 and below, and those from 2 on are tablature. `number`: counted on the page. Empty where there is no choice. */
+  readonly choices: {line: number; number: number; tab: boolean}[] = $derived.by(() => {
     if (this.instrument.hands) return [];
-    const all = [...(this.#hasNotes ? [{line: 1, tab: false}] : []), ...Array.from({length: this.#tabs}, (_, i) => ({line: i + 2, tab: true}))];
-    return all.length > 1 ? all : [];
+    const staves = stavesOf(this.#pages), notes = !this.#hasNotes ? 0 : areSingle(this.#pages) ? staves : 1;
+    const all = Array.from({length: notes + this.#tabs}, (_, i) => ({line: i + 2 - notes, number: i + 1 + staves - notes, tab: i >= notes}));
+    return this.#tabs && all.length > 1 ? all : [];
   });
   readonly #tabs: number = $derived.by(() => Math.max(0, ...this.#pages.map(({parts, lines = parts.length}) => parts.length - lines)));
   readonly #hasNotes: boolean = $derived.by(() => this.#pages.some(({notes, lines = Infinity}) => notes.some(({part}) => part < lines)));
@@ -173,7 +174,7 @@ export class Practice {
     this.#save({instrument});
   }
   /** The line that the instrument plays, by its number in `choices`. One that was chosen before may still have to be read. */
-  get played(): number { return this.#played && this.#played <= this.#tabs + 1 && (this.#played > 1 || this.#hasNotes) ? this.#played : this.#hasNotes || !this.#tabs ? 1 : 2; }
+  get played(): number { return this.choices.find(({line}) => line === this.#played)?.line ?? (this.#hasNotes || !this.#tabs ? 1 : 2); }
   set played(line) { this.#played = line; this.#save({line}); }
   /** Whether the other rows are lines for other players, not a voice. */
   get hasOthers() { return this.choices.length > 0 && this.hasVoice; }

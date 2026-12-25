@@ -45,6 +45,40 @@ test("a line rests where a system hasn't got it", () => {
   expect(joinPages([score], [], {line: 3}).bars.map(({length}) => length / TICKS)).toEqual([4, 4, 4, 4]);
 });
 
+test("whether a staff is a line of its own is decided for all systems together", () => {
+  const plain: Tab = {signs: xs.map(x => ({x, frets: {2: 5}}))}, touched: Tab = {signs: xs.map((x, i) => i < 5 ? beat(x, 5, 2) : {x, frets: {2: 5}})};
+  const {score} = read([[plain, low], [touched, low], [plain, {signs: []}], [plain, low]]);
+  expect(score.parts.length).toBe(2);
+  expect(rowOf(score, 2).split(" ").map(note => note.split(":")[1])).toEqual(Array(24).fill("43"));
+  expect(rowOf(score, 2).split(" ")[16]).toBe("24:43");
+});
+
+test("where a staff is missing in a system, the others keep their lines", () => {
+  const plain: Tab = {signs: xs.map(x => ({x, frets: {2: 5}}))}, {raw, picture} = scanned([[plain, high, low], [plain, high, low]], XS), page = pageOf(raw);
+  const staves = [...new Set(raw.barLines.map(({top}) => top))].sort((a, b) => a - b), without = (...gone: number[]) => ({...raw, barLines: raw.barLines.filter(({top}) => !gone.includes(staves.indexOf(top)))});
+  const lines = (...gone: number[]) => readTab(without(...gone), picture, placesOf(raw)).lines.map(({system, line, stems}) => `${system}:${line}${stems ? "" : "-"}`).join(" ");
+  expect(staves.length).toBe(8);
+  expect(lines()).toBe("0:0- 0:1 0:2 1:0- 1:1 1:2");
+  expect(lines(6)).toBe("0:0- 0:1 0:2 1:0- 1:2");
+  expect(lines(5)).toBe("0:0- 0:1 0:2 1:1 1:2");
+  const score = readPage(...Object.values(withTab(page, readTab(without(6), picture, placesOf(raw)))) as [string, typeof page.layout]);
+  expect([rowOf(score, 2), rowOf(score, 3).split(" ").length]).toEqual(["0:64 1:65 2:66 3:67", 16]);
+});
+
+test("a bar that ends with a rest is as long as it should be, also without notes above, and a tie goes over the bar line", () => {
+  const rests: Tab = {signs: [beat(200, 3), beat(340, 3), {x: 560, rest: "half"}, beat(860, 5), beat(1020, 5), beat(1180, 5), beat(1340, 5)]};
+  const {score} = read([[rests], [rests]]), {bars} = joinPages([score], [], {line: 2});
+  expect(bars.map(({printed}) => printed.ends.map(({end}) => end / TICKS))).toEqual([[4], [4], [4], [4]]);
+  const tied: Tab = {signs: [...xs.slice(0, 4).map(x => beat(x, 3)), {...beat(860, 3), tied: true}, ...xs.slice(5).map(x => beat(x, 3))]};
+  expect(joinPages([read([[tied]]).score], [], {line: 2}).notes.filter(({row}) => row === "R").map(({length}) => length / TICKS)).toEqual([1, 1, 1, 2, 1, 1, 1]);
+});
+
+test("a line that was read too long doesn't make the bar longer than the others", () => {
+  const {score} = read([[{signs: [...[180, 260, 340, 420, 500, 620].map(x => beat(x, 1)), ...xs.slice(4).map(x => beat(x, 1))]}]]), {bars, notes} = joinPages([score], [], {line: 2});
+  expect(bars.map(({length, printed}) => [length / TICKS, ...printed.ends.map(({end}) => end / TICKS)])).toEqual([[4, 6], [4, 4]]);
+  expect(notes.filter(({row, bar}) => row === "R" && !bar).length).toBe(4);
+});
+
 test("a line whose lengths don't add up leaves the bars of the others alone, and is in doubt itself", () => {
   const {score} = read([[{signs: [beat(200, 1), beat(400, 1), beat(600, 1), ...xs.slice(4).map(x => beat(x, 1))]}]]);
   expect(joinPages([score], [], {line: 1}).bars.map(({length, printed}) => [length / TICKS, printed.ends.length])).toEqual([[4, 1], [4, 1]]);

@@ -44,8 +44,8 @@
   {#if practice.choices.length}
     <div role="group" aria-label={t("Which line do you play?")}>
       <p aria-hidden="true">{t("Which line do you play?")}</p>
-      {#each practice.choices as {line, tab} (line)}
-        <MenuChoice checked={line === practice.played} onclick={() => choose(() => practice.played = line)}>{tab ? t("Line {number}: fret numbers", {number: line}) : t("Line {number}: notes", {number: line})}</MenuChoice>
+      {#each practice.choices as {line, number, tab} (line)}
+        <MenuChoice checked={line === practice.played} onclick={() => choose(() => practice.played = line)}>{tab ? t("Line {number}: fret numbers", {number}) : t("Line {number}: notes", {number})}</MenuChoice>
       {/each}
     </div>
   {/if}

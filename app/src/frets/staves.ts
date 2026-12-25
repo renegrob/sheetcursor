@@ -3,7 +3,7 @@
 import type {RawScan} from "../scanner/protocol.ts";
 
 export const SPACE = 24, ABOVE = 4 * SPACE, ROWS = 13 * SPACE;  // rows of a straightened staff: from string to string, above the first one, and in all
-const LEAST = 5.5, MOST = 9.5;  // how high its bar lines are, in spaces of a staff with notes
+const LEAST = 6, MOST = 9.5;  // how high its bar lines are, in spaces of a staff with notes
 const APART = 3;  // spaces: bar lines whose tops are nearer belong to the same staff
 const DARK = 0.55;  // the part of the paper's light that ink takes at least to count as black
 const SHIFT = 30, BLOCK = 100;  // rows by which homr's edges can be wrong, and columns that are moved together
@@ -29,8 +29,9 @@ type BarLine = RawScan["barLines"][number];
 
 const isHigh = ({unit}: RawScan["systems"][number], {top, bottom}: BarLine) => bottom - top > LEAST * unit && bottom - top < MOST * unit;
 
-/** Whether the picture is worth a look. */
-export const mayHaveTab = ({systems, barLines}: RawScan) => barLines.some(line => systems[line.system] && isHigh(systems[line.system], line));
+/** Whether the picture is worth a look. A single high bar line is an accident. */
+export const mayHaveTab = ({systems, barLines}: RawScan) => systems.some((system, index) =>
+  groups(barLines.filter(line => line.system === index && isHigh(system, line)), line => line.top, APART * system.unit).some(lines => lines.length > 1));
 
 /** From the top of the page down. */
 export function tabStaves(raw: RawScan, picture: Picture): TabStaff[] {

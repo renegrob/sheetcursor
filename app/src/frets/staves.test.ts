@@ -1,6 +1,7 @@
 import {expect, test} from "vitest";
 import {drawTablature, RIGHT, SPACE as PRINTED, WIDTH} from "../../tests/tablature.ts";
-import {ABOVE, SPACE, tabStaves, type TabStaff} from "./staves.ts";
+import {scans} from "../../tests/scans.ts";
+import {ABOVE, mayHaveTab, SPACE, tabStaves, type TabStaff} from "./staves.ts";
 
 const bars = [560, 1040, RIGHT], empty = {signs: []};
 
@@ -39,4 +40,9 @@ test("a stretch that looks as if the staff was one string higher there stays wit
   c.fillStyle = "#fff"; c.fillRect(600, top + 5 * PRINTED - 5, 200, 10);
   c.fillStyle = "#000"; c.fillRect(600, top - PRINTED - 2, 200, 4);
   expect(seen(tabStaves(raw, c.getImageData(0, 0, page.width, page.height))[0])).toBeGreaterThan(0.97);
+});
+
+test("only a page that can have tablature is worth a look", () => {
+  expect(Object.entries(scans).filter(([, raw]) => mayHaveTab(raw)).map(([name]) => name)).toEqual([]);
+  expect(mayHaveTab(drawTablature([[empty]], bars).raw)).toBe(true);
 });

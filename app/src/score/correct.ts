@@ -82,6 +82,7 @@ export function correct(page: PageScore, edits: Edit[]): PageScore {
       if (edit.kind === "pitch") {
         const {step, alter, octave, string} = edit;
         Object.assign(note, {step, alter, octave});
+        delete note.muted;
         if (string === undefined) delete note.string;
         else note.string = string;
       } else if (edit.kind === "tie") {

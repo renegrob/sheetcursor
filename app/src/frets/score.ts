@@ -10,27 +10,29 @@ const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 interface Page { xml: string; layout: Layout }
 type Fret = TabChord["frets"][number];
+interface Bar { chords: TabChord[]; end: number }  // end: in ticks, with the rests after the last chord
 
 /** The very same page if there is no tablature on it. */
 export function withTab(page: Page, tab?: PageTab): Page {
   if (!tab?.lines.length) return page;
-  const {systems} = page.layout, own = systems.map((_, system) => tab.lines.filter(line => line.system === system && line.stems)), count = Math.max(0, ...own.map(lines => lines.length));
+  const {systems} = page.layout, numbers = [...new Set(tab.lines.filter(({stems}) => stems).map(({line}) => line))].sort((a, b) => a - b), count = numbers.length;
+  const own = systems.map((_, system) => numbers.map(number => tab.lines.find(({line, ...one}) => one.system === system && line === number)));
   const strings = tab.lines.filter(line => !line.stems && systems[line.system])
     .flatMap(line => line.bars.flatMap((chords, i) => chords.flatMap(({x, frets}) => frets.flatMap(({string, fret}) => fret === "X" ? [] : [{bar: firstBar(systems, line.system) + i, x, string: 6 - string, fret}]))));
   const keys = keysIn(page.xml);
-  const parts = Array.from({length: count}, (_, i) => partOf(i, systems.flatMap((system, s) => own[s][i]?.bars ?? system.bars.slice(1).map(() => [])), keys, page.layout.width));
+  const parts = Array.from({length: count}, (_, i) => partOf(i, systems.flatMap((system, s) => system.bars.slice(1).map((_, bar): Bar => ({chords: own[s][i]?.bars[bar] ?? [], end: own[s][i]?.ends[bar] ?? 0}))), keys, page.layout.width));
   return {
     xml: page.xml.replace("</score-partwise>", `${parts.join("")}</score-partwise>`),
     layout: {...page.layout, tab: true, ...(strings.length && {strings}),
-      ...(count && {systems: systems.map((system, s) => ({...system, lines: Array.from({length: count}, (_, i) => own[s][i] ? extentOf(own[s], i) : null)}))})},
+      ...(count && {systems: systems.map((system, s) => ({...system, lines: Array.from({length: count}, (_, i) => own[s][i] ? extentOf(own[s][i], own[s].slice(0, i).findLast(line => line), own[s].slice(i + 1).find(line => line)) : null)}))})},
   };
 }
 
 const firstBar = (systems: Layout["systems"], system: number) => systems.slice(0, system).reduce((sum, {bars}) => sum + bars.length - 1, 0);
 
 /** With its stems, but not into the next line. */
-function extentOf(lines: TabLine[], i: number) {
-  const {top, bottom} = lines[i], around = AROUND * (bottom - top) / 5, above = lines[i - 1], below = lines[i + 1];
+function extentOf({top, bottom}: TabLine, above?: TabLine, below?: TabLine) {
+  const around = AROUND * (bottom - top) / 5;
   return {top: Math.max(top - around, above ? (above.bottom + top) / 2 : 0), bottom: Math.min(bottom + around, below ? (bottom + below.top) / 2 : 1)};
 }
 
@@ -42,16 +44,16 @@ function keysIn(xml: string): number[] {
 }
 
 /** The clef has an 8 below it, so the notes are written as low as they sound. */
-function partOf(line: number, bars: TabChord[][], keys: number[], width: number): string {
+function partOf(line: number, bars: Bar[], keys: number[], width: number): string {
   const signs = `<attributes><divisions>${TICKS}</divisions><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes>`;
-  return `<part id="tab${line + 1}">${bars.map((chords, bar) => {
+  return `<part id="tab${line + 1}">${bars.map(({chords, end}, bar) => {
     let now = 0;
     const notes = chords.map((chord, i) => {
-      const gap = chord.at - now, goesOn = !!chords[i + 1]?.tied;
+      const gap = chord.at - now, goesOn = !!(chords[i + 1] ?? bars[bar + 1]?.chords[0])?.tied;
       now = chord.at + chord.length;
       return rest(gap) + chord.frets.map((fret, n) => noteOf({...chord, x: chord.x * width}, fret, n > 0, goesOn, (keys[bar] ?? 0) < 0, FIRST_ID * (line + 1) + 1000 * bar + 10 * i + fret.string)).join("");
     }).join("");
-    return `<measure>${bar ? "" : signs}${notes}</measure>`;
+    return `<measure>${bar ? "" : signs}${notes}${end > now ? `<note><rest/><duration>${end - now}</duration></note>` : ""}</measure>`;
   }).join("")}</part>`;
 }
 

@@ -49,5 +49,5 @@ test("a chord that is tied goes on, and one whose stem is only half as long last
 });
 
 test("tablature without stems says so", () => {
-  expect(read({signs: [{x: 200, frets: {1: 3}}, {x: 400, frets: {2: 10}}, {x: 600, frets: {6: 0}}]}).stems).toBe(false);
+  expect(read({signs: [{x: 200, frets: {1: 3}}, {x: 400, frets: {2: 10}}, {x: 600, frets: {6: 0}}]}).stems).toBe(0);
 });

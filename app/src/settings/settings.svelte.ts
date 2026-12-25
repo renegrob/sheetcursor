@@ -23,8 +23,8 @@ export function soundPiece(saved: any): PieceSettings {
     const sound = oneOf(saved?.sounds?.[id], sounds);
     return sound ? [[id, sound]] : [];
   }));
-  const line = Number.isInteger(saved?.line) && saved.line >= 1 && saved.line <= 20 ? saved.line as number : undefined;
-  return {...(line && {line}), ...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
+  const line = Number.isInteger(saved?.line) && Math.abs(saved.line) <= 20 ? saved.line as number : undefined;
+  return {...(line !== undefined && {line}), ...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
     ...(instrument && {instrument}), ...(Object.keys(sounds).length && {sounds})};
 }
 

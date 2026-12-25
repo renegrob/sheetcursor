@@ -156,7 +156,7 @@ const isSize = (value: any) => value?.width > 0 && value.height > 0;
 const isScan = (raw: any) => isSize(raw) && isText(raw.xml) && Array.isArray(raw.timePrinted)
   && isList(raw.systems, system => areNumbers(system?.unit, system?.staves) && isList(system.edge, isEdge) && system.edge.length > 0)
   && isList(raw.heads, isHead) && (raw.far === undefined || isList(raw.far, isHead)) && isList(raw.barLines, line => areNumbers(line?.x, line?.system));
-const isTab = (tab: any) => areNumbers(tab?.version) && isList(tab.lines, line => areNumbers(line?.system, line?.top, line?.bottom) && typeof line.stems === "boolean"
+const isTab = (tab: any) => areNumbers(tab?.version) && isList(tab.lines, line => areNumbers(line?.system, line?.line, line?.top, line?.bottom) && typeof line.stems === "boolean" && isList(line.ends, end => end === null || areNumbers(end))
   && isList(line.bars, bar => isList(bar, chord => areNumbers(chord?.x, chord?.at, chord?.length) && isList(chord.frets, isFret))));
 const isFret = (one: any) => areNumbers(one?.string, one?.sure) && one.string >= 1 && one.string <= 6 && (one.fret === "X" || Number.isInteger(one.fret) && one.fret >= 0 && one.fret < 30);
 const isHead = (head: any) => areNumbers(head?.x, head?.y, head?.staff);

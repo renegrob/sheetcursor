@@ -245,7 +245,7 @@ export class Editing {
 
   /** `bar`: its index on the page. */
   #add(page: number, bar: number, {at, length, part, staff, voice, step, alter, octave, hand}: Pick<Note, "at" | "length" | "part" | "staff" | "voice" | "hand"> & Pitch, push = 0) {
-    const {length: read} = this.#p.printedBar(page, bar), full = this.#p.timeline.bars.find(one => one.page === page && one.barOnPage === bar)!.length;
+    const {printed: {length: read}, length: full} = this.#p.timeline.bars.find(one => one.page === page && one.barOnPage === bar)!;
     const added = this.#editsOf(page).flatMap(edit => edit.kind === "add" ? [edit.note.source] : []), source = Math.min(0, ...added) - 1;
     const row = hand ?? this.#p.timeline.rows[page][part][staff - 1];
     this.#apply([[page, {kind: "add", note: {source, at, length, part, staff, voice, step, alter, octave}, bar: this.#p.printedBar(page, bar).source, push, ...(!read && {full})}],

@@ -23,6 +23,12 @@ test("the instrument's notes get places where they sound, an octave below what i
   expect([...placesFor(timed, INSTRUMENTS.guitar.lower)]).toEqual([[0, {string: 0, fret: 0}], [1, {string: 1, fret: 2}]]);
 });
 
+test("printed places are kept, also two of the same pitch and beyond the usual frets", () => {
+  const printed = [note(0, 0, 1, "E5", "R", {id: 0, string: 5}), note(0, 0, 1, "E5", "R", {id: 1, string: 4}), note(0, 1, 1, "B6", "R", {id: 2, string: 4})];
+  const timed = printed.map(note => ({...note, start: note.at, end: note.at + note.length, struck: true, sources: []}));
+  expect([...placesFor(timed, INSTRUMENTS.guitar.lower)].sort(([a], [b]) => a - b)).toEqual([[0, {string: 5, fret: 0}], [1, {string: 4, fret: 5}], [2, {string: 4, fret: 24}]]);
+});
+
 const places = new Map([[1, {string: 4, fret: 1}], [2, {string: 5, fret: 0}], [3, null]]);
 const shown = (step?: Step) => mounted(Neck, {step, places, lower: 12, frets: {from: 0, to: 12}, style: "plain"});
 const chord = stepWith({struck: [note(0, 0, 1, "C5", "R", {id: 1})], held: [note(0, 0, 1, "E5", "R", {id: 2})]});
@@ -34,6 +40,11 @@ test("the suggested place is a dot with the name, and the others are rings witho
   const nut = neck.querySelector(".nut")!.getBoundingClientRect();
   expect(dots[1].getBoundingClientRect().right).toBeLessThanOrEqual(nut.left);
   expect([...neck.querySelectorAll(".only-heard li")].map(item => item.textContent)).toEqual(["C5: string 2, fret 1", "E5: string 1, open"]);
+});
+
+test("a muted string is a cross, and isn't said to be open", () => {
+  const neck = shown(stepWith({struck: [note(0, 0, 1, "E5", "R", {id: 2, muted: true})]}));
+  expect([neck.querySelector(".dot")!.textContent.trim(), neck.querySelector(".only-heard li")!.textContent]).toEqual(["×", "X, muted"]);
 });
 
 test("a note for which the hand has no place only gets rings, and a voice nothing", () => {

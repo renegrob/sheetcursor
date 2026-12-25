@@ -31,7 +31,8 @@ tried at once.
   from the notes.
 - **Fret numbers:** tablature with stems is read as a line of its own, with its rhythm, frets and strings. The same arrow has the choice
   "Which line do you play?", and the other lines can be shown and heard too. Numbers without stems only say where the notes above
-  them are played. Bends, slides and other ways to play are left out, and some numbers are misread, so compare them too.
+  them are played. Triplets aren't recognised, bends, slides and
+  other ways to play are left out, and some numbers are misread, so compare them too.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads
   each file back before you save it, and says which pieces are not backed up.
 - **Downloads for other programs:** a piece as MusicXML for notation programs or as MIDI for sound programs, from its "⋯" menu, with

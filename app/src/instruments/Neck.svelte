@@ -79,8 +79,8 @@
 </SideScroll>
 <ul class="only-heard">
   {#each dots as {note, place} (key(place))}
-    {const values = $derived({note: note.muted ? t("X, muted") : fullName(note, style, language()), string: STRINGS.length - place.string, fret: place.fret})}
-    <li>{place.fret && !note.muted ? t("{note}: string {string}, fret {fret}", values) : t("{note}: string {string}, open", values)}</li>
+    {const values = $derived({note: fullName(note, style, language()), string: STRINGS.length - place.string, fret: place.fret})}
+    <li>{note.muted ? t("X, muted") : place.fret ? t("{note}: string {string}, fret {fret}", values) : t("{note}: string {string}, open", values)}</li>
   {/each}
 </ul>
 
