@@ -35,7 +35,7 @@
   const sheets: Record<string, HTMLElement | null> = {};
   const failed: Record<string, boolean> = $state({});  // those without their picture
 
-  const step = $derived(practice.here), line = $derived(practice.line);
+  const step = $derived(practice.step), line = $derived(practice.line);
   const place = $derived(step && Object.values(practice.spotOf(step)).join());  // stays the same when the steps are worked out anew, or pages join
 
   /** The pages, and what stands in for those that aren't ready. */

@@ -4,15 +4,15 @@ import {Settings} from "../settings/settings.svelte.ts";
 import {Practice, type Piece} from "./practice.svelte.ts";
 
 // Made-up music: bars of 4/4, two on each line of a picture 1000 wide, so bar 1 is at x 0 to 0.5 and bar 2 at 0.5 to 1.
-// A bar gives the quarters on which each hand plays; the note on quarter q stands q + 1 tenths into the bar.
+// A bar gives the quarters on which each hand plays, each note until the next one; the note on quarter q stands q + 1 tenths into the bar.
 type Hand = number[];
 interface Bar { R?: Hand; L?: Hand; repeat?: boolean }
 const usual: Bar = {R: [0, 1], L: [0, 2]};  // with both hands: a step on quarters 0, 1 and 2
 
 function xml(bars: Bar[]) {
-  const hand = (quarters: Hand, staff: number, left: number) => [0, 1, 2, 3].map(q =>
+  const hand = (quarters: Hand, staff: number, left: number) => [0, 1, 2, 3].filter(q => quarters.includes(q) || q < Math.min(...quarters)).map((q, i, all) =>
     `<note>${quarters.includes(q) ? `<!--imgpos: ${left + (q + 1) * 100}, 0--><pitch><step>C</step><octave>${6 - staff}</octave></pitch>` :
-      "<rest/>"}<duration>1</duration><staff>${staff}</staff></note>`).join("");
+      "<rest/>"}<duration>${(all[i + 1] ?? 4) - q}</duration><staff>${staff}</staff></note>`).join("");
   return `<score-partwise><part id="P1">${bars.map((bar, i) => `<measure><attributes><divisions>1</divisions><staves>2</staves></attributes>` +
     hand(bar.R ?? [], 1, i % 2 * 500) + "<backup><duration>4</duration></backup>" + hand(bar.L ?? [], 2, i % 2 * 500) +
     (bar.repeat ? `<barline><repeat direction="backward"/></barline>` : "") + "</measure>").join("")}</part></score-partwise>`;
@@ -113,11 +113,11 @@ test("the notes of the current line are those that sound on it, also when tied f
   notes[2] = notes[2].replace("<staff>", `<tie type="start"/><staff>`);
   notes[3] = notes[3].replace("<staff>", `<tie type="stop"/><staff>`);
   music.pages[0].xml = notes.join("<pitch>");
-  const p = practice(music), bars = () => p.lineNotes.map(note => note.bar);
+  const p = practice(music), bars = () => p.lineNotes.map(note => note.bar), noteIn = (bar: number) => p.steps.findIndex(step => step.bar === bar && step.struck.length);
   expect(bars()).toEqual([0, 1]);
-  p.select(2);  // the left hand in bar 3
+  p.select(noteIn(3));  // the left hand
   expect(bars()).toEqual([1, 3]);
-  p.select(3);
+  p.select(noteIn(4));
   expect(bars()).toEqual([4]);
 });
 
@@ -260,10 +260,13 @@ describe("a tap on the sheet", () => {
     expect(p.index).toBe(0);
   });
 
-  test("on a line without a shown note takes the next one, else the one before", () => {
+  test("on a line without a shown note takes the next one, else the one before, where rests can't be picked", () => {
     const right = {R: [0]}, left = {L: [0, 1]};
     const p = practice(piece([left, left, right, right, left, left]));
     p.hands = "left";
+    p.goTo(0, 0.9, 0.5);
+    expect(at(p)).toEqual([3, 3]);
+    p.correcting = true;
     p.goTo(0, 0.9, 0.5);
     expect(at(p)).toEqual([4, 0]);
     p.hands = "right";
@@ -343,7 +346,7 @@ describe("pages that are read while someone practises", () => {
   });
 
   test("a bar that got shorter is not left for the next one", () => {
-    const p = practice(piece([usual, usual])), short = first.xml.replace(/<note><rest\/><duration>1<\/duration><staff>1<\/staff><\/note>/g, "");
+    const p = practice(piece([usual, usual])), short = first.xml.replace("<duration>3</duration>", "<duration>1</duration>");
     p.select(2);
     const cut = short.replace(/<backup>.*?<\/backup>.*?(?=<\/measure>)/, "");  // only quarters 0 and 1 are left in the first bar
     p.setPages([{...first, xml: cut}]);
@@ -481,4 +484,21 @@ test("the band is on the staff of the chosen hand, or on both", () => {
   p.instrumentShown = true;
   p.select(p.steps.findIndex(step => step.bar === 2));  // nobody knows where the staves of this line are
   expect(bands()).toEqual([[0.4, 0.6]]);
+});
+
+test("a rest of all that is shown is a step of its own, to start on, to step to and to tap", () => {
+  const p = practice(piece([{R: [0, 1], L: [2]}, usual])), seen = () => [...at(p)!, p.step!.struck.length, p.place!.step];
+  expect(seen()).toEqual([0, 0, 1, 1]);
+  p.hands = "left";
+  expect(seen()).toEqual([0, 0, 0, null]);
+  p.forward();
+  expect(seen()).toEqual([0, 1, 0, null]);
+  p.forward();
+  expect(seen()).toEqual([0, 2, 1, 1]);
+  p.back();
+  expect(seen()).toEqual([0, 1, 0, null]);
+  p.goTo(0, p.steps[0].x, 0.2);
+  expect(seen()).toEqual([0, 0, 0, null]);
+  p.correcting = true;  // there only notes can be picked
+  expect(p.steps.every(step => step.struck.length)).toBe(true);
 });

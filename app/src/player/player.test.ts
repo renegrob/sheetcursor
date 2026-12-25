@@ -7,15 +7,15 @@ import type {Output} from "./audio.ts";
 import type {Sound} from "./plan.ts";
 import {Player} from "./player.svelte.ts";
 
-// Made-up music in 4/4: for each bar the quarters on which each hand plays, all of them quarter notes.
+// Made-up music in 4/4: for each bar the quarters on which each hand plays, each note until the next one.
 interface Bar { R?: number[]; L?: number[]; repeat?: boolean; grace?: boolean }  // grace: before the first note
 const graced = "<note><grace/><pitch><step>D</step><octave>5</octave></pitch><staff>1</staff></note>";
 const usual: Bar = {R: [0, 1], L: [0, 2]};  // both hands: a step on quarters 0, 1 and 2
 
 function made(id: string, ...bars: Bar[]): Piece["pages"][number] {
-  const hand = (quarters: number[] = [], staff: number) => [0, 1, 2, 3].map(q =>
+  const hand = (quarters: number[] = [], staff: number) => [0, 1, 2, 3].filter(q => quarters.includes(q) || q < Math.min(...quarters)).map((q, i, all) =>
     `<note>${quarters.includes(q) ? `<pitch><step>C</step><octave>${6 - staff}</octave></pitch>` : "<rest/>"}` +
-    `<duration>1</duration><staff>${staff}</staff></note>`).join("");
+    `<duration>${(all[i + 1] ?? 4) - q}</duration><staff>${staff}</staff></note>`).join("");
   const xml = `<score-partwise><part id="P1">${bars.map(b => "<measure><attributes><divisions>1</divisions><staves>2</staves></attributes>" +
     `${b.grace ? graced : ""}${hand(b.R, 1)}<backup><duration>4</duration></backup>${hand(b.L, 2)}` +
     `${b.repeat ? `<barline><repeat direction="backward"/></barline>` : ""}</measure>`).join("")}</part></score-partwise>`;
@@ -109,20 +109,21 @@ test("notes are planned ahead, and the band moves with them", async () => {
   expect([p.index, out.times]).toEqual([1, [0, 1]]);
 });
 
-test("the band stands on the pauses while it plays, also in a bar without notes, and stepping leaves them out", async () => {
-  const {p, player: playing} = player(practice(usual, {}, usual)), seen = () => [p.here?.bar, p.here?.struck.length, p.place?.step];
+test("the band stands on the pauses while it plays and when stepping, also in a bar without notes", async () => {
+  const {p, player: playing} = player(practice(usual, {}, usual)), seen = () => [p.step?.bar, p.step?.struck.length, p.place?.step];
   await playing.play();
   await wait(2.5);
   expect(seen()).toEqual([0, 1, 3]);
-  await wait(1);
-  expect([...seen(), p.index]).toEqual([0, 0, null, 2]);
-  expect(p.here!.x).toBeGreaterThan(p.step!.x);
-  await wait(1);
+  await wait(2);
   expect(seen()).toEqual([1, 0, null]);
-  playing.pause();
-  expect(seen()).toEqual([0, 1, 3]);
-  p.forward();
+  await wait(4);
   expect(seen()).toEqual([2, 2, 1]);
+  for (let rest = 0; rest < 4; rest++) {
+    playing.back();
+    expect(seen()).toEqual([1, 0, null]);
+  }
+  playing.back();
+  expect(seen()).toEqual([0, 1, 3]);
 });
 
 test("pausing silences once and plans nothing more; playing goes on from the same step", async () => {
@@ -170,14 +171,11 @@ test("a loop goes round in time, and playing starts inside it", async () => {
 });
 
 test("nothing to play: it stays paused", async () => {
-  const empty = player(practice({})), loop = player(practice(usual, {}));
-  loop.p.loop = {from: 1, to: 1};
-  for (const {player: playing, out} of [empty, loop]) {
-    await playing.play();
-    playing.strike();
-    await wait(2);
-    expect([playing.playing, out.clicks]).toEqual([false, []]);
-  }
+  const {player: playing, out} = player(practice({}));
+  await playing.play();
+  playing.strike();
+  await wait(2);
+  expect([playing.playing, out.clicks]).toEqual([false, []]);
 });
 
 test("a new tempo counts from the next step on", async () => {
@@ -284,11 +282,11 @@ test("going out of the loop while playing goes to the loop's start", async () =>
 test("a loop switched off during its last step is left behind, in time", async () => {
   const {p, out, player: playing} = player(practice(usual, {R: [1, 2]}, usual));
   p.loop = {from: 1, to: 1};
-  p.select(4);  // quarter 2 of bar 2; the loop would go on after 3 quarters, the next bar begins after 2
+  p.select(5);  // quarter 2 of bar 2; the loop would go on after 3 quarters, the next bar begins after 2
   await playing.play();
   p.loop = null;
   await wait(2.5);
-  expect([p.index, out.times]).toEqual([5, [0, 2]]);
+  expect([p.index, out.times]).toEqual([6, [0, 2]]);
 });
 
 test("another hand switched on during the last step of the first one goes on", async () => {
@@ -335,7 +333,7 @@ test("stepping by hand pauses, moves and strikes once, without clicks and pedal"
   playing.forward();
   await wait(5);
   expect([playing.playing, out.silenced, p.index, out.clicks]).toEqual([false, 1, 1, []]);
-  expect(out.notes.map(n => n.length)).toEqual([1]);
+  expect(out.notes.map(n => n.length)).toEqual([3]);
   playing.back();
   await wait(0);
   expect([p.index, out.notes.length]).toEqual([0, 3]);
@@ -506,7 +504,7 @@ test("rests before a missing page don't hide that it is missing", async () => {
   p.metronome = true;
   await playing.play();
   await wait(11);
-  expect([playing.playing, playing.gap, p.step!.bar]).toEqual([true, undefined, 0]);
+  expect([playing.playing, playing.gap, p.step!.bar]).toEqual([true, undefined, 2]);
   await wait(1.5);
   expect([playing.playing, playing.gap, out.clicks.length]).toEqual([false, missing, 12]);
   p.setPages([p.piece.pages[0], made("2", {R: [1]})]);

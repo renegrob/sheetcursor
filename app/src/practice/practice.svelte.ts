@@ -83,16 +83,18 @@ export class Practice {
   // The step last gone to. It stays while the shown steps change, so that changing back returns to it.
   #chosen = $state.raw<Spot>();
   #moves = $state(0);
-  #pause = $state.raw<Spot | null>(null);  // the one that the player has reached
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
     if (row.startsWith("V")) return this.lines.length ? !!this.#lineOfVoice(row)?.on : this.voice;
     return !this.instrumentShown || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
-  readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop || this.correcting && !this.playing ? "printed" : this.order, this.rows));
+  readonly steps: Step[] = $derived.by(() => {
+    const editing = this.correcting && !this.playing;  // only notes can be corrected
+    return stepsOf(this.timeline, this.loop || editing ? "printed" : this.order, this.rows, editing ? [] : this.#pauses);
+  });
   readonly index: number = $derived.by(() => this.#chosen ? this.indexOf(this.#chosen) : 0);
   /** Where nothing shown sounds. */
-  readonly pauses: Pause[] = $derived.by(() => pausesOf(this.timeline, this.rows, bar => this.boxOf(bar)));
+  readonly #pauses: Pause[] = $derived.by(() => !this.rows.length ? [] : pausesOf(this.timeline, this.rows, bar => this.boxOf(bar)));
   readonly #bars: {from: number; to: number} | null = $derived.by(() => {
     const from = this.#loop && this.placeOf(this.#loop.from)?.bar, to = this.#loop && this.placeOf(this.#loop.to)?.bar;
     return from == null || to == null ? null : {from: Math.min(from, to), to: Math.max(from, to)};
@@ -143,7 +145,7 @@ export class Practice {
     this.#loop = loop && {from: nearestSpot(loop.from, before, ids), to: nearestSpot(loop.to, before, ids)};
     // The staff that counted as a hand can turn out to be the voice. Without it, nothing of the page would be shown.
     const here = page === undefined ? -1 : ids.indexOf(page);
-    if (here >= 0 && !this.voice && !this.steps.some(step => this.timeline.bars[step.bar].page === here)) this.voice = true;
+    if (here >= 0 && !this.voice && !this.steps.some(step => step.struck.length && this.timeline.bars[step.bar].page === here)) this.voice = true;
   }
 
   /** A place by its page and bar, for when pages change. */
@@ -234,21 +236,12 @@ export class Practice {
   get step(): Step | undefined {
     return this.steps[this.index];
   }
-  /** What the screen shows: the current step, or while it plays the pause after it, where nothing is struck. */
-  readonly here: Step | undefined = $derived.by(() => {
-    const {step} = this, place = this.#pause && this.placeOf(this.#pause), pause = place && this.pauses.find(({bar, from}) => bar === place.bar && from === place.from);
-    return step && pause ? {...step, ...pause, pass: place.pass, struck: [], held: [], grace: []} : step;
-  });
-  /** The player has reached a pause, or null when it is over. */
-  pauseAt(spot: Spot | null) { this.#pause = spot; }
-
-  /** The printed number of the bar, and which of its steps this is, from 1, or null on a pause. */
+  /** The printed number of the bar, and which of its steps with notes this is, from 1, or null on a pause. */
   get place(): {bar: number; step: number | null} | null {
-    const {steps, index, here} = this, step = steps[index];
-    if (!step || !here) return null;
-    if (here !== step) return {bar: this.timeline.bars[here.bar].number, step: null};
-    const first = steps.findIndex(other => other.bar === step.bar && other.pass === step.pass);
-    return {bar: this.timeline.bars[step.bar].number, step: index - first + 1};
+    const {steps, step, index} = this;
+    if (!step) return null;
+    const before = steps.slice(0, index).filter(other => other.bar === step.bar && other.pass === step.pass && other.struck.length);
+    return {bar: this.timeline.bars[step.bar].number, step: step.struck.length ? before.length + 1 : null};
   }
 
   /** The page that is missing right after this bar. */
@@ -271,14 +264,14 @@ export class Practice {
   /** The line of the sheet with the current place. Where lines are switched on and off, from the first band to the last. */
   get line(): {page: number; top: number; bottom: number} | null {
     const {bands} = this;
-    return !this.here ? null : !this.lines.length ? this.lineOf(this.here.bar) : {...this.lineOf(this.here.bar), top: bands[0].top, bottom: bands.at(-1)!.bottom};
+    return !this.step ? null : !this.lines.length ? this.lineOf(this.step.bar) : {...this.lineOf(this.step.bar), top: bands[0].top, bottom: bands.at(-1)!.bottom};
   }
 
   /** Where each of `lines` stands at the current place. One that isn't there is left out. Staves of notes share the space above
    * the first line of tablature, also with one below them that only tells their places. */
   get linePlaces(): (Line & {top: number; bottom: number})[] {
-    if (!this.here) return [];
-    const {page, barOnPage} = this.timeline.bars[this.here.bar], {top, bottom, lines} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    if (!this.step) return [];
+    const {page, barOnPage} = this.timeline.bars[this.step.bar], {top, bottom, lines} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
     const staves = this.lines.filter(({tab}) => !tab).length, end = Math.min(bottom, ...lines.flatMap(line => line ? [line.top] : [])), each = (end - top) / staves;
     return this.lines.flatMap((line, i) => {
       const place = line.tab ? lines[line.line - 2] : {top: top + i * each, bottom: i === staves - 1 ? end : top + (i + 1) * each};
@@ -288,14 +281,14 @@ export class Practice {
 
   /** Each staff at the current place, and whether its row is shown. Empty if nobody knows where they are. */
   get #staffPlaces(): {on: boolean; top: number; bottom: number}[] {
-    const {page, barOnPage} = this.timeline.bars[this.here!.bar], rows = this.timeline.rows[page].flat();
+    const {page, barOnPage} = this.timeline.bars[this.step!.bar], rows = this.timeline.rows[page].flat();
     const {staves} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
     return staves?.length === rows.length ? staves.map((staff, i) => ({...staff, on: this.rows.includes(rows[i])})) : [];
   }
 
   /** Where the band is: on each line or staff that is on, in one piece where they follow each other. */
   get bands(): {top: number; bottom: number}[] {
-    if (!this.here) return [];
+    if (!this.step) return [];
     const bands: {top: number; bottom: number}[] = [];
     let before = false;
     for (const {on, top, bottom} of this.lines.length ? this.linePlaces : this.#staffPlaces) {
@@ -303,13 +296,13 @@ export class Practice {
       else if (on) bands.push({top, bottom});
       before = on;
     }
-    return bands.length ? bands : [this.lineOf(this.here.bar)];
+    return bands.length ? bands : [this.lineOf(this.step.bar)];
   }
 
   /** The notes that sound on that line. */
   get lineNotes(): TimedNote[] {
-    if (!this.here) return [];
-    const {bars, notes} = this.timeline, {page, from, to} = this.#lineWith(bars[this.here.bar]);
+    if (!this.step) return [];
+    const {bars, notes} = this.timeline, {page, from, to} = this.#lineWith(bars[this.step.bar]);
     const onLine = bars.filter(bar => bar.page === page && bar.barOnPage >= from && bar.barOnPage < to);
     const start = onLine[0].start, last = onLine.at(-1)!, end = last.start + last.length;
     return notes.filter(note => note.start < end && note.end > start);
@@ -348,7 +341,6 @@ export class Practice {
     const step = this.steps[index];
     if (!step) return;
     this.#chosen = this.spotOf(step);
-    this.#pause = null;
   }
 
   /** Counts the steps back and forward, also those at either end of the piece that lead nowhere. */

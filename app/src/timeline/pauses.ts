@@ -1,4 +1,4 @@
-// The moments when none of the shown notes sounds: the band stands on them while the piece plays.
+// The moments when none of the shown notes sounds: steps without a note.
 import {TICKS, type Row} from "../score/types.ts";
 import type {Timeline} from "./timeline.ts";
 
