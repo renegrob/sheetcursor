@@ -54,7 +54,7 @@ function open(piece: Piece, topics?: Topic[]) {
   return {p, ear, player, tour, saved};
 }
 
-const state = (p: Practice) => ({place: p.step && [p.step.from, p.step.pass], hands: p.hands, piano: p.piano, voice: p.voice, loop: p.loop,
+const state = (p: Practice) => ({place: p.step && [p.step.from, p.step.pass], hands: p.hands, shown: p.instrumentShown, voice: p.voice, loop: p.loop,
   order: p.order, tempo: p.tempo, sound: p.sound, metronome: p.metronome, pedal: p.pedal, pedalRule: p.pedalRule});
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
@@ -200,7 +200,7 @@ describe("the demonstrations", () => {
     expect(await seen("pedal", (p, ear) => ear.heard > 0 && [p.pedal, p.step!.bar])).toEqual([false, [false, 2], [true, 2]]);
   });
   test("the piano goes away and comes back", async () => {
-    expect((await seen("room", p => p.piano)).slice(-2)).toEqual([false, true]);
+    expect((await seen("room", p => p.instrumentShown)).slice(-2)).toEqual([false, true]);
   });
 });
 

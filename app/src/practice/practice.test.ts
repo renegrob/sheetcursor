@@ -35,7 +35,7 @@ test("Für Elise starts with both hands and the piano, at its own tempo", async 
   const file = (name: string) => commands.readFile(`public/pieces/fuer-elise/${name}`);
   const p = practice({id: "fuer-elise", title: "Für Elise", tempo: 72, pages: [
     {id: "", picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]});
-  expect([p.hands, p.piano, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "printed", null]);
+  expect([p.hands, p.instrumentShown, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "printed", null]);
   expect([p.sound, p.metronome, p.pedal, p.pedalRule, p.tempo]).toEqual([true, false, true, "sheet", 72]);
   expect(p.rows).toEqual(["R", "L"]);
   expect([p.index, p.step, p.place]).toEqual([0, p.steps[0], {bar: 0, step: 1}]);
@@ -77,12 +77,12 @@ test("what is only tried out is put back and never saved", () => {
   p.tempo = 90;
   p.loop = {from: 1, to: 2};
   p.select(4);
-  const state = () => ({at: at(p), hands: p.hands, piano: p.piano, voice: p.voice, loop: p.loop, order: p.order, tempo: p.tempo,
+  const state = () => ({at: at(p), hands: p.hands, shown: p.instrumentShown, voice: p.voice, loop: p.loop, order: p.order, tempo: p.tempo,
     sound: p.sound, metronome: p.metronome, pedal: p.pedal, pedalRule: p.pedalRule});
   const before = state(), saved = () => [settings.order, settings.forPiece("made-up")], savedBefore = saved();
 
   const putBack = p.tryOut();
-  Object.assign(p, {hands: "left", piano: false, voice: true, loop: null, order: "repeats", tempo: 40,
+  Object.assign(p, {hands: "left", instrumentShown: false, voice: true, loop: null, order: "repeats", tempo: 40,
     sound: false, metronome: true, pedal: false, pedalRule: "bar"});
   p.select(0);
   expect([p.tempo, p.order, p.pedal, saved()]).toEqual([40, "repeats", false, savedBefore]);
@@ -102,9 +102,9 @@ test("a piece without hands starts with its voices shown, so that the screen isn
   const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>C</step><octave>4</octave></pitch>` +
     "<duration>4</duration></note></measure></part>";
   const p = practice({...piece(), pages: [{id: "", picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]});
-  expect([p.hasVoice, p.voice, p.hasPiano, p.piano, p.rows, p.steps.length]).toEqual([true, true, false, false, ["V1", "V2"], 1]);
-  p.piano = true;
-  expect(p.piano).toBe(false);
+  expect([p.hasVoice, p.voice, p.hasInstrument, p.instrumentShown, p.rows, p.steps.length]).toEqual([true, true, false, false, ["V1", "V2"], 1]);
+  p.instrumentShown = true;
+  expect(p.instrumentShown).toBe(false);
 });
 
 test("the notes of the current line are those that sound on it, also when tied from the line before", () => {
@@ -186,9 +186,9 @@ test("the hands go both, right, left; with the piano hidden both are stepped", (
   expect([p.hands, p.rows]).toEqual(["right", ["R"]]);
   p.nextHands();
   expect([p.hands, p.rows]).toEqual(["left", ["L"]]);
-  p.piano = false;
+  p.instrumentShown = false;
   expect(p.rows).toEqual(["R", "L"]);
-  p.piano = true;
+  p.instrumentShown = true;
   expect([p.hands, p.rows]).toEqual(["left", ["L"]]);
   p.nextHands();
   expect(p.hands).toBe("both");
@@ -290,7 +290,7 @@ describe("pages that are read while someone practises", () => {
     p.select(4);
     Object.assign(p, {hands: "right", tempo: 61, metronome: true, sound: false, pedal: false});
     p.loop = {from: 0, to: 1};
-    const state = () => [place(p), p.place, p.loop, p.hands, p.piano, p.voice, p.tempo, p.metronome, p.sound, p.pedal, p.pedalRule, p.line];
+    const state = () => [place(p), p.place, p.loop, p.hands, p.instrumentShown, p.voice, p.tempo, p.metronome, p.sound, p.pedal, p.pedalRule, p.line];
     const before = state(), steps = p.steps.length;
     p.setPages([first, second], [gap(3, 2)]);
     expect(state()).toEqual(before);

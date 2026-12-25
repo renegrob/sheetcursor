@@ -1,5 +1,7 @@
-<!-- The names of the notes of a step, a row for each hand and voice. -->
+<!-- The names of the notes of a step: a row for each voice, and for each hand or the instrument. -->
 <script lang="ts">
+  import {placesOf} from "../instruments/fingering.ts";
+  import {INSTRUMENTS, type Instrument} from "../instruments/instruments.ts";
   import {midi} from "../score/read.ts";
   import type {Row} from "../score/types.ts";
   import type {Step} from "../timeline/steps.ts";
@@ -7,18 +9,22 @@
   import {language, t} from "../text/i18n.svelte.ts";
   import {fullName, type NameStyle} from "../text/names.ts";
 
-  const {rows, step, style}: {rows: Row[]; step: Step | undefined; style: NameStyle} = $props();
+  interface Props { rows: Row[]; step: Step | undefined; style: NameStyle; instrument?: Instrument }
+  const {rows, step, style, instrument = INSTRUMENTS.piano}: Props = $props();
 
   const voices = $derived(rows.filter(row => row.startsWith("V")));
   // the left hand stands on the left, as on the keyboard
-  const shown = $derived([...voices, ...(["L", "R"] as const).filter(hand => rows.includes(hand))]);
+  const hands = $derived((["L", "R"] as const).filter(hand => rows.includes(hand)));
+  const shown: Row[] = $derived([...voices, ...(instrument.hands ? hands : hands.slice(-1))]);
 
   function label(row: Row) {
+    if (!instrument.hands && !row.startsWith("V")) return t(instrument.row);
     if (row === "R") return t("Right");
     if (row === "L") return t("Left");
     return voices.length > 1 ? t("Voice {number}", {number: row.slice(1)}) : t("Voice");
   }
 
+  const missing = (note: TimedNote) => instrument.view === "neck" && !note.row.startsWith("V") && !placesOf(midi(note) - instrument.lower).length;
   const upwards = (notes: TimedNote[]) => notes.toSorted((a, b) => midi(a) - midi(b));
 
   function notesOf(row: Row) {
@@ -27,17 +33,17 @@
       ...step.grace.map(note => ({note, look: "grace"})),  // in the order they are played
       ...upwards(step.struck).map(note => ({note, look: "struck"})),
       ...upwards(step.held).map(note => ({note, look: "held"})),
-    ].filter(({note}) => note.row === row);
+    ].filter(({note}) => note.row === row || !instrument.hands && !row.startsWith("V") && !note.row.startsWith("V"));
   }
 </script>
 
 <section data-tour="notes">
   {#each shown as row (row)}
-    <div class="row" role="group" aria-label={label(row)} data-row={row}>
+    <div class={["row", !instrument.hands && "whole"]} role="group" aria-label={label(row)} data-row={row}>
       <b>{label(row)}</b>
       {#each notesOf(row) as {note, look}}
         <span class={["note", look]} title={look === "grace" ? t("grace note") : undefined}>{fullName(note, style, language())}{#if look !== "struck"}
-          <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}</span>
+          <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}</span>{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
       {:else}
         <small>{t("rest")}</small>
       {/each}
@@ -57,7 +63,7 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; min-height: 46px; }
   .row[data-row="L"] { grid-column: 1; }
   .row[data-row="R"] { grid-column: 2; }
-  .row[data-row^="V"] { grid-column: 1 / -1; }
+  .row[data-row^="V"], .row.whole[data-row] { grid-column: 1 / -1; }
   b { min-width: 52px; color: var(--row); font-size: 15px; }
   small { color: var(--quiet); font-size: 14px; }
   .note {

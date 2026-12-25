@@ -1,0 +1,38 @@
+<!-- A switch with an arrow that opens a menu: one button to the eye. -->
+<script lang="ts">
+  import type {Snippet} from "svelte";
+  import Icon from "./practice/Icon.svelte";
+
+  interface Props {
+    on: boolean;
+    label: string;  // of the switch
+    title: string;
+    tour: string;  // its data-tour name
+    menu: string;  // the id of the Menu
+    menuLabel: string;
+    onclick: () => void;
+    children: Snippet;
+  }
+  const {on, label, title, tour, menu, menuLabel, onclick, children}: Props = $props();
+</script>
+
+<span class={["split", on && "on"]} data-tour={tour}>
+  <button aria-label={label} aria-pressed={on} {title} {onclick}>{@render children()}</button>
+  <button class="arrow" aria-label={menuLabel} title={menuLabel} aria-haspopup="menu" popovertarget={menu}><Icon name="more" /></button>
+</span>
+
+<style>
+  /* what it looks like belongs to both parts */
+  .split { display: inline-flex; border: 1px dashed var(--line); border-radius: 10px; color: var(--quiet); }
+  .split.on { border: 1px solid var(--text); background: var(--surface); color: var(--text); }
+  .split:hover { border-color: var(--text); }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 46px; padding: 0 10px; border: 0; background: none; }
+  .arrow { width: 28px; min-width: 0; padding: 0; border-left: 1px solid var(--line); border-radius: 0 9px 9px 0; }
+  .arrow :global(svg) { width: 16px; }
+  @media (any-pointer: coarse) {
+    .arrow { width: 44px; }
+  }
+  @media (width < 360px) {
+    button { min-width: 44px; }
+  }
+</style>

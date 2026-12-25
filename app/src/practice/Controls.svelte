@@ -4,6 +4,7 @@
   import {TICKS} from "../score/types.ts";
   import {t} from "../text/i18n.svelte.ts";
   import {tempoUnit} from "../timeline/beats.ts";
+  import InstrumentButton from "../instruments/InstrumentButton.svelte";
   import Icon from "./Icon.svelte";
   import PedalButton from "./PedalButton.svelte";
   import type {Hands, Practice} from "./practice.svelte.ts";
@@ -73,14 +74,12 @@
       <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
         onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
     {/if}
-    {#if practice.hasPiano}
-      <button class="switch" data-tour="piano" aria-label={t("Piano")} aria-pressed={practice.piano}
-        title={t("Show or hide the piano: notes, hands and keyboard (K)")}
-        onclick={() => practice.piano = !practice.piano}><Icon name="piano" /><span class="word">{t("Piano")}</span></button>
+    {#if practice.hasInstrument}
+      <InstrumentButton {practice} />
     {/if}
   </span>
 
-  {#if practice.piano}
+  {#if practice.instrumentShown && practice.instrument.hands}
     <span class="hands" data-tour="hands" role="group" aria-label={t("Hands")} title={t("Which hand to show and play (H)")}>
       {#each hands as {value, label}}
         <button data-tour={value} aria-pressed={practice.hands === value} onclick={() => practice.hands = value}>{label}</button>
@@ -89,7 +88,7 @@
   {/if}
 
   <span class="group">
-    <PedalButton {practice} />
+    {#if practice.instrument.pedal}<PedalButton {practice} />{/if}
     <button aria-label={practice.sound ? t("Mute the notes") : t("Turn the notes on")} title={t("Sound of the notes on or off (M)")}
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
   </span>
@@ -129,7 +128,7 @@
 
   @media (width < 1600px) {  /* the voice button and the ends of the loop need room */
     .voiced, .looping { gap: 8px 12px; }
-    .looping .word { display: none; }
+    .looping :global(.word) { display: none; }
     .looping input { width: 90px; }
   }
   @media (1360px <= width < 1600px) {
@@ -137,7 +136,7 @@
   }
   @media (width < 1360px) {
     .controls { gap: 8px 12px; }
-    .word { display: none; }
+    .controls :global(.word) { display: none; }
   }
   @media (width < 680px), (height < 500px) {
     .controls { gap: 4px 6px; padding-block: 4px; }

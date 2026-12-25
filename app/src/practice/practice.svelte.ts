@@ -40,10 +40,10 @@ export class Practice {
   readonly #rows: Row[] = $derived.by(() => [...new Set(this.#timeline.notes.map(note => note.row))]  // all: R, L, then the voices
     .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true})));
   readonly hasVoice: boolean = $derived.by(() => this.#rows.some(row => row.startsWith("V")));
-  readonly hasPiano: boolean = $derived.by(() => this.#rows.some(row => !row.startsWith("V")));
+  readonly hasInstrument: boolean = $derived.by(() => this.#rows.some(row => !row.startsWith("V")));
 
   hands = $state<Hands>("both");
-  #piano = $state(true);
+  #shown = $state(true);
   voice = $state(false);
   #loop = $state.raw<{from: Spot; to: Spot} | null>(null);
   sound = $state(true);
@@ -63,7 +63,7 @@ export class Practice {
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
     if (row.startsWith("V")) return this.voice;
-    return !this.piano || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
+    return !this.instrumentShown || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
   readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
   readonly index: number = $derived.by(() => this.#chosen ? this.indexOf(this.#chosen) : 0);
@@ -77,7 +77,7 @@ export class Practice {
   constructor(piece: Piece, settings: Settings) {
     this.#settings = settings;
     this.#join(piece);
-    this.voice = !this.hasPiano;  // else the screen would be empty
+    this.voice = !this.hasInstrument;  // else the screen would be empty
 
     const saved = settings.forPiece(piece.id);
     const fastest = 200 * this.#unit;  // as on the slider
@@ -130,8 +130,8 @@ export class Practice {
     else this.#settings.order = order;
   }
   /** Whether what belongs to the instrument is shown, as names and keyboard. Never without a part for it. */
-  get piano() { return this.#piano && this.hasPiano; }
-  set piano(piano) { this.#piano = piano; }
+  get instrumentShown() { return this.#shown && this.hasInstrument; }
+  set instrumentShown(shown) { this.#shown = shown; }
   /** Bar indexes, both included; kept in order and within the piece. */
   get loop() { return this.#bars; }
   set loop(loop: {from: number; to: number} | null) {
@@ -160,11 +160,11 @@ export class Practice {
 
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
-    const {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
+    const {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
     const instrument = this.#instrument, sounds = this.#sounds;
     this.#trying = true;
     return () => {
-      Object.assign(this, {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule});
+      Object.assign(this, {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule});
       this.#instrument = instrument;
       this.#sounds = sounds;
       this.#chosen = chosen;

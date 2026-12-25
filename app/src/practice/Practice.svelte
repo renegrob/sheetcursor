@@ -1,9 +1,11 @@
-<!-- The practice screen: the sheet, the names of the notes, the keyboard and the controls. -->
+<!-- The practice screen: the sheet, the names of the notes, the keyboard or neck and the controls. -->
 <script lang="ts">
   import {onDestroy, onMount, untrack, type Snippet} from "svelte";
   import Help from "../help/Help.svelte";
   import TourCard from "../help/Tour.svelte";
   import {Tour} from "../help/tour.svelte.ts";
+  import Neck from "../instruments/Neck.svelte";
+  import {columnsOf, fretsShown, placesFor} from "../instruments/neck.ts";
   import {AudioOutput} from "../player/audio.ts";
   import {Player} from "../player/player.svelte.ts";
   import SettingsMenu from "../settings/Settings.svelte";
@@ -50,9 +52,14 @@
   });
   const coveredNotes = $derived(practice.timeline.notes.filter(note => covered.has(practice.piece.pages[practice.timeline.bars[note.bar].page].id)));
   const notes = $derived(phone.current ? practice.lineNotes : coveredNotes);  // whose octaves the keyboard shows
+  const neck = $derived.by(() => {
+    if (practice.instrument.view !== "neck") return null;
+    const {lower} = practice.instrument, places = placesFor(practice.timeline.notes, lower);
+    return {places, lower, frets: fretsShown(notes.flatMap(note => places.get(note.id) ?? []), phone.current)};
+  });
   const whiteKeys = $derived(keysFor(notes).filter(key => !key.black).length);
   // without the piano both hands are still stepped, but not shown
-  const rows = $derived(practice.rows.filter(row => practice.piano || row.startsWith("V")));
+  const rows = $derived(practice.rows.filter(row => practice.instrumentShown || row.startsWith("V")));
 
   // The button to mark the page goes when that is done, or the music reaches another page. The focus goes on to the next one.
   $effect.pre(() => {
@@ -75,7 +82,7 @@
 
 <svelte:window onkeydown={onkey} onkeyup={onkey} />
 
-<main style:--white-keys={whiteKeys}>
+<main style:--white-keys={whiteKeys} style:--columns={neck && columnsOf(neck.frets)} class={[neck && "with-neck"]}>
   <header>
     <a class="back" data-tour="library" href="#library" aria-label={t("Back to library")} title={t("Back to library")}><Icon name="library" /><span>{t("Library")}</span></a>
     <div>
@@ -97,8 +104,10 @@
   </header>
   <Sheet {practice} {player} ongoto={goTo} onpicture={() => output.load()} {gap} />
   <div class="notes">
-    {#if rows.length}<NoteRows {rows} step={practice.step} {style} />{/if}
-    {#if practice.piano}<Keyboard {notes} step={practice.step} {style} />{/if}
+    {#if rows.length}<NoteRows {rows} step={practice.step} {style} instrument={practice.instrument} />{/if}
+    {#if practice.instrumentShown}
+      {#if neck}<Neck {...neck} step={practice.step} {style} />{:else}<Keyboard {notes} step={practice.step} {style} />{/if}
+    {/if}
   </div>
   <Controls {practice} {player} />
 </main>
@@ -114,6 +123,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(max(120px, 25dvh), 1fr);  /* the rows below come and go, and are as high as they need */
   }
+  main.with-neck { --neck-height: clamp(126px, 20vh, 168px); --keyboard-width: calc(var(--columns) * 48px); }
   header {
     display: flex;
     align-items: center;
@@ -149,9 +159,11 @@
   }
   @media (height < 600px) and (width < 560px) {
     main { --keyboard-height: 64px; }
+    main.with-neck { --neck-height: 112px; }
   }
   @media (height < 500px) and (width >= 560px) {
     main { --keyboard-height: 76px; }
+    main.with-neck { --neck-height: 112px; }
     .notes { display: flex; border-top: 1px solid var(--line); background: var(--surface); }
   }
 </style>

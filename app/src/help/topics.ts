@@ -98,7 +98,7 @@ export const TOPICS: Topic[] = [
     text: english("Here you see which notes to play, and where they are on the piano. Each hand has its own colour."),
     async show(p, player, wait) {
       roomForSteps(p, 2);
-      p.piano = true;
+      p.instrumentShown = true;
       for (let i = 0; i < 2; i++) {
         await wait(1.4);
         player.forward();
@@ -147,7 +147,7 @@ export const TOPICS: Topic[] = [
     fits: p => has(p, "R") && has(p, "L"),
     async show(p, _player, wait, press) {
       ready(p);
-      p.piano = true;
+      p.instrumentShown = true;
       p.hands = "both";
       const together = p.steps.findIndex((step, i) => i >= p.index && ["R", "L"].every(hand => step.struck.some(note => note.row === hand)));
       p.select(together);
@@ -211,17 +211,17 @@ export const TOPICS: Topic[] = [
     },
   },
   {
-    id: "room", target: "piano",
+    id: "room", target: "instrument",
     title: english("More room for the sheet"),
     text: english("Hide the names and the keyboard when you no longer need them. The sheet gets the space."),
-    fits: p => p.hasPiano,
+    fits: p => p.hasInstrument,
     async show(p, _player, wait, press) {
       ready(p);
-      p.piano = true;
+      p.instrumentShown = true;
       for (const shown of [false, true]) {
         await wait(1.2);
-        press("piano");
-        p.piano = shown;
+        press("instrument");
+        p.instrumentShown = shown;
       }
     },
   },

@@ -1,16 +1,42 @@
 // The instruments as data. The rest of the app asks these records, and never which instrument it is.
 import type {PageScore} from "../score/types.ts";
+import {english} from "../text/english.ts";
 
 export type InstrumentId = "piano" | "guitar";
 export type SoundId = "upright" | "clean" | "crunch";
-/** `sounds`: the first is the default. `lower`: how many semitones lower than written it sounds. `hands`: a row for each, to choose from. */
-export interface Instrument { id: InstrumentId; sounds: readonly SoundId[]; lower: number; hands: boolean; pedal: boolean }
+/** The texts are in English, for t(). `row`: the name of the row of notes where there is none for each hand.
+ * `sounds`: the first is the default. `lower`: how many semitones lower than written it sounds.
+ * `hands`: a row for each, to choose from. `view`: what shows where the notes are. */
+export interface Instrument {
+  id: InstrumentId;
+  name: string;
+  row: string;
+  toggle: string;  // what the button does that shows and hides it
+  icon: "piano" | "guitar";
+  view: "keyboard" | "neck";
+  sounds: SoundId[];
+  lower: number;
+  hands: boolean;
+  pedal: boolean;
+}
 
 export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
-  piano: {id: "piano", sounds: ["upright"], lower: 0, hands: true, pedal: true},
-  guitar: {id: "guitar", sounds: ["clean", "crunch"], lower: 12, hands: false, pedal: false},
+  piano: {
+    id: "piano", name: english("Piano"), row: english("Piano"), toggle: english("Show or hide the piano: notes, hands and keyboard (K)"),
+    icon: "piano", view: "keyboard", sounds: ["upright"], lower: 0, hands: true, pedal: true,
+  },
+  guitar: {
+    id: "guitar", name: english("Electric guitar"), row: english("Guitar"), toggle: english("Show or hide the guitar: notes and neck (K)"),
+    icon: "guitar", view: "neck", sounds: ["clean", "crunch"], lower: 12, hands: false, pedal: false,
+  },
 };
 
 /** What the pages are most likely for: tablature tells of a guitar, unless there are staves for two hands. Nothing else proves anything. */
 export const guess = (pages: Pick<PageScore, "parts" | "tab">[]): InstrumentId =>
   pages.some(page => page.tab) && !pages.some(page => page.parts.some(staves => staves > 1)) ? "guitar" : "piano";
+
+export const SOUNDS: Record<SoundId, {name: string}> = {
+  upright: {name: english("Upright piano")},
+  clean: {name: english("Clean")},
+  crunch: {name: english("Crunch")},
+};

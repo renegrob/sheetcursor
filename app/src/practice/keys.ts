@@ -11,12 +11,12 @@ const STEPS: Partial<Record<string, Action>> = {ArrowRight: forward, PageDown: f
 const SWITCHES: Partial<Record<string, Action>> = {
   " ": (_, player) => { if (player.playing) player.pause(); else void player.play(); },
   l: p => p.toggleLoop(),
-  h: p => { if (p.piano) p.nextHands(); },
-  k: p => { if (p.hasPiano) p.piano = !p.piano; },
+  h: p => { if (p.instrumentShown && p.instrument.hands) p.nextHands(); },
+  k: p => { if (p.hasInstrument) p.instrumentShown = !p.instrumentShown; },
   v: p => { if (p.hasVoice) p.voice = !p.voice; },
   m: p => { p.sound = !p.sound; },
   t: p => { p.metronome = !p.metronome; },
-  p: p => { p.pedal = !p.pedal; },
+  p: p => { if (p.instrument.pedal) p.pedal = !p.pedal; },
 };
 
 /** What a key does here, or nothing if the browser needs it itself. */
