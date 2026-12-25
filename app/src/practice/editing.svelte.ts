@@ -3,6 +3,7 @@ import {sounding} from "../instruments/instruments.ts";
 import type {Edit} from "../score/correct.ts";
 import {midi} from "../score/read.ts";
 import {TICKS, type Note, type Row} from "../score/types.ts";
+import {LETTERS, spelled, type Pitch} from "../text/spelled.ts";
 import type {Doubt} from "../timeline/doubts.ts";
 import type {Step} from "../timeline/steps.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
@@ -10,12 +11,10 @@ import type {Practice} from "./practice.svelte.ts";
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type Action = Without<Edit, "when">;
-type Pitch = Pick<Note, "step" | "alter" | "octave">;
 type Source = TimedNote["sources"][number];
 type Picked = Source & {row: Row};
 export type Corrected = {id: string; edits: Edit[]}[];
 
-const LETTERS = ["C", "D", "E", "F", "G", "A", "B"] as const;
 const SHARPS = "FCGDAEB", LOWEST = 12, HIGHEST = 127;  // as MIDI numbers
 const SHORT = TICKS / 4;  // a sixteenth: how far a note moves at once
 
@@ -25,12 +24,6 @@ function inKey(position: number, fifths: number): Pitch {
   return {step, octave: Math.floor(position / 7), alter: order < fifths ? 1 : 6 - order < -fifths ? -1 : 0};
 }
 const positionOf = ({step, octave}: Pitch) => LETTERS.indexOf(step) + 7 * octave;
-
-/** A natural note without a sign, and any other with a sharp, or a flat where the key has flats. */
-function spelled(pitch: number, fifths: number): Pitch {
-  const alters = [0, fifths < 0 ? -1 : 1];
-  return alters.flatMap(alter => LETTERS.map((step): Pitch => ({step, alter, octave: Math.floor(pitch / 12) - 1}))).find(note => midi(note) === pitch)!;
-}
 
 export class Editing {
   readonly #p: Practice;
