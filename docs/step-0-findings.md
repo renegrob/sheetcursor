@@ -299,6 +299,16 @@ A private page, so only numbers: a phone photo, three lines, each with one norma
 - The scanner takes the tab staves for staves with a C clef and gives rests and a few invented notes. They can be recognised
   by that and left out.
 
+## A guitar page with a tab staff that homr missed (2026-12-25)
+
+A private page, so only numbers: a slightly blurred phone photo with a shadow, four lines, each with one normal and one tab staff.
+
+- homr found 7 of the 8 staves. The lines then had different numbers of staves, and it strung all of them into one part: 16 bars
+  instead of 9, seven of them from the tab. It also took the second and third line for one.
+- The app now recognises such lines by their C clef with hardly a note, leaves them out and makes each other staff a line
+  ([tab.ts](../app/src/scanner/tab.ts)). That gives the 9 printed bars on 4 lines, also for pages that were read before.
+- Wrong notes stay wrong: in the first line most of the low notes on ledger lines are 2 to 4 semitones too high.
+
 ## A small screenshot (2026-12-22)
 
 A private page, so only numbers: piano, six flats, 16 measures, a screenshot of only 503 x 731 pixels. All 220 notes and the

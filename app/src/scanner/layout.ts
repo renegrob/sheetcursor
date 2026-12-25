@@ -4,6 +4,7 @@ import {readNotes} from "../score/read.ts";
 import type {Layout, PageScore} from "../score/types.ts";
 import {columnsOf, match} from "./heads.ts";
 import type {RawScan} from "./protocol.ts";
+import {withoutTab} from "./tab.ts";
 
 const AROUND = 3.5;  // staff spaces that a line has above and below its staves
 const BETWEEN = 2;  // staff spaces: with less between them, two printed lines are one bar line, and two bars have no room for one
@@ -14,7 +15,8 @@ type System = RawScan["systems"][number];
 interface Seen { x: number; y: number; rest: boolean }
 
 /** All places are fractions of the picture's width or height. */
-export function pageOf(raw: RawScan): {xml: string; layout: Layout} {
+export function pageOf(scan: RawScan): {xml: string; layout: Layout} {
+  const raw = withoutTab(scan);
   if (!raw.systems.length) return {xml: "", layout: {width: raw.width, height: raw.height, systems: []}};
   const page = readNotes(raw.xml, raw.width), doc = new DOMParser().parseFromString(raw.xml, "application/xml");
   const parts = partsOf(doc), seen = seenIn(parts, page.bars.length), {lineOf} = linesOf(parts, seen, raw.systems);
