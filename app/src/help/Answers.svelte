@@ -73,7 +73,8 @@
     <li>{t("Only printed music is read, not handwritten music. Tablature is left out.")}</li>
     <li>{t("Pedal marks on your own sheets are not read. The pedal follows a rule that you can choose.")}</li>
     <li>{t("Jumps such as D.S., D.C. and coda aren't followed.")}</li>
-    <li>{t("The piano is the only instrument so far.")}</li>
+    <li>{t("There are only two instruments so far: piano, and electric guitar in standard tuning. You choose with the arrow beside the instrument's button.")}</li>
+    <li>{t("The places on the guitar's neck are worked out from the notes. They can differ from the tablature.")}</li>
   </ul>
   <p>{t("Planned for later: correcting notes, playing along with a MIDI keyboard, and more instruments.")}</p>
 </details>

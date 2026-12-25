@@ -32,7 +32,7 @@
   @media (any-pointer: coarse) {
     .arrow { width: 44px; }
   }
-  @media (width < 360px) {
-    button { min-width: 44px; }
+  @media (width < 400px) {
+    button:not(.arrow) { min-width: 44px; }
   }
 </style>

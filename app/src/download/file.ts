@@ -12,7 +12,7 @@ export type Format = "musicxml" | "midi";
 export async function fileOf(library: Library, settings: Settings, id: string, format: Format): Promise<File> {
   const {about, pages} = await notesOf(library, id);
   const practice = new Practice({...about, pages: pages.map(page => ({...page, picture: ""}))}, settings);
-  const piece = {...about, tempo: practice.tempo}, {timeline, pedalSpans, order} = practice;
+  const piece = {...about, tempo: practice.tempo, instrument: practice.instrument, sound: practice.soundId}, {timeline, pedalSpans, order} = practice;
   return format === "midi"
     ? new File([midiFile(piece, timeline, pedalSpans, order)], fileName(about.title, "mid"), {type: "audio/midi"})
     : new File([musicXml(piece, timeline, pedalSpans)], fileName(about.title, "musicxml"), {type: "application/vnd.recordare.musicxml+xml"});

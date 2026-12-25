@@ -1,9 +1,14 @@
-// The sound: piano recordings and a woodblock, or simple tones until those are loaded or if they fail.
-import {fetchOwn} from "../offline/page.ts";
+// The sound: recordings of the instrument and a woodblock, or simple tones until those are loaded or if they fail.
+import type {SoundId} from "../instruments/instruments.ts";
+import {amplifier} from "./amplifier.ts";
 import type {Sound} from "./plan.ts";
+import {Recordings, type Sounds} from "./recordings.ts";
+import {VOICINGS} from "./voicings.ts";
 
 export interface Output {
   now(): number;  // seconds, on a clock that always runs
+  use(sound: SoundId): void;  // for the notes from now on
+  load(): Promise<boolean>;  // whether the recordings of that sound are there then
   ready(): Promise<void>;
   note(s: Sound, at: number): void;  // at: on the clock of now()
   click(first: boolean, at: number): void;
@@ -15,29 +20,6 @@ export interface Output {
   close(): void;
 }
 
-interface Recording { midi: number; buffer: AudioBuffer; loop?: [number, number] }
-export interface Sounds { piano?: Recording[]; wood?: AudioBuffer }
-
-/** The sounds are filled in once they are loaded; what can't be loaded stays missing. `base` ends with a slash. */
-export function loadSounds(base: string): Sounds & {loaded: Promise<unknown>} {
-  const decoder = new OfflineAudioContext(1, 1, 44100);
-  const get = async (file: string) => {
-    const response = await fetchOwn(base + file);
-    if (!response.ok) throw new Error(`${file}: ${response.status}`);
-    return response;
-  };
-  const decode = async (file: string) => decoder.decodeAudioData(await (await get(file)).arrayBuffer());
-  const piano = async () => {
-    const list: {midi: number; file: string; loop?: [number, number]}[] = await (await get("sounds.json")).json();
-    // all or none: a far recording at another speed would sound worse than the simple tone
-    sounds.piano = await Promise.all(list.map(async ({midi, file, loop}) => ({midi, loop, buffer: await decode(file)})));
-  };
-  const wood = async () => { sounds.wood = await decode("woodblock.flac"); };
-  const sounds: Sounds & {loaded: Promise<unknown>} = {piano: undefined, wood: undefined, loaded: Promise.resolve()};
-  sounds.loaded = Promise.allSettled([piano(), wood()]);
-  return sounds;
-}
-
 interface Tone {
   recording?: {buffer: AudioBuffer; rate: number; loop?: [number, number]};
   frequency: number;  // of the simple tone
@@ -47,6 +29,7 @@ interface Tone {
   fade: number;
 }
 interface Voice {
+  click: boolean;
   source: AudioScheduledSourceNode;
   gain: AudioParam;
   at: number;
@@ -75,6 +58,8 @@ export class Mixer {
   #sounds: Sounds;
   #notes: GainNode;
   #clicks: GainNode;
+  #sound: SoundId = "upright";
+  #amplifier?: AudioNode;
   #voices = new Set<Voice>();
 
   constructor(context: BaseAudioContext, sounds: Sounds) {
@@ -90,11 +75,32 @@ export class Mixer {
   /** Whether something sounds or is planned. */
   get busy() { return this.#voices.size > 0; }
 
+  /** Changes the sound. What still has the one before ends softly, and the beat goes on. */
+  use(sound: SoundId) {
+    if (sound === this.#sound) return;
+    this.#sound = sound;
+    const now = this.#context.currentTime;
+    for (const voice of this.#voices) if (!voice.click && voice.at <= now && voice.end > now) this.#endAt(voice, now);
+  }
+
+  /** Where the notes of a sound go. */
+  #inputOf(sound: SoundId) {
+    const {amplified} = VOICINGS[sound];
+    if (!amplified || !this.#sounds[sound]) return this.#notes;
+    if (!this.#amplifier) {
+      const {input, output} = amplifier(this.#context);
+      output.connect(new GainNode(this.#context, {gain: amplified})).connect(this.#notes);
+      this.#amplifier = input;
+    }
+    return this.#amplifier;
+  }
+
   note(midi: number, at: number, length: number) {
-    const nearest = this.#sounds.piano?.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
-    this.#play(this.#notes, at, {
+    const {loudness, least, fade} = VOICINGS[this.#sound];
+    const nearest = this.#sounds[this.#sound]?.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
+    this.#play(this.#inputOf(this.#sound), at, {
       recording: nearest && {...nearest, rate: 2 ** ((midi - nearest.midi) / 12)},
-      frequency: 440 * 2 ** ((midi - 69) / 12), length, least: 0.25, loudness: 0.25, fade: 0.12,
+      frequency: 440 * 2 ** ((midi - 69) / 12), length, least, loudness: nearest ? loudness : 0.25, fade,
     });
   }
 
@@ -153,7 +159,7 @@ export class Mixer {
     this.#voices.clear();
   }
 
-  #play(to: GainNode, planned: number, {recording, frequency, length, least, loudness, fade}: Tone) {
+  #play(to: AudioNode, planned: number, {recording, frequency, length, least, loudness, fade}: Tone) {
     const context = this.#context, at = Math.max(context.currentTime, planned), node = context.createGain(), {gain} = node;
     const end = at + length, release = at + Math.max(least, length);
     let source: AudioBufferSourceNode | OscillatorNode;
@@ -178,7 +184,7 @@ export class Mixer {
     source.connect(node).connect(to);
     source.start(at);
     source.stop(release + 6 * fade);
-    const voice: Voice = {source, gain, at, end, least, release, fade, loudness,
+    const voice: Voice = {click: to === this.#clicks, source, gain, at, end, least, release, fade, loudness,
       simple: recording ? undefined : {at: at + ATTACK, level: loudness / 2}};
     this.#voices.add(voice);
     source.onended = () => this.#voices.delete(voice);
@@ -187,8 +193,8 @@ export class Mixer {
 
 /** The computer's own sound. Browsers allow it only after the user pressed something, so it begins with ready(). */
 export class AudioOutput implements Output {
-  #base: string;
-  #sounds?: Sounds;
+  #recordings: Recordings;
+  #sound: SoundId = "upright";
   #context?: AudioContext;
   #mixer?: Mixer;
   #volume: [boolean, boolean] = [true, false];
@@ -200,12 +206,18 @@ export class AudioOutput implements Output {
   #resting?: Promise<void>;  // settled once the audio clock stands still; undefined while it is wanted
 
   constructor(base: string) {
-    this.#base = base;
+    this.#recordings = new Recordings(base);
   }
 
-  /** Fetches the sounds, once. ready() does it too, so this is to have them earlier. */
-  load(): Sounds {
-    return this.#sounds ??= loadSounds(this.#base);
+  use(sound: SoundId) {
+    this.#sound = sound;
+    this.#mixer?.use(sound);
+  }
+
+  /** Fetches what isn't there yet. ready() does it too, so this is to have it earlier. */
+  load() {
+    void this.#recordings.loadWood();
+    return this.#recordings.load(this.#sound);
   }
 
   now() {
@@ -217,7 +229,9 @@ export class AudioOutput implements Output {
     clearTimeout(this.#restTimer);
     if (!this.#context) {
       this.#context = new AudioContext();
-      this.#mixer = new Mixer(this.#context, this.load());
+      this.#mixer = new Mixer(this.#context, this.#recordings.loaded);
+      this.#mixer.use(this.#sound);
+      void this.load();
       this.#mixer.volume(...this.#volume);
     }
     let resumed = this.#context.resume();  // at once, while the browser still sees the click

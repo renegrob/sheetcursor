@@ -1,13 +1,13 @@
 // Writes the notes that the app plays as a standard MIDI file, in the order that it plays them: a first track with the tempo
-// and the time signatures, then one for each voice and hand.
-import {midi} from "../score/read.ts";
+// and the time signatures, then one for each voice, and for each hand or the instrument.
+import {INSTRUMENTS, sounding, SOUNDS} from "../instruments/instruments.ts";
 import {byRow, GRACE, graceCount, nextJump, soundEnd, visitsOf, type Playable} from "../player/plan.ts";
 import {TICKS, type Meter, type Row} from "../score/types.ts";
 import {beatTicks} from "../timeline/beats.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
 import type {TimedBar, Timeline} from "../timeline/timeline.ts";
 import type {About} from "./musicxml.ts";
-import {voiceName, voicesAndPiano} from "./rows.ts";
+import {voiceName, voicesAndHands} from "./rows.ts";
 
 const RESOLUTION = 480;  // per quarter note: whole numbers down to triplets of 128ths, and the most common one
 const LOUDNESS = 80;
@@ -18,17 +18,18 @@ interface PlayedBar { bar: TimedBar; at: number; until: number }  // at: in the 
 
 const scaled = (ticks: number) => Math.round(ticks * RESOLUTION / TICKS);
 
-/** `pedal`: from when to when it is down as printed, one after the other. It holds only the piano's notes. */
-export function midiFile({title, tempo}: About, t: Timeline, pedal: [number, number][], order: Order): Uint8Array<ArrayBuffer> {
-  const {voices, piano} = voicesAndPiano(t);
-  const steps = stepsOf(t, order, [...voices, ...piano]), playable: Playable = {timeline: t, steps, order, loop: null, tempo, pedalSpans: []};
+/** `pedal`: from when to when it is down as printed, one after the other. It doesn't hold the voices. */
+export function midiFile({title, tempo, instrument = INSTRUMENTS.piano, sound = instrument.sounds[0]}: About, t: Timeline, pedal: [number, number][], order: Order): Uint8Array<ArrayBuffer> {
+  const {voices, hands} = voicesAndHands(t);
+  const steps = stepsOf(t, order, [...voices, ...hands]), playable: Playable = {timeline: t, steps, order, loop: null, tempo, pedalSpans: [], instrument};
   const bars = playedBars(playable), struck = struckIn(playable), spans = spansIn(bars, pedal);
-  const rows = [...voices.map((row, i) => ({row, name: voiceName(voices, i), pedal: [] as [number, number][]})),
-    ...piano.map(row => ({row, name: row === "R" ? "Right hand" : "Left hand", pedal: spans}))];
+  const played = instrument.hands ? hands.map(row => ({rows: [row], name: row === "R" ? "Right hand" : "Left hand"})) : hands.length ? [{rows: hands, name: instrument.row}] : [];
+  const parts = [...voices.map((row, i) => ({rows: [row], name: voiceName(voices, i), pedal: [] as [number, number][], program: 0})),
+    ...played.map(part => ({...part, pedal: spans, program: SOUNDS[sound].program}))];
   const head = track(title, [[0, 0xff, 0x51, 3, ...bigEndian(Math.round(6e7 / tempo), 3)], ...timeSignatures(bars)]);
-  const tracks = rows.map(({row, name, pedal}, i) => {
+  const tracks = parts.map(({rows, name, pedal, program}, i) => {
     const channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][i % 15];  // 9 is for drums
-    return track(name, [[0, 0xc0 | channel, 0], ...eventsOf(struck.get(row) ?? [], pedal, channel)]);
+    return track(name, [[0, 0xc0 | channel, program], ...eventsOf(oneAtATime(rows.flatMap(row => struck.get(row) ?? [])), pedal, channel)]);
   });
   return Uint8Array.from([...ascii("MThd"), ...bigEndian(6, 4), ...bigEndian(1, 2), ...bigEndian(tracks.length + 1, 2), ...bigEndian(RESOLUTION, 2),
     ...head, ...tracks.flat()]);
@@ -82,11 +83,11 @@ function struckIn(p: Playable): Map<Row, Struck[]> {
     const room = at ? at - (p.steps[i - 1]?.at ?? 0) : Math.min(p.steps[1]?.at ?? Infinity, ...struck.map(note => note.length));
     const each = Math.min(GRACE * p.tempo / 60 * TICKS, room / (count + 1)), main = at || count * each;
     for (const [row, notes] of byRow(step.grace)) {
-      notes.forEach((note, i) => add(row, main - (notes.length - i) * each, main - (notes.length - i - 1) * each, midi(note)));
+      notes.forEach((note, i) => add(row, main - (notes.length - i) * each, main - (notes.length - i - 1) * each, sounding(note, p.instrument)));
     }
-    for (const note of struck) add(note.row, main, at + soundEnd(p, step, note, note.end, false) - step.from, midi(note));
+    for (const note of struck) add(note.row, main, at + soundEnd(p, step, note, note.end, false) - step.from, sounding(note, p.instrument));
   });
-  return new Map([...all].map(([row, notes]) => [row, oneAtATime(notes)]));
+  return all;
 }
 
 /** Each key only once at a time: one that is still down is let go first. */

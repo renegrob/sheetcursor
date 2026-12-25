@@ -11,7 +11,8 @@ export interface Ending {
 }
 
 export class Tour {
-  readonly topics: Topic[];
+  #all: Topic[];
+  #running = $state.raw<Topic[]>([]);  // the topics of the tour that runs; they stay while it does
   #p: Practice;
   #player: Player;
   #index = $state(-1);  // -1: no tour
@@ -24,10 +25,12 @@ export class Tour {
   constructor(p: Practice, player: Player, topics = TOPICS) {
     this.#p = p;
     this.#player = player;
-    this.topics = topics.filter(topic => topic.fits?.(p) ?? true);
+    this.#all = topics;
   }
 
-  get topic(): Topic | null { return this.topics[this.#index] ?? null; }
+  /** Those that fit the piece and its instrument. */
+  get topics(): Topic[] { return this.topic ? this.#running : this.#all.filter(topic => topic.fits?.(this.#p) ?? true); }
+  get topic(): Topic | null { return this.#running[this.#index] ?? null; }
   /** The control that is drawn as pressed, as a data-tour name. */
   get pressed() { return this.#pressed; }
   get playing() { return this.#player.playing; }
@@ -35,6 +38,7 @@ export class Tour {
   /** Starts with a topic, or goes to it during the tour. */
   start(id?: string) {
     if (!this.topic) {
+      this.#running = this.topics;
       this.#played = this.#player.playing;
       document.addEventListener("visibilitychange", this.#stopHidden);
     }

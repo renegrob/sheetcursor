@@ -40,6 +40,11 @@ class Paper implements Output {
   resting = false;  // nothing more is coming
   closed = false;
   constructor(private answer: () => Promise<void> = async () => {}) {}
+  sounds: string[] = [];
+  loads = 0;
+  there = true;  // whether the recordings can be loaded
+  use(sound: string) { this.sounds.push(sound); }
+  async load() { this.loads++; return this.there; }
   ready() { this.resting = false; return this.answer(); }
   now() { return performance.now() / 1000; }
   note(s: Sound, at: number) { this.notes.push({at, length: s.until - s.at, midi: s.midi}); }
@@ -489,4 +494,22 @@ test("a page that joins before the place takes nothing from what is said about t
   p.setPages([made("1", usual), p.piece.pages[0]], [{id: "3", number: 3, before: 2}]);
   flushSync();
   expect(playing.gap?.number).toBe(3);
+});
+
+test("the chosen sound is loaded once it is wanted, then each new one, while the beat goes on; what fails is said, and tried again with Play", async () => {
+  const {p, out, player: playing} = player(practice(usual, usual));
+  flushSync();
+  expect([out.sounds, out.loads]).toEqual([["upright"], 0]);
+  await playing.play();
+  await wait(1.5);
+  out.there = false;
+  p.setInstrument("guitar");
+  flushSync();
+  await wait(1);
+  expect([out.sounds.at(-1), out.loads, playing.soundMissing, playing.playing, out.notes.at(-1)!.midi < out.notes[0].midi]).toEqual(["clean", 2, true, true, true]);
+  playing.pause();
+  out.there = true;
+  await playing.play();
+  await wait(0.1);
+  expect([out.loads, playing.soundMissing]).toEqual([3, false]);
 });

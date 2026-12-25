@@ -5,6 +5,7 @@ import app from "virtual:app-files";
 const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 
 const OURS = "sheetcursor-app-", CACHE = OURS + app.version;
+const SOUNDS = "sheetcursor-sounds";  // of all versions: the sounds that someone here has chosen
 const OLD_TEST_PAGE = /^(proof|scan-test)-/;  // it was at this address before the app, and then in scan-test/
 const ROOT = new URL("./", location.href).href;
 const OLDER = `${ROOT}older-versions`;  // no file of the site: the names of the caches that this version has replaced
@@ -85,9 +86,20 @@ async function tidy() {
     await Promise.all((await older.json() as string[]).map(name => caches.delete(name)));
     await cache.delete(OLDER);
   }
+  await tidySounds();
   if ((navigator as {connection?: {saveData?: boolean}}).connection?.saveData) return;
   for (const path of await missing()) await keep(path, app.files[path], cache, []);
   await cache.put(COMPLETE, new Response());
+}
+
+/** Deletes the sounds that this version doesn't have any more, or has otherwise. */
+async function tidySounds() {
+  if (!await caches.has(SOUNDS)) return;
+  const cache = await caches.open(SOUNDS);
+  for (const request of await cache.keys()) {
+    const sha256 = app.sounds[request.url.slice(ROOT.length)], kept = await cache.match(request);
+    if (!sha256 || !kept || !await isRight(kept, sha256)) await cache.delete(request);
+  }
 }
 
 async function missing(): Promise<string[]> {
@@ -124,6 +136,16 @@ async function answer(event: FetchEvent, path: string): Promise<Response> {
   return new Response(body, {status, statusText, headers: all});
 }
 
+/** A sound that someone has chosen: from then on it is kept. */
+async function answerSound({request}: FetchEvent, path: string): Promise<Response> {
+  const kept = await caches.match(ROOT + path, {cacheName: SOUNDS}).catch(() => undefined);
+  if (kept && await isRight(kept, app.sounds[path])) return kept;
+  const response = await fetch(request, {cache: "no-cache"}), copy = response.clone();
+  // before it is answered, so that the page finds everything kept once it has it all
+  if (response.ok && await isRight(copy, app.sounds[path])) await caches.open(SOUNDS).then(cache => cache.put(ROOT + path, copy)).catch(() => {});
+  return response;
+}
+
 /** Takes over from the version before, if the page that asks is the only one and still waits. */
 async function takeOver(until: number, answer: MessagePort) {
   const may = await isOnlyTab() && Date.now() < until;
@@ -144,5 +166,6 @@ worker.addEventListener("fetch", event => {
   const {request} = event;
   if (request.method !== "GET" || !request.url.startsWith(ROOT) || request.headers.has("X-Direct")) return;
   const path = request.url.slice(ROOT.length).replace(/[?#].*/, "") || "index.html";
-  if (Object.hasOwn(app.files, path) || /^(assets|pdfjs)\//.test(path)) event.respondWith(answer(event, path));
+  if (Object.hasOwn(app.sounds, path)) event.respondWith(answerSound(event, path));
+  else if (Object.hasOwn(app.files, path) || /^(assets|pdfjs)\//.test(path)) event.respondWith(answer(event, path));
 });

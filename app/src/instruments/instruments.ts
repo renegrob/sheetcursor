@@ -1,6 +1,8 @@
 // The instruments as data. The rest of the app asks these records, and never which instrument it is.
+import {midi} from "../score/read.ts";
 import type {PageScore} from "../score/types.ts";
 import {english} from "../text/english.ts";
+import type {TimedNote} from "../timeline/timeline.ts";
 
 export type InstrumentId = "piano" | "guitar";
 export type SoundId = "upright" | "clean" | "crunch";
@@ -31,12 +33,16 @@ export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
   },
 };
 
+/** What a note sounds like, as a MIDI number. The instrument may sound lower than written, a voice doesn't. */
+export const sounding = (note: TimedNote, {lower}: Pick<Instrument, "lower">) => midi(note) - (note.row.startsWith("V") ? 0 : lower);
+
 /** What the pages are most likely for: tablature tells of a guitar, unless there are staves for two hands. Nothing else proves anything. */
 export const guess = (pages: Pick<PageScore, "parts" | "tab">[]): InstrumentId =>
   pages.some(page => page.tab) && !pages.some(page => page.parts.some(staves => staves > 1)) ? "guitar" : "piano";
 
-export const SOUNDS: Record<SoundId, {name: string}> = {
-  upright: {name: english("Upright piano")},
-  clean: {name: english("Clean")},
-  crunch: {name: english("Crunch")},
+/** `program`: its number in MIDI files, from 0. */
+export const SOUNDS: Record<SoundId, {name: string; program: number}> = {
+  upright: {name: english("Upright piano"), program: 0},
+  clean: {name: english("Clean"), program: 27},
+  crunch: {name: english("Crunch"), program: 29},
 };

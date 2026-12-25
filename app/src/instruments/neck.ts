@@ -1,7 +1,7 @@
 // What the drawn neck of the guitar shows.
-import {midi} from "../score/read.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
 import {fingering, FRETS, type Place} from "./fingering.ts";
+import {sounding as soundOf} from "./instruments.ts";
 
 export interface Frets { from: number; to: number }  // both included; 0 is for the open strings
 
@@ -11,7 +11,7 @@ export function placesFor(notes: TimedNote[], lower: number): Map<number, Place 
   let sounding: TimedNote[] = [];
   return fingering([...starts].sort(([a], [b]) => a - b).map(([start, struck]) => {
     sounding = [...sounding.filter(note => note.end > start), ...struck];
-    return sounding.map(note => ({id: note.id, midi: midi(note) - lower}));
+    return sounding.map(note => ({id: note.id, midi: soundOf(note, {lower})}));
   }));
 }
 

@@ -1,13 +1,14 @@
-// Writes the notes that the app plays as a MusicXML 4.0 score, for notation programs. Each voice is a part; the piano is
-// one part with a staff for each hand.
+// Writes the notes that the app plays as a MusicXML 4.0 score, for notation programs. Each voice is a part; the instrument
+// is one part, with a staff for each hand.
+import {INSTRUMENTS, SOUNDS, type Instrument, type SoundId} from "../instruments/instruments.ts";
 import {midi} from "../score/read.ts";
 import {TICKS, type Clef, type Row} from "../score/types.ts";
 import {tempoUnit} from "../timeline/beats.ts";
 import type {TimedBar, TimedNote, Timeline} from "../timeline/timeline.ts";
-import {voiceName, voicesAndPiano} from "./rows.ts";
+import {voiceName, voicesAndHands} from "./rows.ts";
 import {groupMarks, SHORTEST, valuesOf, type Value} from "./values.ts";
 
-export interface About { title: string; composer?: string; tempo: number }  // quarter notes per minute
+export interface About { title: string; composer?: string; tempo: number; instrument?: Instrument; sound?: SoundId }  // tempo: quarter notes per minute
 
 /** Notes that start and end together within one bar; a grace note is alone, and ends where it starts. */
 interface Chord { from: number; to: number; notes: TimedNote[] }
@@ -21,22 +22,27 @@ const escaped = (text: string) => text.replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD
   .replace(/[&<>]/g, char => `&#${char.charCodeAt(0)};`);
 
 /** `pedal`: from when to when it is down, one after the other. */
-export function musicXml({title, composer, tempo}: About, t: Timeline, pedal: [number, number][]): string {
-  const {voices, piano} = voicesAndPiano(t);
-  const parts = [...voices.map((row, i) => ({name: voiceName(voices, i), rows: [row]})), ...(piano.length ? [{name: "Piano", rows: piano}] : [])];
-  const written = parts.map(({rows}, i) => `<part id="P${i + 1}">\n${partOf(t, rows, i ? "" : tempoMark(t, tempo), rows === piano ? pedal : [])}\n</part>`);
+export function musicXml({title, composer, tempo, instrument = INSTRUMENTS.piano, sound = instrument.sounds[0]}: About, t: Timeline, pedal: [number, number][]): string {
+  const {voices, hands} = voicesAndHands(t);
+  const parts = [...voices.map((row, i) => ({name: voiceName(voices, i), rows: [row]})), ...(hands.length ? [{name: instrument.name, rows: hands}] : [])];
+  const written = parts.map(({rows}, i) =>
+    `<part id="P${i + 1}">\n${partOf(t, rows, i ? "" : tempoMark(t, tempo), rows === hands ? pedal : [], rows === hands ? instrument.lower : 0)}\n</part>`);
+  // programs play a piano if nothing else is said
+  const player = (id: string) => SOUNDS[sound].program ? `<score-instrument id="${id}">${tag("instrument-name", instrument.name)}</score-instrument>` +
+    `<midi-instrument id="${id}">${tag("midi-program", SOUNDS[sound].program + 1)}</midi-instrument>` : "";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="4.0">
 <work>${tag("work-title", escaped(title))}</work>
 <identification>${composer ? `<creator type="composer">${escaped(composer)}</creator>` : ""}<encoding><software>SheetCursor</software></encoding></identification>
-<part-list>${parts.map(({name}, i) => `<score-part id="P${i + 1}">${tag("part-name", name)}</score-part>`).join("")}</part-list>
+<part-list>${parts.map(({name, rows}, i) => `<score-part id="P${i + 1}">${tag("part-name", name)}${rows === hands ? player(`P${i + 1}-I1`) : ""}</score-part>`).join("")}</part-list>
 ${written.join("\n")}
 </score-partwise>
 `;
 }
 
-function partOf(t: Timeline, rows: Row[], tempo: string, pedal: [number, number][]): string {
+/** `lower`: how many semitones lower than written it sounds. */
+function partOf(t: Timeline, rows: Row[], tempo: string, pedal: [number, number][], lower: number): string {
   const chords = rows.map(row => chordsOf(t, row)), clefs = rows.map((row, i) => clefsOf(t, row, rows.length > 1 ? i + 1 : 0));
   const times = timesOf(t.bars);
   let key: number | null = null;
@@ -47,6 +53,7 @@ function partOf(t: Timeline, rows: Row[], tempo: string, pedal: [number, number]
       times[b] === times[b - 1] ? "" : times[b],
       b || rows.length === 1 ? "" : tag("staves", rows.length),
       ...clefs.flatMap(all => all[b].filter(clef => clef.at === 0).map(clef => clef.xml)),
+      b || !lower ? "" : tag("transpose", tag("chromatic", -(lower % 12) || 0) + tag("octave-change", -Math.floor(lower / 12))),
     ].join("");
     const music = rows.flatMap((_, i) => {
       const later = clefs[i][b].filter(clef => clef.at > 0), voices = voicesOf(chords[i][b]);

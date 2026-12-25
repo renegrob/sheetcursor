@@ -33,7 +33,7 @@ test("every control has a name, a tooltip and enough height, and nothing is out 
     await openExample(page);
     await button(page, "Loop").click();
     const controls = page.locator(".controls").locator("button:visible, select, input");
-    await expect(controls).toHaveCount(15);
+    await expect(controls).toHaveCount(16);
     for (const control of await controls.all()) {
       await expect(control).toHaveAccessibleName(/\w/);
       expect(await control.evaluate(el => el.closest("[title]")?.getAttribute("title"))).toBeTruthy();

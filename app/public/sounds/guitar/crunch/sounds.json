@@ -1,0 +1,20 @@
+[
+ {"midi": 40, "file": "40.flac"},
+ {"midi": 41, "file": "41.flac"},
+ {"midi": 45, "file": "45.flac"},
+ {"midi": 48, "file": "48.flac"},
+ {"midi": 50, "file": "50.flac"},
+ {"midi": 52, "file": "52.flac"},
+ {"midi": 55, "file": "55.flac"},
+ {"midi": 59, "file": "59.flac"},
+ {"midi": 61, "file": "61.flac"},
+ {"midi": 64, "file": "64.flac"},
+ {"midi": 67, "file": "67.flac"},
+ {"midi": 71, "file": "71.flac"},
+ {"midi": 72, "file": "72.flac"},
+ {"midi": 74, "file": "74.flac"},
+ {"midi": 77, "file": "77.flac"},
+ {"midi": 80, "file": "80.flac"},
+ {"midi": 82, "file": "82.flac"},
+ {"midi": 85, "file": "85.flac"}
+]

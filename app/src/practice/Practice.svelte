@@ -33,8 +33,7 @@
   }
   const {practice, settings, unchecked, doubtful = new Set(), gap, check, topic = null}: Props = $props();
 
-  const output = new AudioOutput("sounds/");
-  const player = untrack(() => new Player(practice, output));  // the screen is for one piece
+  const player = untrack(() => new Player(practice, new AudioOutput("sounds/")));  // the screen is for one piece
   const tour = untrack(() => new Tour(practice, player));
   onDestroy(() => { tour.stop(); player.close(); });
 
@@ -102,7 +101,7 @@
     <Help topics={tour.topics} {startTour} />
     <SettingsMenu {settings} />
   </header>
-  <Sheet {practice} {player} ongoto={goTo} onpicture={() => output.load()} {gap} />
+  <Sheet {practice} {player} ongoto={goTo} onpicture={() => player.load()} {gap} />
   <div class="notes">
     {#if rows.length}<NoteRows {rows} step={practice.step} {style} instrument={practice.instrument} />{/if}
     {#if practice.instrumentShown}

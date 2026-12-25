@@ -221,6 +221,14 @@ for (const [width, height, touch] of [[1440, 900, false], [1024, 768, true], [76
         await page.locator("[popovertarget=settings]").click();
         await expect(page.locator("#settings")).toBeVisible();
         expect(await faults(page)).toEqual([]);
+        await page.keyboard.press("Escape");
+        await page.locator("[data-tour=instrument] .arrow").click();
+        await page.locator("[role=menuitemradio]").nth(1).click();
+        await expect(page.locator(".neck .dot").first()).toBeVisible();
+        expect(await faults(page)).toEqual([]);
+        await page.locator("[data-tour=instrument] .arrow").click();
+        await expect(page.locator("[role=menu]:popover-open small").first()).toBeVisible();
+        expect(await faults(page)).toEqual([]);
       });
 
       test(`the library with its menus and windows fits: ${language}`, async ({page}) => {
@@ -351,7 +359,7 @@ for (const voice of [false, true]) {
   for (const language of LANGUAGES) {
     test(`the controls stand on few lines, step and play first${voice ? ", with a voice" : ""}: ${language}`, async ({page}) => {
       if (voice) await useVoicePage(page);
-      for (const [width, height, most, withLoop] of [[1440, 900, 1, 1], [1024, 768, 2, 2], [768, 1024, 2, 3], [390, 844, 3, 4], [320, 568, 3, 4], [844, 390, 2, 2], [667, 375, 2, 2]]) {
+      for (const [width, height, most, withLoop] of [[1440, 900, 1, 1], [1024, 768, 2, 2], [768, 1024, 2, 3], [390, 844, 3, 4], [320, 568, voice ? 4 : 3, 4], [844, 390, 2, 2], [667, 375, 2, 2]]) {
         await open(page, [width, height], {language});
         if (voice) await page.keyboard.press("v");
         for (let i = 0; i < 70; i++) await page.keyboard.press("ArrowRight");  // the texts are the longest

@@ -318,8 +318,8 @@ You can undo each change, and go back to the original scan for a page. Correctio
 
 ### More instruments later
 
-Users will be able to choose an instrument. The first version has only piano and shows no choice. These rules keep
-the way open, without building anything for it now:
+The first version had only piano. Since then there is also an [electric guitar](2026-12-25-electric-guitar-design.md).
+These rules keep the way open for more:
 
 - Stored notes don't depend on an instrument: they keep pitch, spelling, length, staff and part. So a page that was
   already scanned can be shown for another instrument without a new scan.
@@ -576,7 +576,7 @@ The app makes no promise about commercial use, which would need a closer look at
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **Playing along** with a MIDI keyboard.
 5. **More instruments**, each as a separate project with its own design. The [electric guitar](2026-12-25-electric-guitar-design.md)
-   comes first, and before part 3.
+   came first, before part 3. **Built.**
 
 Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
 

@@ -35,6 +35,8 @@ class Ear implements Output {
   clicks = 0;
   ringing = false;
   now() { return performance.now() / 1000; }
+  use() {}
+  async load() { return true; }
   async ready() {}
   note() { this.heard++; this.ringing = true; }
   click() { this.clicks++; this.ringing = true; }
@@ -71,6 +73,12 @@ describe("going through the topics", () => {
   }, ...more});
   const three = () => open(made(2, ["R", "L"]), [topic("a"), topic("no", {fits: () => false}), topic("b"), topic("c")]).tour;
   beforeEach(() => { did = []; });
+
+  test("on the guitar there are no topics for hands and pedal, and others about the neck", async () => {
+    const {p, tour} = open(await elise());
+    p.setInstrument("guitar");
+    expect(tour.topics.map(({id}) => id).join(" ")).toBe("place steps neck play tempo loop neck room keys add");
+  });
 
   test("a topic that doesn't fit is left out, and after the last one the tour ends", async () => {
     const tour = three();

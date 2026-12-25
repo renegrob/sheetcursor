@@ -16,6 +16,8 @@ export class Player {
   #out: Output;
   #playing = $state(false);
   #silent = $state(false);
+  #missing = $state(false);
+  #wanted = false;  // whether the sound was asked for already
   #halt = $state.raw<{step: Spot; end: Spot} | null>(null);  // where it paused because the next page is missing
   #run = 0;  // counts what the user starts and stops, to drop what still waited for the sound
   #at = 0;  // when the next plan begins
@@ -35,6 +37,11 @@ export class Player {
     this.#stopEffects = $effect.root(() => {
       $effect(() => out.volume(p.sound, p.metronome));
       $effect(() => {
+        out.use(p.soundId);
+        this.#missing = false;
+        if (this.#wanted) untrack(() => void this.load());
+      });
+      $effect(() => {
         void p.index;
         untrack(() => this.#follow());
       });
@@ -46,6 +53,16 @@ export class Player {
   /** Playing without sound, because the browser doesn't give any. */
   get silent() { return this.#silent; }
 
+  /** The recordings of the chosen sound couldn't be loaded, so there are only simple tones. */
+  get soundMissing() { return this.#missing; }
+
+  /** Fetches the chosen sound, and from then on each one that is chosen. */
+  async load() {
+    this.#wanted = true;
+    const sound = this.#p.soundId, there = await this.#out.load();
+    if (sound === this.#p.soundId) this.#missing = !there;
+  }
+
   /** The page for which it paused, as that isn't ready, unless someone went elsewhere since. */
   get gap(): Gap | undefined {
     const end = this.#halt && this.#p.placeOf(this.#halt.end);
@@ -55,6 +72,7 @@ export class Player {
 
   async play() {
     if (this.#playing || !this.#start()) return;
+    if (this.#missing) void this.load();  // once more
     const run = ++this.#run;
     this.#playing = true;
     this.#letSleep = stayAwake();
@@ -124,6 +142,7 @@ export class Player {
 
   /** Whether the sound is ready within a second. `ready` is called also if that takes longer. */
   async #answer(ready = () => {}) {
+    if (!this.#wanted) void this.load();
     let timer: ReturnType<typeof setTimeout>;
     const late = new Promise<boolean>(done => { timer = setTimeout(() => done(false), PATIENCE); });
     const answered = this.#out.ready().then(() => { ready(); return true; }, () => false);

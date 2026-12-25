@@ -1,14 +1,14 @@
 // What sounds from one place to the next: from a step to the one after it, but at most to the end of the bar. How it goes
 // on is decided only there, so that loop, order and hands can change at any time and the beat stays.
+import {sounding} from "../instruments/instruments.ts";
 import type {Practice} from "../practice/practice.svelte.ts";
-import {midi} from "../score/read.ts";
 import {TICKS} from "../score/types.ts";
 import {clicksOf} from "../timeline/beats.ts";
 import type {Place} from "../timeline/spots.ts";
 import type {Step} from "../timeline/steps.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
 
-export type Playable = Pick<Practice, "timeline" | "steps" | "order" | "loop" | "tempo" | "pedalSpans">;
+export type Playable = Pick<Practice, "timeline" | "steps" | "order" | "loop" | "tempo" | "pedalSpans" | "instrument">;
 export interface Sound { at: number; until: number; midi: number }  // seconds from the start of the plan
 export interface Plan {
   step: number | null;  // the index of the step it begins with; null in a gap, where only the beat goes on
@@ -48,7 +48,7 @@ export const untilJump = (p: Playable, place: Place) => duration(p, nextJump(p, 
 const duration = (p: Playable, ticks: number) => ticks / TICKS * 60 / p.tempo;
 
 function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[] {
-  return step.struck.map(note => ({at, until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: midi(note)}));
+  return step.struck.map(note => ({at, until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: sounding(note, p.instrument)}));
 }
 
 /** One after the other up to the main note at `main`; those of different rows at the same time. */
@@ -56,7 +56,7 @@ function graceNotes(p: Playable, step: Step, main: number, each: number, pedal: 
   return [...byRow(step.grace).values()].flatMap(notes => notes.map((note, i) => {
     const at = main - (notes.length - i) * each;
     const ringing = soundEnd(p, step, note, step.from, pedal) - step.from;
-    return {at, until: ringing > 0 ? main + duration(p, ringing) : at + each, midi: midi(note)};
+    return {at, until: ringing > 0 ? main + duration(p, ringing) : at + each, midi: sounding(note, p.instrument)};
   }));
 }
 

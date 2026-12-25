@@ -2,7 +2,7 @@
 <script lang="ts">
   import type {Snippet} from "svelte";
 
-  const {id, label, children}: {id: string; label: string; children: Snippet} = $props();
+  const {id, label, onopen, children}: {id: string; label: string; onopen?: () => void; children: Snippet} = $props();
 
   const GAP = 6;  // pixels between the button and the menu
   let menu: HTMLElement;
@@ -13,6 +13,7 @@
 
   function onbeforetoggle(event: ToggleEvent) {
     if (event.newState !== "open") return;
+    onopen?.();
     const {right, bottom, top: buttonTop} = opener().getBoundingClientRect(), below = innerHeight - bottom;
     top = buttonTop;
     const above = top > below, room = Math.max(top, below) - 2 * GAP;

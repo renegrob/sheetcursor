@@ -1,12 +1,13 @@
 import {expect, test} from "vitest";
 import {bar, elisePage, note, page} from "../../tests/pieces.ts";
+import {INSTRUMENTS} from "../instruments/instruments.ts";
 import {midi} from "../score/read.ts";
 import {TICKS} from "../score/types.ts";
 import type {Order} from "../timeline/steps.ts";
 import {joinPages, type Timeline} from "../timeline/timeline.ts";
 import {midiFile} from "./midi.ts";
 
-interface Track { name: string; notes: number[][]; pedal: number[][]; tempo: number[]; meters: string[] }
+interface Track { name: string; program: number; notes: number[][]; pedal: number[][]; tempo: number[]; meters: string[] }
 
 /** A small reader. Times are in quarter notes; notes are [from, to, key], pedal marks [time, down]. */
 function read(file: Uint8Array): Track[] {
@@ -21,7 +22,7 @@ function read(file: Uint8Array): Track[] {
   };
   while (at < file.length) {
     expect(word(at)).toBe("MTrk");
-    const end = at + 8 + view.getUint32(at + 4), track: Track = {name: "", notes: [], pedal: [], tempo: [], meters: []}, on = new Map<number, number>();
+    const end = at + 8 + view.getUint32(at + 4), track: Track = {name: "", program: -1, notes: [], pedal: [], tempo: [], meters: []}, on = new Map<number, number>();
     let time = 0, ended = false;
     for (at += 8; at < end;) {
       time += length() / resolution;
@@ -41,7 +42,8 @@ function read(file: Uint8Array): Track[] {
       } else if (kind === 8) {
         track.notes.push([on.get(key)!, time, key]);
         on.delete(key);
-      } else if (kind === 11) track.pedal.push([time, value]);
+      } else if (kind === 12) track.program = key;
+      else if (kind === 11) track.pedal.push([time, value]);
     }
     expect([at, ended, on.size]).toEqual([end, true, 0]);
     tracks.push(track);
@@ -108,4 +110,13 @@ test("with repeats: notes end at a jump, and time signatures, grace notes and th
 test("a key that is struck again while it is down is let go first", () => {
   const [, , , right] = file(joinPages([page([bar()], [note(0, 0, 4), note(0, 0, 1), note(0, 2, 1)])]));
   expect(right.notes).toEqual([[0, 2, 60], [2, 3, 60]]);
+});
+
+test("a guitar has one track for both staves, an octave lower and with its own sound; a voice stays", () => {
+  const t = joinPages([page([bar()], [note(0, 0, 4, "E4", "R"), note(0, 0, 2, "E3", "L"), note(0, 0, 2, "G4", "V1")], [], [2, 1])]);
+  const about = {title: "", tempo: 60, instrument: INSTRUMENTS.guitar};
+  const tracks = (["clean", "crunch"] as const).map(sound => read(midiFile({...about, sound}, t, [], "printed")).slice(1).map(({name, program, notes}) => ({name, program, notes: inOrder(notes)})));
+  expect(tracks[0].at(-1)).toEqual({name: "Guitar", program: 27, notes: [[0, 2, 40], [0, 4, 52]]});
+  expect(tracks[1].at(-1)!.program).toBe(29);
+  expect(tracks[0][0]).toMatchObject({name: "Voice", program: 0, notes: [[0, 2, 67]]});
 });

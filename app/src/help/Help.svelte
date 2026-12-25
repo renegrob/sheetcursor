@@ -26,7 +26,7 @@
     [t("Space bar"), t("Play or pause")],
     ["L", t("Repeat a passage")],
     ["H", t("Both hands, right or left")],
-    ["K", t("Show or hide the piano")],
+    ["K", t("Show or hide the instrument")],
     ["V", t("Show or hide the voice")],
     ["M", t("Sound of the notes on or off")],
     ["T", t("Metronome on or off")],

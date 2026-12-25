@@ -5,11 +5,20 @@
   import SplitButton from "../SplitButton.svelte";
   import Icon from "../practice/Icon.svelte";
   import type {Practice} from "../practice/practice.svelte.ts";
-  import {t} from "../text/i18n.svelte.ts";
-  import {INSTRUMENTS, SOUNDS} from "./instruments.ts";
+  import {language, t} from "../text/i18n.svelte.ts";
+  import {isKept} from "../player/recordings.ts";
+  import {VOICINGS} from "../player/voicings.ts";
+  import {INSTRUMENTS, SOUNDS, type SoundId} from "./instruments.ts";
 
   const {practice}: {practice: Practice} = $props();
   const instrument = $derived(practice.instrument);
+
+  // which sounds still have to be downloaded, looked up as the menu opens
+  let toLoad = $state.raw<ReadonlySet<SoundId>>(new Set());
+  async function look() {
+    const sounds = instrument.sounds, kept = await Promise.all(sounds.map(sound => isKept(sound)));
+    toLoad = new Set(sounds.filter((_, i) => !kept[i]));
+  }
 
   const id = $props.id();
   let menu: Menu;
@@ -25,7 +34,7 @@
   <Icon name={instrument.icon} /><span class="word">{t(instrument.row)}</span>
 </SplitButton>
 
-<Menu {id} bind:this={menu} label={t("Instrument and sound")}>
+<Menu {id} bind:this={menu} label={t("Instrument and sound")} onopen={look}>
   <div role="group" aria-label={t("Instrument")}>
     <p aria-hidden="true">{t("Instrument")}</p>
     {#each Object.values(INSTRUMENTS) as {id, name} (id)}
@@ -36,7 +45,7 @@
     <div role="group" aria-label={t("Sound")}>
       <p aria-hidden="true">{t("Sound")}</p>
       {#each instrument.sounds.map(id => ({id, ...SOUNDS[id]})) as sound (sound.id)}
-        <MenuChoice checked={sound.id === practice.soundId} onclick={() => choose(() => practice.soundId = sound.id)}>{t(sound.name)}</MenuChoice>
+        <MenuChoice checked={sound.id === practice.soundId} onclick={() => choose(() => practice.soundId = sound.id)}>{t(sound.name)}{#if toLoad.has(sound.id)}<small>{t("{size} MB to download", {size: VOICINGS[sound.id].size!.toLocaleString(language())})}</small>{/if}</MenuChoice>
       {/each}
     </div>
   {/if}
@@ -47,4 +56,5 @@
   div + div, .remark { margin-top: 6px; border-top: 1px solid var(--line); }
   p { margin: 0; padding: 4px 8px 6px; color: var(--quiet); font-size: 14px; }
   .remark { padding-top: 8px; }
+  small { margin-left: auto; color: var(--quiet); font-size: 13px; font-weight: 400; }
 </style>

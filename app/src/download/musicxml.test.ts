@@ -1,6 +1,7 @@
 import {describe, expect, test} from "vitest";
 import {bar, elisePage, note, page} from "../../tests/pieces.ts";
 import {scans} from "../../tests/scans.ts";
+import {INSTRUMENTS} from "../instruments/instruments.ts";
 import {pageOf} from "../scanner/layout.ts";
 import {readNotes, readPage} from "../score/read.ts";
 import {TICKS, type Clef, type PageScore} from "../score/types.ts";
@@ -29,8 +30,8 @@ const bars = (t: Timeline) => t.bars.map(({start, length, number, meter, page, p
 
 // The order that the MusicXML 4.0 schema asks for, of what the app writes. "!": has to be there.
 const ORDER: Record<string, string> = {
-  "score-partwise": "work identification part-list! part!", identification: "creator encoding", "score-part": "part-name!",
-  attributes: "divisions key time staves clef", key: "fifths!", time: "beats! beat-type!", clef: "sign! line clef-octave-change",
+  "score-partwise": "work identification part-list! part!", identification: "creator encoding", "score-part": "part-name! score-instrument midi-instrument",
+  attributes: "divisions key time staves clef transpose", transpose: "chromatic! octave-change", key: "fifths!", time: "beats! beat-type!", clef: "sign! line clef-octave-change",
   note: "grace chord pitch rest duration tie voice type dot time-modification staff notations", pitch: "step! alter octave!",
   "time-modification": "actual-notes! normal-notes!", notations: "tied tuplet", backup: "duration!", forward: "duration!",
   direction: "direction-type! offset staff sound", metronome: "beat-unit! beat-unit-dot per-minute!", barline: "bar-style ending repeat",
@@ -182,4 +183,13 @@ test("title, composer and the tempo in the note that the app shows", () => {
   expect([text("work-title"), text("creator[type=composer]"), text("beat-unit"), text("per-minute")]).toEqual(["A & <B>", "“C”", "quarter", "60"]);
   expect(doc.querySelectorAll("beat-unit-dot").length).toBe(1);
   expect(doc.querySelector("sound")!.getAttribute("tempo")).toBe("90");
+});
+
+test("a guitar part keeps its written notes, and says what it is and that it sounds an octave lower", () => {
+  const t = joinPages([page([bar()], [note(0, 0, 4, "E4", "R", {part: 1}), note(0, 0, 4, "G4", "V1", {part: 0})], [], [1, 1])].map(page => ({...page, tab: true})));
+  const xml = musicXml({...about, instrument: INSTRUMENTS.guitar, sound: "crunch"}, t, []), doc = new DOMParser().parseFromString(xml, "application/xml");
+  expect(misplaced(xml)).toEqual([]);
+  expect([...doc.querySelectorAll("part-name, midi-program")].map(el => el.textContent)).toEqual(["Voice", "Electric guitar", "30"]);
+  expect([...doc.querySelectorAll("part")].map(part => [part.querySelector("transpose")?.innerHTML, part.querySelector("pitch")!.textContent]))
+    .toEqual([[undefined, "G4"], ["<chromatic>0</chromatic><octave-change>-1</octave-change>", "E4"]]);
 });

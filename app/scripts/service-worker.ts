@@ -11,13 +11,14 @@ const NAME = "sw.js", VIRTUAL = "\0virtual:app-files";
 
 const sha256 = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 
-/** The SHA-256 of each file of a built site, by its path, and a version made from them. */
+/** The SHA-256 of each file of a built site, by its path, and a version made from them. The sounds in folders are only for those who choose them. */
 function contentOf(folder: string) {
   const paths = readdirSync(folder, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile())
     .map(entry => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"))
     .filter(path => path !== NAME && path !== VERSION_FILE && !path.startsWith(RETIRED)).sort();
   const files = Object.fromEntries(paths.map(path => [path, sha256(readFileSync(join(folder, path)))]));
-  return {version: sha256(JSON.stringify(files)).slice(0, 12), files};
+  const all = Object.entries(files), chosen = ([path]: [string, string]) => /^sounds\/[^/]+\//.test(path);
+  return {version: sha256(JSON.stringify(files)).slice(0, 12), files: Object.fromEntries(all.filter(file => !chosen(file))), sounds: Object.fromEntries(all.filter(chosen))};
 }
 
 /** Puts the service worker into a built site. It is bundled apart, after everything it lists is written. */

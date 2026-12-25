@@ -1,6 +1,7 @@
 <!-- The bar with all the controls. -->
 <script lang="ts">
   import type {Player} from "../player/player.svelte.ts";
+  import {VOICINGS} from "../player/voicings.ts";
   import {TICKS} from "../score/types.ts";
   import {t} from "../text/i18n.svelte.ts";
   import {tempoUnit} from "../timeline/beats.ts";
@@ -26,6 +27,13 @@
   const hands: {value: Hands; label: string}[] = $derived([
     {value: "left", label: t("Left")}, {value: "both", label: t("Both")}, {value: "right", label: t("Right")},
   ]);
+
+  const status = $derived.by(() => {
+    const {failed} = VOICINGS[practice.soundId];
+    if (player.silent) return t("No sound: this browser doesn't play any here.");
+    if (player.gap) return t("Page {page} isn't ready yet. Once it is, you can play on.", {page: player.gap.number});
+    return player.soundMissing && failed ? t(failed) : "";
+  });
 
   // an end put beyond the other one takes that along
   const loopFrom = (from: number) => { if (loop) practice.loop = {from, to: Math.max(from, loop.to)}; };
@@ -93,7 +101,7 @@
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
   </span>
 
-  <p role="status">{player.silent ? t("No sound: this browser doesn't play any here.") : player.gap ? t("Page {page} isn't ready yet. Once it is, you can play on.", {page: player.gap.number}) : ""}</p>
+  <p role="status">{status}</p>
 </div>
 
 <style>
@@ -133,6 +141,8 @@
   }
   @media (1360px <= width < 1600px) {
     .voiced.looping .hands button { padding: 0 8px; }
+    .voiced input { width: 94px; }
+    .voiced.looping input { width: 54px; }
   }
   @media (width < 1360px) {
     .controls { gap: 8px 12px; }
@@ -152,11 +162,16 @@
     .unit { display: none; }
     .hands button { padding: 0 5px; }
   }
+  @media (width < 420px) {
+    input { width: 66px; }
+    .voiced input { width: 48px; }
+    .voiced.looping .group { gap: 3px; }
+  }
   @media (width < 360px) {
     .controls { gap: 4px; padding-inline: 4px; }
     .group { gap: 4px; }
     .unit { display: none; }
     .hands button { padding: 0 3px; font-size: 12px; }
-    .voiced input { width: 46px; }
+    input, .voiced input { width: 46px; }
   }
 </style>

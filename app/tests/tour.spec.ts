@@ -307,7 +307,7 @@ test("Help lists the topics, folds open what it explains, and starts the tour", 
     ["What the marks on pieces and pages mean", ["Not checked yet", "at least one page", "Probably not read well", "Not backed up", "Yes, it's saved"]],
     ["Where your sheet music is, and how to back it up", ["only in this browser", "private window", "Export everything", "another device", "Import"]],
     ["What the two downloads are for", ["MusicXML", "MIDI", "neither is a backup"]],
-    ["What it can't do yet", ["read with some mistakes", "handwritten", "Tablature", "Pedal marks", "D.S., D.C. and coda", "only instrument"]],
+    ["What it can't do yet", ["read with some mistakes", "handwritten", "Tablature", "Pedal marks", "D.S., D.C. and coda", "only two instruments", "guitar's neck"]],
     ["Keys while you practise", ["Right arrow or Page Down", "Left arrow or Page Up", "Space bar"]],
   ] as const) {
     const fold = help.getByRole("group").filter({hasText: question});

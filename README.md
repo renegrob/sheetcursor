@@ -22,16 +22,19 @@ tried at once.
 - **Practising:** a band marks your place on the sheet, with the note names of each hand and the keys on a keyboard. Step from note to
   note, or tap the sheet to jump there. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
+- **Electric guitar:** a sheet with tablature opens with a guitar's neck instead of the keyboard. A dot shows where to press each note, and
+  rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch. The arrow beside the
+  instrument's button changes instrument and sound for any piece. The places are worked out from the notes, not read from the tablature.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads
   each file back before you save it, and says which pieces are not backed up.
 - **Downloads for other programs:** a piece as MusicXML for notation programs or as MIDI for sound programs, from its "⋯" menu, with
-  the tempo and pedal you chose. The MIDI file also follows "as printed" or "with repeats". Neither has the pictures, so
+  the instrument, tempo and pedal you chose. The MIDI file also follows "as printed" or "with repeats". Neither has the pictures, so
   neither is a backup.
 - **Help:** the "?" button has a tour that shows each function with the real controls, tips for good photos, and all keys.
 - **Offline:** it works without internet after the first visit, and can be installed like an app. Reading does too, once its scanner
   is on the device.
 
-**Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano,
+**Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano or guitar,
 `V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal.
 
 Still to come: correcting misread notes, playing along with a MIDI keyboard, and more instruments.
@@ -81,7 +84,8 @@ Automatic tests run in Chrome on Linux, and pages were read there for real. Nobo
 ## For developers
 
 Part 1, the [practice view](docs/superpowers/plans/2026-12-22-practice-view.md), and part 2, the
-[scanner and the library](docs/superpowers/plans/2026-12-23-scanner-and-library.md), are built. Part 3, correcting notes, comes next.
+[scanner and the library](docs/superpowers/plans/2026-12-23-scanner-and-library.md), are built, and so is
+the [electric guitar](docs/superpowers/plans/2026-12-25-electric-guitar.md). Part 3, correcting notes, comes next.
 The [design](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md) describes all of it.
 
 | Folder | What is in it |
@@ -111,7 +115,11 @@ scanner, so that they can be read offline too. Those named `*-files.txt` are not
 Python packages and of Python itself;
 `test_build.py` fails if another package has some. "About and licences" with the credits is loaded only when it is opened.
 
-**Offline and threads:** a service worker, [sw.ts](app/src/sw.ts), keeps all files of the app on the device (about 7 MB, with PDF.js)
+**Instruments and sounds:** an instrument is a record in [instruments.ts](app/src/instruments/instruments.ts), and how its sounds are made
+is in [voicings.ts](app/src/player/voicings.ts). Sounds in a folder of `sounds/` are downloaded only by those who choose them. The service
+worker then keeps them in a cache of their own, `sheetcursor-sounds`, for all versions.
+
+**Offline and threads:** a service worker, [sw.ts](app/src/sw.ts), keeps the files of the app on the device (about 7 MB, with PDF.js)
 and adds the two headers that threads need, which GitHub Pages can't send. It starts once the app is shown and idle. A page has
 threads only if it was loaded through the worker, so the first visit reloads once, when "Add sheet music" is opened
 ([isolate.ts](app/src/offline/isolate.ts)). Without the worker all works, but online and with one thread. The scanner keeps its own files.
@@ -304,6 +312,8 @@ which is the time of the last commit in UTC, and whether the site has a newer on
   The second text covers the libraries built into it.
 - [Upright Piano KW](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html): CC0 1.0
   ([text](app/src/settings/licences/cc0-1.0.txt)). The sound of the piano, from the FreePats project, trimmed for this app.
+- [FSBS electric guitar](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html): CC0 1.0
+  ([text](app/src/settings/licences/cc0-1.0.txt)). The sounds of the electric guitar, from the FreePats project, trimmed for this app.
 - [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL): CC0 1.0
   ([text](app/src/settings/licences/cc0-1.0.txt)). The woodblock of the metronome, trimmed for this app.
 - [Für Elise](https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.ly): public domain

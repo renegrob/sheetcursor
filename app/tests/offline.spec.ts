@@ -119,6 +119,31 @@ test("after one visit the app, its example, the sounds and PDFs work offline", a
   expect(errors).toEqual([]);
 });
 
+test("a guitar's sound is kept once a piece was opened with it, offline and in the next version, until that has it no more", async ({context, page, server, next, copy}) => {
+  await visit(page, server);
+  expect(server.asked.filter(path => path.includes("sounds/guitar"))).toEqual([]);
+  await page.evaluate(() => localStorage.setItem("sheetcursor-settings", JSON.stringify({welcomed: true, pieces: {"fuer-elise": {instrument: "guitar"}}})));
+  await page.reload();
+  await page.goto(`${server.url}#piece/fuer-elise`);
+  const kept = () => page.evaluate(async () => (await (await caches.open("sheetcursor-sounds")).keys()).length);
+  await expect.poll(kept).toBe(13);
+
+  const without = await copy(next);
+  await rm(join(without, "sounds/guitar/clean/64.flac"));
+  await writeServiceWorker(without);
+  server.publish(without);
+  await page.reload();
+  await nextWaits(page);
+  await stopWorkers(page);
+  server.stop();
+  await page.reload();
+  await expect(page).toHaveTitle(NEXT);
+  await expect.poll(kept).toBe(12);
+  const heard = await page.evaluate(async () => (await fetch("sounds/guitar/clean/41.flac")).status);
+  expect(heard).toBe(200);
+  await context.close();
+});
+
 test("the first visit fetches the files side by side, though Chrome gives an installing worker only 3 at once, and none twice", async ({page, server}) => {
   server.delay = 30;
   await page.goto(server.url);

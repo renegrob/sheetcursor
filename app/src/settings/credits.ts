@@ -34,6 +34,10 @@ const media: Credit[] = [
     about: english("The sound of the piano, from the FreePats project, trimmed for this app."),
   },
   {
+    name: "FSBS electric guitar", link: "https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html", licence: "CC0 1.0", text: cc0,
+    about: english("The sounds of the electric guitar, from the FreePats project, trimmed for this app."),
+  },
+  {
     name: "Versilian Community Sample Library (VCSL)", link: "https://github.com/sgossner/VCSL", licence: "CC0 1.0", text: cc0,
     about: english("The woodblock of the metronome, trimmed for this app."),
   },

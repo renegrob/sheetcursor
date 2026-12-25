@@ -16,7 +16,29 @@ export interface Topic {
   show(p: Practice, player: Player, wait: Wait, press: (control: string) => void): Promise<void>;
 }
 
+const onKeyboard = (p: Practice) => p.instrument.view === "keyboard", onNeck = (p: Practice) => p.instrument.view === "neck";
 const has = (p: Practice, hand: "R" | "L") => p.timeline.notes.some(note => note.row === hand);
+
+/** Shows the instrument for two steps. */
+async function showNotes(p: Practice, player: Player, wait: Wait) {
+  roomForSteps(p, 2);
+  p.instrumentShown = true;
+  for (let i = 0; i < 2; i++) {
+    await wait(1.4);
+    player.forward();
+  }
+}
+
+/** Hides the instrument, and shows it again. */
+async function showRoom(p: Practice, wait: Wait, press: (control: string) => void) {
+  ready(p);
+  p.instrumentShown = true;
+  for (const shown of [false, true]) {
+    await wait(1.2);
+    press("instrument");
+    p.instrumentShown = shown;
+  }
+}
 
 /** Without a loop, and with something to see. */
 function ready(p: Practice) {
@@ -96,14 +118,15 @@ export const TOPICS: Topic[] = [
     id: "notes", target: "notes",
     title: english("Note names and keys"),
     text: english("Here you see which notes to play, and where they are on the piano. Each hand has its own colour."),
-    async show(p, player, wait) {
-      roomForSteps(p, 2);
-      p.instrumentShown = true;
-      for (let i = 0; i < 2; i++) {
-        await wait(1.4);
-        player.forward();
-      }
-    },
+    fits: onKeyboard,
+    show: showNotes,
+  },
+  {
+    id: "neck", target: "notes",
+    title: english("Note names and places"),
+    text: english("Here you see which notes to play, and where to press. The rings are other places for the same notes."),
+    fits: onNeck,
+    show: showNotes,
   },
   {
     id: "play", target: "play",
@@ -144,7 +167,7 @@ export const TOPICS: Topic[] = [
     id: "hands", target: "hands",
     title: english("Left, both, right"),
     text: english("Practise one hand alone, or both together. Only the chosen hand is shown and played."),
-    fits: p => has(p, "R") && has(p, "L"),
+    fits: p => p.instrument.hands && has(p, "R") && has(p, "L"),
     async show(p, _player, wait, press) {
       ready(p);
       p.instrumentShown = true;
@@ -193,7 +216,7 @@ export const TOPICS: Topic[] = [
     id: "pedal", target: "pedal",
     title: english("Sustain pedal"),
     text: english("With the pedal the notes ring on, as on a piano. You hear the same bar without it, then with it. The arrow sets when it changes."),
-    fits: p => has(p, "R") || has(p, "L"),  // it holds no voice
+    fits: p => p.instrument.pedal && (has(p, "R") || has(p, "L")),  // it holds no voice
     async show(p, player, wait, press) {
       roomForBars(p, 1);
       const {bars, pedal} = p.timeline;
@@ -214,16 +237,15 @@ export const TOPICS: Topic[] = [
     id: "room", target: "instrument",
     title: english("More room for the sheet"),
     text: english("Hide the names and the keyboard when you no longer need them. The sheet gets the space."),
-    fits: p => p.hasInstrument,
-    async show(p, _player, wait, press) {
-      ready(p);
-      p.instrumentShown = true;
-      for (const shown of [false, true]) {
-        await wait(1.2);
-        press("instrument");
-        p.instrumentShown = shown;
-      }
-    },
+    fits: p => p.hasInstrument && onKeyboard(p),
+    show: (p, _player, wait, press) => showRoom(p, wait, press),
+  },
+  {
+    id: "neck room", target: "instrument",
+    title: english("More room for the sheet"),
+    text: english("Hide the names and the neck when you no longer need them. The sheet gets the space. The arrow leads to other instruments and sounds."),
+    fits: p => p.hasInstrument && onNeck(p),
+    show: (p, _player, wait, press) => showRoom(p, wait, press),
   },
   {
     id: "keys", target: "settings",
@@ -245,5 +267,5 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-/** What the tour shows with the example, which has no voice. For where the example isn't open yet. */
-export const EXAMPLE_TOPICS = TOPICS.filter(topic => topic.id !== "voice");
+/** What the tour shows with the example, which is for the piano and has no voice. For where the example isn't open yet. */
+export const EXAMPLE_TOPICS = TOPICS.filter(topic => !["voice", "neck", "neck room"].includes(topic.id));

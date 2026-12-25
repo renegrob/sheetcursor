@@ -5,6 +5,10 @@ piano-*.flac
   "Upright Piano KW" from the FreePats project
   https://freepats.zenvoid.org/
 
+guitar/
+  "Electric Guitar FSBS" (clean, and direct for the crunch) from the FreePats project
+  https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+
 woodblock.flac
   A woodblock from the Versilian Community Sample Library (VCSL)
   https://github.com/sgossner/VCSL

@@ -1,5 +1,6 @@
 import {describe, expect, test} from "vitest";
 import {bar, note, page} from "../../tests/pieces.ts";
+import {INSTRUMENTS} from "../instruments/instruments.ts";
 import {TICKS, type Bar, type Note, type Row} from "../score/types.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
 import {joinPages} from "../timeline/timeline.ts";
@@ -14,7 +15,7 @@ interface Options { order?: Order; loop?: Playable["loop"]; tempo?: number; rows
 function piece(bars: Bar[], notes: Note[], {order = "printed", loop = null, tempo = 60, rows = ["R", "L", "V1"], pedal = []}: Options = {}): Playable {
   const timeline = joinPages([page(bars, notes)]);
   return {timeline, order, loop, tempo, steps: stepsOf(timeline, loop ? "printed" : order, rows),
-    pedalSpans: pedal.map(([from, to]) => [from * TICKS, to * TICKS])};
+    pedalSpans: pedal.map(([from, to]) => [from * TICKS, to * TICKS]), instrument: INSTRUMENTS.piano};
 }
 
 /** All that is planned from a step to the next one; next: its index, null at the end. */
@@ -149,4 +150,9 @@ describe("grace notes", () => {
 test("striking by hand has no pedal and leaves out the next step's grace notes", () => {
   const p = piece([bar()], [note(0, 0, 1), grace(0, 1, "D4"), note(0, 1, 3, "G4")], {pedal: [[0, 4]]});
   expect(notes(strikeStep(p, 0))).toEqual([[C4, 0, 1]]);
+});
+
+test("a guitar sounds an octave lower than written, also its grace notes, and the voice as written", () => {
+  const p = {...piece([bar()], [note(0, 0, 0, "D4", "R", {graceTo: 0}), note(0, 0, 1), note(0, 0, 1, "G4", "V1")]), instrument: INSTRUMENTS.guitar};
+  expect(strikeStep(p, 0).map(sound => sound.midi)).toEqual([D4 - 12, C4 - 12, G4]);
 });

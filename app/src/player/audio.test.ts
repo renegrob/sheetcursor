@@ -1,6 +1,9 @@
 import {describe, expect, onTestFinished, test, vi} from "vitest";
 import {userEvent} from "vitest/browser";
-import {AudioOutput, Mixer, loadSounds, type Sounds} from "./audio.ts";
+import type {SoundId} from "../instruments/instruments.ts";
+import {AudioOutput, Mixer} from "./audio.ts";
+import {Recordings, type Sounds} from "./recordings.ts";
+import {VOICINGS} from "./voicings.ts";
 
 const RATE = 44100;
 
@@ -24,22 +27,84 @@ function strength(samples: Float32Array, frequency: number) {
   return Math.hypot(re, im);
 }
 
+async function recorded(...sounds: SoundId[]) {
+  const recordings = new Recordings("/sounds/");
+  expect(await Promise.all(sounds.map(sound => recordings.load(sound)))).not.toContain(false);
+  return recordings.loaded;
+}
+
 test("without the recordings a simple tone stands in, for notes and clicks", async () => {
-  const missing = loadSounds("/not-there/");
-  await missing.loaded;
-  expect(missing).toMatchObject({piano: undefined, wood: undefined});
-  const samples = await listen(missing, mixer => { mixer.note(69, 0.5, 0.3); mixer.click(true, 1.5); });
+  const missing = new Recordings("/not-there/");
+  expect([await missing.load("upright"), await missing.loadWood(), missing.loaded]).toEqual([false, false, {}]);
+  const samples = await listen(missing.loaded, mixer => { mixer.note(69, 0.5, 0.3); mixer.click(true, 1.5); });
   expect(loudest(samples, 0, 0.5)).toBe(0);
   expect(loudest(samples, 0.5, 0.8)).toBeGreaterThan(0.05);
   expect(loudest(samples, 1.5, 1.6)).toBeGreaterThan(0.05);
 });
 
 test("a recording serves its neighbours at their own pitch", async () => {
-  const sounds = loadSounds("/sounds/");
-  await sounds.loaded;
-  expect([sounds.piano?.length, !!sounds.wood]).toEqual([26, true]);
+  const sounds = await recorded("upright");
+  expect(sounds.upright).toHaveLength(26);
   const samples = await listen(sounds, mixer => mixer.note(70, 0, 1));  // from the recording of 69
   expect(strength(samples, 466.16)).toBeGreaterThan(5 * strength(samples, 440));
+});
+
+describe("the guitar", () => {
+  const RIFF = [[40, 47, 52], [43, 50, 55], [45, 52, 57], [64], [67], [71]];
+  const riff = (sound: SoundId) => (mixer: Mixer) => {
+    mixer.use(sound);
+    RIFF.forEach((chord, i) => { for (const midi of chord) mixer.note(midi, i * 0.3, 0.3); });
+  };
+  const level = (samples: Float32Array) => 10 * Math.log10(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length);
+
+  test("is as loud as the piano, clean and crunch", async () => {
+    const sounds = await recorded("upright", "clean", "crunch"), [piano, clean, crunch] = await Promise.all((["upright", "clean", "crunch"] as const)
+      .map(async sound => level(await listen(sounds, riff(sound)))));
+    expect([clean - piano, crunch - piano].map(more => Math.round(more) || 0)).toEqual([0, 0]);
+  });
+
+  test("growls only with crunch: two notes make a third one, as low as they are apart", async () => {
+    const sounds = await recorded("clean", "crunch"), growl = async (sound: SoundId) => {
+      const samples = await listen(sounds, mixer => { mixer.use(sound); mixer.note(52, 0, 1.5); mixer.note(59, 0, 1.5); });
+      return strength(samples, 246.94 - 164.81) / strength(samples, 164.81);
+    };
+    expect(await growl("crunch")).toBeGreaterThan(5 * await growl("clean"));
+  });
+
+  test("a change of the sound ends the note before softly, and leaves the clicks", async () => {
+    const plan = (mixer: Mixer) => { mixer.note(60, 0, 1.9); mixer.click(true, 1.5); };
+    const samples = await listen(await recorded("upright"), plan, mixer => mixer.use("clean"));
+    expect(loudest(samples, 0.5, 0.52)).toBeGreaterThan(0.5 * loudest(samples, 0.45, 0.5));
+    expect(loudest(samples, 1.4, 1.5)).toBeLessThan(0.002);
+    expect(loudest(samples, 1.5, 1.6)).toBeGreaterThan(0.05);
+  });
+});
+
+describe("the recordings of a sound", () => {
+  test("have the size that the menu tells", async () => {
+    for (const [sound, {folder, size}] of Object.entries(VOICINGS).filter(([, {size}]) => size)) {
+      const list: {file: string}[] = await (await fetch(`/sounds/${folder}sounds.json`)).json();
+      const sizes = await Promise.all(list.map(async ({file}) => (await (await fetch(`/sounds/${folder}${file}`)).blob()).size));
+      expect([sound, (sizes.reduce((a, b) => a + b) / 1e6).toFixed(1)]).toEqual([sound, size!.toFixed(1)]);
+    }
+  });
+
+  test("are all there or none, asked for once, and again after a failure", async () => {
+    const real = fetch, asked: string[] = [];
+    let broken = true;
+    const spy = vi.spyOn(window, "fetch").mockImplementation((address, init) => {
+      asked.push(String(address));
+      return broken && String(address).endsWith("64.flac") ? Promise.reject(new TypeError()) : real(address, init);
+    });
+    onTestFinished(() => spy.mockRestore());
+    const recordings = new Recordings("/sounds/");
+    expect([await recordings.load("clean"), recordings.loaded]).toEqual([false, {}]);
+    broken = false;
+    expect([await recordings.load("clean"), recordings.loaded.clean?.length]).toEqual([true, 12]);
+    const count = asked.length;
+    await recordings.load("clean");
+    expect(asked).toHaveLength(count);
+  });
 });
 
 test("silence ends what sounds and what is planned", async () => {
@@ -67,10 +132,10 @@ describe("when the tempo changes, a note that rings on ends later or sooner", ()
   // a steady tone, so that only the release makes it quieter
   const steady = new AudioBuffer({length: 3 * RATE, sampleRate: RATE});
   steady.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(2 * Math.PI * 440 * i / RATE); });
-  const recorded: Sounds = {piano: [{midi: 69, buffer: steady}]};
+  const held: Sounds = {upright: [{midi: 69, buffer: steady}]};
 
   // the simple tone is quiet as soon as it ends, the recording fades out
-  test.each([["a recording", recorded, 1.3], ["a simple tone", {}, 1.05]])("%s", async (_, sounds, late) => {
+  test.each([["a recording", held, 1.3], ["a simple tone", {}, 1.05]])("%s", async (_, sounds, late) => {
     const ending = (length: number, factor: number) =>
       listen(sounds, mixer => mixer.note(69, 0, length), mixer => mixer.stretch(0.6, factor));
     const usual = await ending(1, 1), longer = await ending(1, 2), shorter = await ending(1.8, 0.25);  // to 1, 1.4 and 0.9
@@ -79,7 +144,7 @@ describe("when the tempo changes, a note that rings on ends later or sooner", ()
   });
 
   test("but not one that is over by then", async () => {
-    const samples = await listen(recorded, mixer => mixer.note(69, 0.45, 0.1), mixer => mixer.stretch(0.6, 6));
+    const samples = await listen(held, mixer => mixer.note(69, 0.45, 0.1), mixer => mixer.stretch(0.6, 6));
     expect(loudest(samples, 1.5, 2)).toBeLessThan(0.001);
   });
 });
