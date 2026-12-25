@@ -575,7 +575,8 @@ The app makes no promise about commercial use, which would need a closer look at
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet". **Built.**
 3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
 4. **Playing along** with a MIDI keyboard.
-5. **More instruments**, each as a separate project with its own design. Guitar comes first **(proposal)**.
+5. **More instruments**, each as a separate project with its own design. The [electric guitar](2026-12-25-electric-guitar-design.md)
+   comes first, and before part 3.
 
 Step 0 ends in a short findings note. Each of 1-3 gets its own plan and ends in something you can use.
 
