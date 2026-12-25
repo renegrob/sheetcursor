@@ -193,3 +193,12 @@ test("a guitar part keeps its written notes, and says what it is and that it sou
   expect([...doc.querySelectorAll("part")].map(part => [part.querySelector("transpose")?.innerHTML, part.querySelector("pitch")!.textContent]))
     .toEqual([[undefined, "G4"], ["<chromatic>0</chromatic><octave-change>-1</octave-change>", "E4"]]);
 });
+
+test("a guitar part under a clef with an 8 below is written with a plain clef, an octave above what sounds", () => {
+  const clef = {at: 0, part: 0, staff: 1, sign: "G", line: 2, octave: -1} as const;
+  const t = joinPages([page([bar(4, {clefs: [clef]}), bar(4, {clefs: [{...clef, octave: 0}]})], [note(0, 0, 4, "E2"), note(1, 0, 4, "E3")], [], [1])]);
+  const xml = (instrument = INSTRUMENTS.piano) => new DOMParser().parseFromString(musicXml({...about, instrument}, t, []), "application/xml");
+  const written = (doc: Document) => [doc.querySelectorAll("clef").length, doc.querySelector("clef-octave-change")?.textContent, [...doc.querySelectorAll("pitch > octave")].map(el => el.textContent)];
+  expect(written(xml(INSTRUMENTS.guitar))).toEqual([1, undefined, ["3", "3"]]);
+  expect(written(xml())).toEqual([2, "-1", ["2", "3"]]);
+});

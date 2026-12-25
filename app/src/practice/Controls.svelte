@@ -82,9 +82,7 @@
       <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
         onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
     {/if}
-    {#if practice.hasInstrument}
-      <InstrumentButton {practice} />
-    {/if}
+    <InstrumentButton {practice} />
   </span>
 
   {#if practice.instrumentShown && practice.instrument.hands}

@@ -423,6 +423,17 @@ describe("the instrument", () => {
     expect([p.rows, p.hands, p.pedal, p.pedalRule]).toEqual([["L"], "left", true, "bar"]);
   });
 
+  test("in a piece of single staves the guitar plays the lowest, and with the piano all are voices again", () => {
+    const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part>`;
+    const voices = {...piece(), pages: [{id: "", picture: "", layout: layout(1), xml: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}]};
+    const settings = new Settings(none), p = practice(voices, settings);
+    p.setInstrument("guitar");
+    p.voice = false;
+    expect([p.hasInstrument, p.instrumentShown, p.rows, practice(voices, settings).rows]).toEqual([true, true, ["R"], ["R"]]);
+    p.setInstrument("piano");
+    expect([p.hasInstrument, p.rows]).toEqual([false, ["V1", "V2"]]);
+  });
+
   test("the sound is remembered for each instrument", () => {
     const settings = new Settings(none), p = practice(piece([usual]), settings);
     p.setInstrument("guitar");

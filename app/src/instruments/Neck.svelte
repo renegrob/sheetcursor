@@ -1,11 +1,11 @@
 <!-- The guitar's neck as in tablature: the nut on the left, the thin string on top. A dot with the name is where to press; the other places of a
      note are rings. The parent sets --neck-height and --keyboard-width. -->
 <script lang="ts">
-  import {midi} from "../score/read.ts";
-  import type {Step} from "../timeline/steps.ts";
+    import type {Step} from "../timeline/steps.ts";
   import {language, t} from "../text/i18n.svelte.ts";
   import {fullName, noteName, type NameStyle} from "../text/names.ts";
   import {placesOf, STRINGS, type Place} from "./fingering.ts";
+  import {sounding} from "./instruments.ts";
   import {columnsOf, type Frets} from "./neck.ts";
 
   interface Props {
@@ -36,7 +36,7 @@
   })).values()].toReversed());
   const rings = $derived.by(() => {
     const pressed = new Set(dots.map(({place}) => key(place)));
-    return [...new Map(notes.flatMap(({note}) => placesOf(midi(note) - lower)).filter(place => inSight(place) && !pressed.has(key(place)))
+    return [...new Map(notes.flatMap(({note}) => placesOf(sounding(note, {lower}))).filter(place => inSight(place) && !pressed.has(key(place)))
       .map(place => [key(place), place])).values()];
   });
 </script>

@@ -33,7 +33,8 @@ function linesOf(layout: Layout) {
 
 export class Practice {
   #piece = $state.raw() as Piece;
-  #timeline = $state.raw() as Timeline;
+  #pages = $state.raw<PageScore[]>([]);
+  readonly #timeline: Timeline = $derived.by(() => joinPages(this.#pages, this.#piece.gaps?.map(gap => gap.before), !this.instrument.hands));
   #settings: Settings;
   #scores = new WeakMap<Page, PageScore>();  // so that only a new page is read when it joins
   readonly #ids: string[] = $derived.by(() => this.#piece.pages.map(page => page.id));
@@ -77,14 +78,14 @@ export class Practice {
   constructor(piece: Piece, settings: Settings) {
     this.#settings = settings;
     this.#join(piece);
-    this.voice = !this.hasInstrument;  // else the screen would be empty
 
     const saved = settings.forPiece(piece.id);
+    this.#instrument = saved.instrument ?? guess(this.#pages);  // pages that join don't change it
+    this.voice = !this.hasInstrument;  // else the screen would be empty
     const fastest = 200 * this.#unit;  // as on the slider
     this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
     this.#pedal = saved.pedal ?? true;
     const marked = this.timeline.pedal !== null;
-    this.#instrument = saved.instrument ?? guess(piece.pages.map(page => this.#scores.get(page)!));  // pages that join don't change it
     this.#sounds = saved.sounds ?? {};
     this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
   }
@@ -93,12 +94,11 @@ export class Practice {
   get timeline() { return this.#timeline; }
 
   #join(piece: Piece) {
-    const scores = piece.pages.map(page => {
+    this.#pages = piece.pages.map(page => {
       const score = this.#scores.get(page) ?? readPage(page.xml, page.layout);
       this.#scores.set(page, score);
       return score;
     });
-    this.#timeline = joinPages(scores, piece.gaps?.map(gap => gap.before));
     this.#piece = piece;
   }
 
@@ -150,7 +150,11 @@ export class Practice {
   set pedalRule(pedalRule) { this.#pedalRule = pedalRule; this.#save({pedalRule}); }
 
   get instrument(): Instrument { return INSTRUMENTS[this.#instrument]; }
-  setInstrument(instrument: InstrumentId) { this.#instrument = instrument; this.#save({instrument}); }
+  setInstrument(instrument: InstrumentId) {
+    this.#instrument = instrument;
+    if (!this.hasInstrument) this.voice = true;  // else the screen would be empty
+    this.#save({instrument});
+  }
   get soundId(): SoundId { return this.#sounds?.[this.#instrument] ?? this.instrument.sounds[0]; }
   set soundId(sound) { this.#sounds = {...this.#sounds, [this.#instrument]: sound}; this.#save({sounds: this.#sounds}); }
 

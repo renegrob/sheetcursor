@@ -1,23 +1,25 @@
 // The pages of a piece as one stretch of time: bars and notes one after the other, ties joined, pedal marks as spans, and
 // each part as a hand or a voice.
 import {midi} from "../score/read.ts";
-import {TICKS, type Bar, type Meter, type Note, type PageScore, type Row} from "../score/types.ts";
+import {TICKS, type Bar, type Clef, type Meter, type Note, type PageScore, type Row} from "../score/types.ts";
 import {playingOrder} from "./repeats.ts";
 
 /** `printed`: the bar as it is on its page. `gap`: the page after it is missing. */
 export interface TimedBar { start: number; length: number; number: number; page: number; barOnPage: number; meter: Meter; printed: Bar; gap?: true }
-export interface TimedNote extends Note { row: Row; start: number; end: number; struck: boolean }  // bar: index in the piece
+/** `bar`: index in the piece. `clefOctave`: how many octaves higher (or lower, below 0) its clef makes it than such a note looks; its own octave has that in it. */
+export interface TimedNote extends Note { row: Row; start: number; end: number; struck: boolean; clefOctave?: number }
 /** `repeated`: bar indexes in playing order. `rows`: of each page, part and staff. */
 export interface Timeline { bars: TimedBar[]; notes: TimedNote[]; pedal: [number, number][] | null; repeated: number[]; rows: Row[][][] }
 
 interface Mark { time: number; down: boolean }
 
-/** `gaps`: the indexes of the pages before which another one is missing, or how many pages there are for one at the end. */
-export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
+/** `gaps`: the indexes of the pages before which another one is missing, or how many pages there are for one at the end.
+ * `lowest`: of single staves the lowest is the instrument's, also without tablature. */
+export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = false): Timeline {
   const bars: TimedBar[] = [], notes: TimedNote[] = [], marks: Mark[] = [];
   const tied = new Map<string, TimedNote[]>();  // by row and pitch: the notes that are tied on; voices may share a pitch
   let inForce: Meter | null = null, start = 0, number = 1;
-  const rows = rowsOf(pages);
+  const rows = rowsOf(pages, lowest);
   pages.forEach((page, p) => {
     if (gaps.includes(p)) markGap();
     const first = bars.length;
@@ -30,7 +32,8 @@ export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
       bars.push({start, length, number: number++, page: p, barOnPage, meter, printed: bar});
       start += length;
     });
-    for (const note of page.notes) join(note, rows[p][note.part][note.staff - 1], first + note.bar);
+    const clefs = page.bars.flatMap(({clefs}, bar) => clefs.map(clef => ({...clef, bar}))).sort((a, b) => a.bar - b.bar || a.at - b.at);
+    for (const note of page.notes) join(note, rows[p][note.part][note.staff - 1], first + note.bar, clefOctave(clefs, note));
     for (const mark of page.pedal) marks.push({time: bars[first + mark.bar].start + mark.at, down: mark.down});
   });
   if (gaps.includes(pages.length)) markGap();
@@ -43,7 +46,7 @@ export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
   }
 
   /** A note that is tied to the one before makes that one longer. */
-  function join(note: Note, row: Row, bar: number) {
+  function join(note: Note, row: Row, bar: number, clefOctave: number) {
     const from = bars[bar].start + note.at, end = from + note.length, key = `${row} ${midi(note)}`;
     const open = tied.get(key) ?? [];
     let found = note.tieStop ? open.findIndex(n => n.end === from) : -1;
@@ -58,16 +61,20 @@ export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
       if (!note.tieStart) open.splice(found, 1);
       return;
     }
-    const timed = {...note, row, id: notes.length, bar, start: from, end, struck: true};
+    const timed = {...note, row, id: notes.length, bar, start: from, end, struck: true, ...(clefOctave && {clefOctave})};
     notes.push(timed);
     if (note.tieStart && note.graceTo === undefined) tied.set(key, [...open, timed]);
   }
 }
 
+/** Of the clef in force at a note of the page. `clefs`: in order. */
+const clefOctave = (clefs: (Clef & {bar: number})[], {part, staff, bar, at}: Note) =>
+  clefs.findLast(clef => clef.part === part && clef.staff === staff && (clef.bar < bar || clef.bar === bar && clef.at <= at))?.octave ?? 0;
+
 /** For each page and part the row of each staff, from the staves of the parts of each page. */
-function rowsOf(scores: Pick<PageScore, "parts" | "tab">[]): Row[][][] {
+function rowsOf(scores: Pick<PageScore, "parts" | "tab">[], lowest: boolean): Row[][][] {
   const pages = scores.map(page => page.parts);
-  if (scores.some(page => page.tab) && pages.flat().every(staves => staves === 1)) {  // what has tablature isn't sung
+  if ((lowest || scores.some(page => page.tab)) && pages.flat().every(staves => staves === 1)) {  // what has tablature isn't sung
     return pages.map(parts => parts.map((_, i) => [i === parts.length - 1 ? "R" : `V${i + 1}`]));
   }
   const voiceAndPiano = pages.map(parts => parts.includes(1) && parts.some(staves => staves > 1));

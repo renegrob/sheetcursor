@@ -33,8 +33,10 @@ export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
   },
 };
 
-/** What a note sounds like, as a MIDI number. The instrument may sound lower than written, a voice doesn't. */
-export const sounding = (note: TimedNote, {lower}: Pick<Instrument, "lower">) => midi(note) - (note.row.startsWith("V") ? 0 : lower);
+/** What a note sounds like, as a MIDI number. The instrument may sound lower than written, a voice doesn't.
+ * Under a clef with a small 8 below, a note has already been read as low as it sounds. */
+export const sounding = (note: TimedNote, {lower}: Pick<Instrument, "lower">) =>
+  midi(note) - (note.row.startsWith("V") ? 0 : Math.max(0, lower + 12 * Math.min(0, note.clefOctave ?? 0)));
 
 /** What the pages are most likely for: tablature tells of a guitar, unless there are staves for two hands. Nothing else proves anything. */
 export const guess = (pages: Pick<PageScore, "parts" | "tab">[]): InstrumentId =>

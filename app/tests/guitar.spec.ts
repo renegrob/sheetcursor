@@ -64,6 +64,18 @@ test("a sound is downloaded once it is chosen, and only that one", async ({page}
   expect(of("clean/")).toBe(13);
 });
 
+test("a piece of single staves without tablature can be changed to the guitar too", async ({page}) => {
+  const part = (id: string) => `<part id="${id}"><measure><note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration></note></measure></part>`;
+  await page.route("**/pieces/fuer-elise/page-1.layout.json", route => route.fulfill({json: {width: 1000, height: 1400, systems: [{top: 0.1, bottom: 0.2, bars: [0.1, 0.9]}]}}));
+  await page.route("**/pieces/fuer-elise/page-1.musicxml", route => route.fulfill({body: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}));
+  await openExample(page);
+  await expect(page.locator(".keys")).toHaveCount(0);
+  await button(page, "Piano").click();
+  await choice(page, "Electric guitar").click();
+  await expect(page.locator(".neck .dot")).toHaveAttribute("data-place", "0 0");
+  await expect(page.getByRole("group", {name: "Voice"})).toBeVisible();
+});
+
 test("a sound that can't be loaded is said, and simple tones stand in until it can", async ({page}) => {
   const status = page.getByRole("status").filter({hasText: "guitar sound couldn't be loaded"});
   await page.route("**/sounds/guitar/clean/64.flac", route => route.abort());

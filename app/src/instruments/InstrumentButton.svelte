@@ -30,7 +30,7 @@
 </script>
 
 <SplitButton on={practice.instrumentShown} label={t(instrument.name)} title={t(instrument.toggle)} tour="instrument" menu={id}
-  menuLabel={t("Instrument and sound")} onclick={() => practice.instrumentShown = !practice.instrumentShown}>
+  menuLabel={t("Instrument and sound")} onclick={practice.hasInstrument ? () => practice.instrumentShown = !practice.instrumentShown : undefined}>
   <Icon name={instrument.icon} /><span class="word">{t(instrument.row)}</span>
 </SplitButton>
 

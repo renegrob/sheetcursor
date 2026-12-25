@@ -41,8 +41,14 @@ ${written.join("\n")}
 `;
 }
 
+/** With plain clefs, and the notes as they look under them: how far it sounds lower is said for the whole part. */
+const asWritten = (t: Timeline): Timeline => ({...t,
+  notes: t.notes.map(note => ({...note, octave: note.octave - Math.min(0, note.clefOctave ?? 0)})),
+  bars: t.bars.map(bar => ({...bar, printed: {...bar.printed, clefs: bar.printed.clefs.map(clef => ({...clef, octave: Math.max(0, clef.octave)}))}}))});
+
 /** `lower`: how many semitones lower than written it sounds. */
-function partOf(t: Timeline, rows: Row[], tempo: string, pedal: [number, number][], lower: number): string {
+function partOf(piece: Timeline, rows: Row[], tempo: string, pedal: [number, number][], lower: number): string {
+  const t = lower ? asWritten(piece) : piece;
   const chords = rows.map(row => chordsOf(t, row)), clefs = rows.map((row, i) => clefsOf(t, row, rows.length > 1 ? i + 1 : 0));
   const times = timesOf(t.bars);
   let key: number | null = null;

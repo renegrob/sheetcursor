@@ -44,7 +44,8 @@ as on the pedal button, opens a menu:
 
 ## Written and sounding notes
 
-Guitar music is written an octave higher than it sounds. With the guitar, the app plays all notes of its staves an octave lower and
+Guitar music is written an octave higher than it sounds. (Under a treble clef with a small 8 below, notes are read as low as they sound, and named so.
+The app doesn't lower those again.) With the guitar, the app plays all notes of its staves an octave lower and
 finds the places on the neck for the pitch that sounds. The note names stay as written, so that they match the sheet **(call)**. The
 voice is not moved.
 

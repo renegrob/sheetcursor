@@ -51,9 +51,10 @@
   });
   const coveredNotes = $derived(practice.timeline.notes.filter(note => covered.has(practice.piece.pages[practice.timeline.bars[note.bar].page].id)));
   const notes = $derived(phone.current ? practice.lineNotes : coveredNotes);  // whose octaves the keyboard shows
+  const places = $derived(practice.instrument.view === "neck" ? placesFor(practice.timeline.notes, practice.instrument.lower) : null);  // once for the whole piece
   const neck = $derived.by(() => {
-    if (practice.instrument.view !== "neck") return null;
-    const {lower} = practice.instrument, places = placesFor(practice.timeline.notes, lower);
+    if (!places) return null;
+    const {lower} = practice.instrument;
     return {places, lower, frets: fretsShown(notes.flatMap(note => places.get(note.id) ?? []), phone.current)};
   });
   const whiteKeys = $derived(keysFor(notes).filter(key => !key.black).length);

@@ -738,12 +738,13 @@ test("names stand on lit keys only where they fit", async ({page}) => {
   expect([...seen].sort()).toEqual([false, true]);
 });
 
-test("a piece with only voices has no switch for the piano", async ({page}) => {
+test("a piece with only voices has nothing of the piano to switch, only the choice of the instrument", async ({page}) => {
   const part = (id: string) => `<part id="${id}"><measure><note><!--imgpos: 300, 200--><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration></note></measure></part>`;
   await page.route(`${FILES}/page-1.musicxml`, route => route.fulfill({body: `<score-partwise>${part("P1")}${part("P2")}</score-partwise>`}));
   await open(page, [390, 844]);
   await expect(page.getByRole("button", {name: "Voice", exact: true})).toBeVisible();
-  for (const gone of [page.getByRole("button", {name: "Piano", exact: true}), page.getByRole("group", {name: "Hands"}), page.locator(".keys")]) await expect(gone).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Piano", exact: true})).toHaveAttribute("aria-haspopup", "menu");
+  for (const gone of [page.getByRole("button", {pressed: true, name: "Piano"}), page.getByRole("group", {name: "Hands"}), page.locator(".keys")]) await expect(gone).toHaveCount(0);
   await page.keyboard.press("k");
   await expect(page.locator(".keys")).toHaveCount(0);
 });

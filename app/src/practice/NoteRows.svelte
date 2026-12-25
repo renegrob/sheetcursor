@@ -1,7 +1,7 @@
 <!-- The names of the notes of a step: a row for each voice, and for each hand or the instrument. -->
 <script lang="ts">
   import {placesOf} from "../instruments/fingering.ts";
-  import {INSTRUMENTS, type Instrument} from "../instruments/instruments.ts";
+  import {INSTRUMENTS, sounding, type Instrument} from "../instruments/instruments.ts";
   import {midi} from "../score/read.ts";
   import type {Row} from "../score/types.ts";
   import type {Step} from "../timeline/steps.ts";
@@ -24,7 +24,7 @@
     return voices.length > 1 ? t("Voice {number}", {number: row.slice(1)}) : t("Voice");
   }
 
-  const missing = (note: TimedNote) => instrument.view === "neck" && !note.row.startsWith("V") && !placesOf(midi(note) - instrument.lower).length;
+  const missing = (note: TimedNote) => instrument.view === "neck" && !note.row.startsWith("V") && !placesOf(sounding(note, instrument)).length;
   const upwards = (notes: TimedNote[]) => notes.toSorted((a, b) => midi(a) - midi(b));
 
   function notesOf(row: Row) {

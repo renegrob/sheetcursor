@@ -1,4 +1,4 @@
-<!-- A switch with an arrow that opens a menu: one button to the eye. -->
+<!-- A switch with an arrow that opens a menu: one button to the eye. With nothing to switch, all of it opens the menu. -->
 <script lang="ts">
   import type {Snippet} from "svelte";
   import Icon from "./practice/Icon.svelte";
@@ -10,14 +10,18 @@
     tour: string;  // its data-tour name
     menu: string;  // the id of the Menu
     menuLabel: string;
-    onclick: () => void;
+    onclick?: () => void;
     children: Snippet;
   }
   const {on, label, title, tour, menu, menuLabel, onclick, children}: Props = $props();
 </script>
 
 <span class={["split", on && "on"]} data-tour={tour}>
-  <button aria-label={label} aria-pressed={on} {title} {onclick}>{@render children()}</button>
+  {#if onclick}
+    <button aria-label={label} aria-pressed={on} {title} {onclick}>{@render children()}</button>
+  {:else}
+    <button aria-label={label} title={menuLabel} aria-haspopup="menu" popovertarget={menu}>{@render children()}</button>
+  {/if}
   <button class="arrow" aria-label={menuLabel} title={menuLabel} aria-haspopup="menu" popovertarget={menu}><Icon name="more" /></button>
 </span>
 
