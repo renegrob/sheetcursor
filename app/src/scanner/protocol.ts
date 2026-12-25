@@ -14,6 +14,7 @@ export interface RawScan {
   timePrinted: boolean[];  // for each part: its first bar has a printed time signature, else homr guessed one
   /** `staff` counts all staves of the page from the top, from 0. `height` is in half staff spaces above the staff's lowest line. */
   heads: {x: number; y: number; staff: number; height: number}[];
+  far?: RawScan["heads"];  // those with more than four ledger lines, which homr leaves out; older scans don't have them
   /** As printed, in no order. A line can be there once for each staff, and homr can miss one or take something else for one. */
   barLines: {x: number; top: number; bottom: number; system: number}[];
   sure: Sure | null;  // null if homr's symbols could not be assigned to the notes

@@ -5,11 +5,13 @@ export type Row = "R" | "L" | `V${number}`;  // V1 is the first voice
 
 export interface Note {
   id: number;
+  source: number;  // which <note> of the scan it is, from 0. It stays when the app reads the scan better
   bar: number;
   at: number;  // from the start of the bar
   length: number;
   part: number;  // index in PageScore.parts
   staff: number;  // within the part, from 1
+  voice: number;  // each has its own time; the staves of a part can use the same numbers
   step: "C" | "D" | "E" | "F" | "G" | "A" | "B";
   alter: number;
   octave: number;
@@ -18,6 +20,10 @@ export interface Note {
   // Only on grace notes: `at` of the note it leads to. At the end of a bar, both are the bar's length, the next one's start.
   graceTo?: number;
   x: number | null;
+  // What the user has set: the hand that plays it, whatever its staff, and the string of the neck, 0 is the thickest.
+  hand?: "R" | "L";
+  string?: number;
+  unsure?: true;  // it is often read wrong where it stands
 }
 
 /** `guessed`: it isn't printed, homr took it from the lengths of the bars. */
@@ -27,14 +33,16 @@ export interface Meter { beats: number; beatType: number; guessed?: true }
 export interface Clef { at: number; part: number; staff: number; sign: "G" | "F" | "C"; line: number; octave: number }
 
 export interface Bar {
+  source: number;  // which <measure> of its part in the scan it is, from 0
   length: number;  // 0 where nothing is written: joinPages() takes the time signature in force
-  ends: number[];  // when each staff ends, of those that have something in it
+  ends: {part: number; staff: number; voice: number; end: number}[];  // of the voices that have something in it
   meter: Meter | null;  // only where it is printed or guessed
   repeatStart: boolean;
   repeatEnd: number;  // times to play, 0 = no repeat
   endings: number[];
   key: number | null;  // sharps, or flats below 0; only where it is printed
   clefs: Clef[];  // only where they are printed
+  right?: true;  // the user says so, whatever its length
 }
 
 /** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. `tab`: there was tablature, which is left out. */
@@ -47,6 +55,7 @@ export interface Layout {
   systems: {top: number; bottom: number; bars: number[]}[];
   steps?: Record<number, number>[];  // for each bar: where the notes that start at a time stand, if known better than from the XML
   tab?: true;  // the picture has tablature that isn't in the XML
+  far?: {bar: number; at: number; part: number; staff: number; low: boolean}[];  // steps with a head that has more than five ledger lines, below or above the staff
 }
 
 export class ScoreError extends Error {

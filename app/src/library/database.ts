@@ -5,7 +5,7 @@ import {StorageError, type DraftRecord, type PageRecord, type PictureRecord, typ
 interface Records { pieces: PieceRecord; pages: PageRecord; pictures: PictureRecord; drafts: DraftRecord; marks: {id: string} }
 type StoreName = keyof Records;
 
-const VERSION = 1;  // raise it with each change of the stores, and add a step to upgrade()
+const VERSION = 2;  // raise it with each change of the stores, and add a step to upgrade(). 2: pages with edits, which an older app would mix up
 const KEYS: Record<StoreName, string> = {pieces: "id", pages: "id", pictures: "page", drafts: "id", marks: "id"};
 const STORES = Object.keys(KEYS) as StoreName[];
 

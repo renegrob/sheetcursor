@@ -2,7 +2,7 @@
 import type {Page} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 import {addPieces, expect, openExample, test, useVoicePage} from "./app.ts";
-import {rawScan, standIn} from "./reading.ts";
+import {doubtfulScan, rawScan, standIn, storeScan} from "./reading.ts";
 
 // with Chrome's own made-up camera
 test.use({contextOptions: {reducedMotion: "reduce"},
@@ -157,11 +157,11 @@ const faults = (page: Page) => page.evaluate(() => {
   const name = (el: Element) => `${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent.trim()}`.slice(0, 60);
   const seen = (el: Element) => el.checkVisibility({visibilityProperty: true}) && el.getClientRects().length > 0;
   const sheet = document.querySelector(".scroller"), dialog = document.querySelector("dialog[open]");  // the library scrolls, a dialog too
-  const all = [...(dialog ?? document.body).querySelectorAll("*")].filter(el => seen(el) && !el.closest(".scroller > *, .only-heard, svg"));
+  const all = [...(dialog ?? document.body).querySelectorAll("*")].filter(el => seen(el) && !el.closest(".scroller > *, .side-scroll > *, .only-heard, svg"));
   for (const el of all) {
     const box = el.getBoundingClientRect();
     if (box.left < -0.5 || box.right > innerWidth + 0.5) faults.push(`wider than the window: ${name(el)}`);
-    if (sheet && !dialog && (box.top < -0.5 || box.bottom > innerHeight + 0.5)) faults.push(`below the window: ${name(el)}`);
+    if (sheet && !dialog && !el.closest("[role=menu] > *") && (box.top < -0.5 || box.bottom > innerHeight + 0.5)) faults.push(`below the window: ${name(el)}`);  // a menu scrolls
   }
   for (const button of all.filter(el => el.matches("button"))) {
     const box = button.getBoundingClientRect(), text = document.createRange();
@@ -229,6 +229,34 @@ for (const [width, height, touch] of [[1440, 900, false], [1024, 768, true], [76
         await page.locator("[data-tour=instrument] .arrow").click();
         await expect(page.locator("[role=menu]:popover-open small").first()).toBeVisible();
         expect(await faults(page)).toEqual([]);
+      });
+
+      test(`the places to check fit, and leave the last line free: ${language}`, async ({page}) => {
+        await open(page, [width, height], {language});
+        await page.goto("./");
+        await addPieces(page, {title: LONG, pages: [false]});
+        await storeScan(page, `${LONG} 1`, await doubtfulScan());
+        await page.locator(".piece a", {hasText: LONG}).click();
+        await expect(page.locator(".band")).toBeVisible();
+        await page.keyboard.press("e");
+        await page.locator(".doubts").click();
+        await expect(page.locator(".right")).toBeVisible();
+        expect(await faults(page)).toEqual([]);
+        expect((await page.locator("h1").boundingBox())!.width).toBeGreaterThan(70);
+        if (width === 390) {
+          for (const [width, height] of [[360, 740], [320, 568]]) {
+            await page.setViewportSize({width, height});
+            expect([width, await faults(page)]).toEqual([width, []]);
+          }
+          await page.setViewportSize({width, height});
+        }
+        for (const button of [".doubts", ".right"]) expect((await page.locator(button).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await page.locator(".scroller").evaluate(sheet => sheet.scrollTo(0, sheet.scrollHeight));
+        const free = await page.evaluate(() => {
+          const box = (name: string) => document.querySelector(name)!.getBoundingClientRect(), button = box(".doubts");
+          return box(".scroller .view").bottom <= button.top || button.bottom <= box(".scroller").top;
+        });
+        expect(free).toBe(true);
       });
 
       test(`the library with its menus and windows fits: ${language}`, async ({page}) => {
@@ -316,8 +344,8 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
     test(`the tour's card leaves free what it marks, ${width} x ${height}: ${language}`, async ({page}) => {
       await open(page, [width, height], {language});
       await startTour(page);
-      for (let number = 1; number <= 11; number++) {
-        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 11$`));
+      for (let number = 1; number <= 12; number++) {
+        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 12$`));
         for (let look = 0; look < 3; look++) {
           await page.waitForTimeout(150);  // the demonstration goes on meanwhile
           expect([number, await cardFaults(page), await faults(page)]).toEqual([number, [], []]);
@@ -343,10 +371,10 @@ test("on a phone the card stays put while the band moves along its line", async 
   expect(places).toEqual({cards: 1, bands: 4});
 });
 
-/** The lines the controls stand on, as names from left to right. */
+/** The lines the controls, or the bar for correcting, stand on, as names from left to right. */
 const linesOfControls = (page: Page) => page.evaluate(() => {
   const lines: {middle: number; names: string[]}[] = [];
-  for (const el of document.querySelectorAll(".controls :is(button, input, select)")) {
+  for (const el of document.querySelectorAll(":is(.controls, .editbar) :is(button, input, select)")) {
     if (!el.checkVisibility()) continue;
     const box = el.getBoundingClientRect(), middle = (box.top + box.bottom) / 2;
     const line = lines.find(line => Math.abs(line.middle - middle) < 10) ?? lines[lines.push({middle, names: []}) - 1];
@@ -378,6 +406,38 @@ for (const voice of [false, true]) {
       }
     });
   }
+}
+
+for (const language of LANGUAGES) {
+  test(`the bar for correcting takes no more lines than the controls with a loop, and the current line stays in view: ${language}`, async ({page}) => {
+    for (const [width, height, most] of [[1600, 900, 1], [1440, 900, 1], [1100, 800, 2], [768, 1024, 2], [680, 900, 3], [390, 844, 4], [320, 568, 4], [844, 390, 2], [667, 375, 3]]) {
+      await open(page, [width, height], {language});
+      for (let i = 0; i < 70; i++) await page.keyboard.press("ArrowRight");  // the texts are the longest
+      const seen = () => page.evaluate(() => {
+        const band = document.querySelector(".band")!.getBoundingClientRect(), sheet = document.querySelector(".scroller")!.getBoundingClientRect();
+        return band.top >= sheet.top - 1 && band.bottom <= sheet.bottom + 1;
+      });
+      const before = await seen();
+      await page.keyboard.press("e");
+      await expect(page.locator(".editbar")).toBeVisible();
+      for (const instrument of ["piano", "guitar"]) {
+        const lines = await linesOfControls(page);
+        expect([width, instrument, await faults(page), lines.length <= most, lines]).toEqual([width, instrument, [], true, lines]);
+        if (before && height > 500) expect([width, instrument, await seen()]).toEqual([width, instrument, true]);
+        for (const menu of await page.locator(".editbar [aria-haspopup]:not([disabled])").all()) {
+          await menu.click();
+          await expect(page.locator("[role=menu]:popover-open")).toHaveCount(1);
+          expect([width, instrument, await faults(page)]).toEqual([width, instrument, []]);
+          await page.keyboard.press("Escape");
+        }
+        if (instrument === "guitar") break;
+        await page.keyboard.press("Escape");
+        await page.locator("[data-tour=instrument] .arrow").click();
+        await page.locator("[role=menuitemradio]").nth(1).click();
+        await page.keyboard.press("e");
+      }
+    }
+  });
 }
 
 /** The lines of the sheet that can be seen, which one has the band, and how they stand there. Every page has the same `systems`. */

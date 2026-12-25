@@ -74,6 +74,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("while correcting, repeats are played too, and once paused the steps go along the page", async () => {
+  const {p, out, player: playing} = player(practice(usual, {...usual, repeat: true}, usual));
+  p.order = "repeats";
+  p.correcting = true;
+  expect(p.steps.length).toBe(9);
+  await playing.play();
+  await wait(13);
+  expect([out.times, p.step!.bar, p.step!.pass]).toEqual([[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13], 1, 1]);
+  playing.pause();
+  expect([p.steps.length, p.step!.bar, p.step!.pass]).toEqual([9, 1, 0]);
+});
+
 test("200 steps don't drift, although each timer comes 20 ms late", async () => {
   const onTime = setTimeout;
   vi.stubGlobal("setTimeout", (f: () => void, ms: number) => onTime(f, ms + 20));

@@ -3,6 +3,7 @@ import {readPage} from "../score/read.ts";
 import {pageOf} from "./layout.ts";
 import type {RawScan} from "./protocol.ts";
 import {doubts} from "./quality.ts";
+import {withoutTab} from "./tab.ts";
 
 const UNIT = 10;
 interface Line { clef: string; notes: string[]; key?: number; y: number }  // y: the lowest staff line
@@ -44,6 +45,9 @@ test("tab staves between the lines are left out, and each staff that is left is 
   }
   expect(page.bars.map(({key}) => key)).toEqual([null, null, 1, null, null, null, 0, null]);  // the tab's key was homr's last word
   expect(doubts(raw)).toBeNull();
+  // the four notes and the two of the tab before them keep their numbers
+  expect([0, 8, 16, 24].map(i => page.notes[i].source)).toEqual([0, 10, 18, 28]);
+  expect(page.bars.map(({source}) => source)).toEqual([0, 1, 4, 5, 6, 7, 10, 11]);
 });
 
 test("a page with real notes in a C clef, or with a staff that nothing tells the place of, stays as it is", () => {
@@ -64,4 +68,9 @@ test("a repeat sign that homr saw only on the tab counts for the line above it, 
   };
   expect(repeats(["B", "-"])).toEqual([[true, 0], [false, 2], [false, 0], [false, 0]]);
   expect(repeats(["B", "-", "-"])).toEqual([[true, 0], [false, 0], [false, 0], [false, 0]]);
+});
+
+test("far heads go along with their staff, and those of the tab go", () => {
+  const raw = scan([music(100), tab(200), music(400)], [2, 1]), far = [0, 1, 2].map(staff => ({x: 100, y: 0, staff, height: 19}));
+  expect(withoutTab({...raw, far}).far!.map(({staff}) => staff)).toEqual([0, 1]);
 });

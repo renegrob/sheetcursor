@@ -11,7 +11,7 @@ export function placesFor(notes: TimedNote[], lower: number): Map<number, Place 
   let sounding: TimedNote[] = [];
   return fingering([...starts].sort(([a], [b]) => a - b).map(([start, struck]) => {
     sounding = [...sounding.filter(note => note.end > start), ...struck];
-    return sounding.map(note => ({id: note.id, midi: soundOf(note, {lower})}));
+    return sounding.map(note => ({id: note.id, midi: soundOf(note, {lower}), string: note.string}));
   }));
 }
 
@@ -22,6 +22,9 @@ export function fretsShown(places: Place[], phone: boolean): Frets {
   const lowest = Math.min(...frets, FRETS), from = lowest <= 1 || !frets.length ? 0 : Math.min(lowest, FRETS - 4);
   return {from, to: Math.max(highest, from ? from + 4 : 5)};
 }
+
+/** For correcting: any of them may be the right one. */
+export const ALL: Frets = {from: 0, to: FRETS};
 
 /** How many columns the frets take, with one for the open strings. */
 export const columnsOf = ({from, to}: Frets) => to - from + 1;

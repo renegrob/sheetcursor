@@ -14,7 +14,6 @@ const PATIENCE = 1000;  // milliseconds to wait for the sound
 export class Player {
   #p: Practice;
   #out: Output;
-  #playing = $state(false);
   #silent = $state(false);
   #missing = $state(false);
   #wanted = false;  // whether the sound was asked for already
@@ -49,7 +48,7 @@ export class Player {
     document.addEventListener("visibilitychange", this.#pauseHidden);
   }
 
-  get playing() { return this.#playing; }
+  get playing() { return this.#p.playing; }
   /** Playing without sound, because the browser doesn't give any. */
   get silent() { return this.#silent; }
 
@@ -71,10 +70,10 @@ export class Player {
   get waiting() { return this.gap !== undefined; }
 
   async play() {
-    if (this.#playing || !this.#start()) return;
+    if (this.playing || !this.#start()) return;
     if (this.#missing) void this.load();  // once more
     const run = ++this.#run;
-    this.#playing = true;
+    this.#p.playing = true;
     this.#letSleep = stayAwake();
     this.#ended = busy();
     const heard = await this.#answer(() => { if (run === this.#run) this.#silent = false; });
@@ -86,9 +85,9 @@ export class Player {
   }
 
   pause() {
-    if (!this.#playing) return;
+    if (!this.playing) return;
     this.#run++;
-    this.#playing = this.#silent = false;
+    this.#p.playing = this.#silent = false;
     this.#here = undefined;
     clearTimeout(this.#timer);
     this.#out.silence();
@@ -107,7 +106,7 @@ export class Player {
 
   /** Sounds the current step once. */
   async strike() {
-    if (this.#playing || !this.#p.step) return;
+    if (this.playing || !this.#p.step) return;
     const run = ++this.#run;
     const heard = await this.#answer();
     if (run !== this.#run) return;

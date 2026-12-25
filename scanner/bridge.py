@@ -141,7 +141,7 @@ def recognise(path):
     A picture without staves has no systems."""
     from homr import main
     from homr.music_xml_generator import XmlGeneratorArguments
-    found, certainty = {}, Certainty()
+    found, certainty, aside = {}, Certainty(), []
     Certainty.of_page = certainty
 
     def capturing(parse_staffs):
@@ -150,16 +150,24 @@ def recognise(path):
             found["systems"] = [_system(row, page_to_input_image) for row in staffs]
             found["heads"] = _heads(staffs, page_to_input_image)
             found["barLines"] = _bar_lines(staffs, page_to_input_image)
+            found["far"] = _far(staffs, aside, page_to_input_image)
             parts = parse_staffs(debug, staffs, image, config, selected_staff, page_to_input_image)
             found["timePrinted"] = [_time_printed(symbols) for symbols in parts]
             return parts
         return capture
+
+    def setting_aside(add_notes):
+        """homr leaves out the heads with more than four ledger lines."""
+        def added(staffs, heads, *rest):
+            aside.extend(head.notehead for head in heads if head.stem is not None and not any(staff.is_on_staff_zone(head.notehead) for staff in staffs))
+            return add_notes(staffs, heads, *rest)
+        return added
     try:
-        with _replaced(main, "parse_staffs", capturing), certainty.followed():
+        with _replaced(main, "add_notes_to_staffs", setting_aside), _replaced(main, "parse_staffs", capturing), certainty.followed():
             path = main.process_image(path, main.ProcessingConfig(False, False, False, False, -1, False, False, False, False),
                                       XmlGeneratorArguments(False, None, None))
     except main.NoStaffDetectedError:
-        return json.dumps(dict(xml="", systems=[], heads=[], barLines=[], timePrinted=[], sure=None))
+        return json.dumps(dict(xml="", systems=[], heads=[], far=[], barLines=[], timePrinted=[], sure=None))
     with open(path, encoding="utf-8") as file:
         xml = file.read()
     return json.dumps(dict(found, xml=xml, sure=certainty.result(xml)))
@@ -196,6 +204,26 @@ def _heads(staffs, to_picture):
             heads.append(dict(x=place[0], y=place[1], staff=int(above + lower), height=round(float(height), 1)))
         above += len(staff.grid[0].y) // LINES
     return heads
+
+FARTHEST = 9.5  # staff spaces from a staff to a head: C8 in the treble clef
+
+def _far(staffs, heads, to_picture):
+    """As _heads(), for those that homr left out."""
+    staves = [(staff, i) for row in staffs for staff in row.staffs for i in range(len(staff.grid[0].y) // LINES)]
+    far = []
+    for head in heads:
+        (x, y), found = head.center, []
+        for number, (staff, i) in enumerate(staves):
+            if staff.min_x <= x <= staff.max_x:
+                top, *_, bottom = _lines_at(staff, x)[LINES * i:LINES * (i + 1)]
+                space = (bottom - top) / (LINES - 1)
+                found.append((max(top - y, y - bottom) / space, number, 2 * (bottom - y) / space, space))
+        if not found: continue
+        away, number, height, space = min(found)
+        if away > FARTHEST or not all(0.5 * space <= side <= 2 * space for side in head.size): continue
+        place = _place(to_picture, x, y)
+        far.append(dict(x=place[0], y=place[1], staff=number, height=round(float(height), 1)))
+    return far
 
 def _bar_lines(staffs, to_picture):
     import cv2

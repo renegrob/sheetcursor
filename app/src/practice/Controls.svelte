@@ -7,9 +7,9 @@
   import {tempoUnit} from "../timeline/beats.ts";
   import InstrumentButton from "../instruments/InstrumentButton.svelte";
   import Icon from "./Icon.svelte";
+  import NoteSign from "./NoteSign.svelte";
   import PedalButton from "./PedalButton.svelte";
   import type {Hands, Practice} from "./practice.svelte.ts";
-  import TempoNote from "./TempoNote.svelte";
 
   const {practice, player}: {practice: Practice; player: Player} = $props();
 
@@ -60,7 +60,7 @@
     <button class="switch" data-tour="tempo metronome" aria-label={t("Metronome")} aria-pressed={practice.metronome} title={t("Metronome on or off (T)")}
       onclick={() => practice.metronome = !practice.metronome}><Icon name="metronome" /></button>
     <label class="group" data-tour="tempo" title={tempoText}>
-      <span class="tempo" aria-hidden="true"><TempoNote note={unit.note} /> = {tempo}</span>
+      <span class="tempo" aria-hidden="true"><NoteSign value={unit.note === "half" ? 2 : 4} dotted={unit.note === "dotted-quarter"} /> = {tempo}</span>
       <input type="range" aria-label={t("Tempo")} aria-valuetext={tempoText} min="30" max="200" value={tempo}
         oninput={event => practice.tempo = Number(event.currentTarget.value) * quarters}>
     </label>

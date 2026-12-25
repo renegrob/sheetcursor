@@ -1,7 +1,8 @@
 // Where to press each note on a guitar's neck, so that the hand moves as little as possible over the whole piece.
-// It is a suggestion from the notes alone, not the printed tablature.
+// It is a suggestion from the notes alone, not the printed tablature. Only the user can set the string of a note.
 export interface Place { string: number; fret: number }  // string 0 is the thickest, fret 0 the open string
-export interface Pressed { id: number; midi: number }  // midi: what sounds, not what is written
+/** `midi`: what sounds, not what is written. `string`: the one that the user has set. */
+export interface Pressed { id: number; midi: number; string?: number }
 
 export const STRINGS = [40, 45, 50, 55, 59, 64], FRETS = 22;
 const REACH = 3;  // frets between the lowest and the highest finger
@@ -12,6 +13,8 @@ const KEPT = 40;  // how many ways to play are followed at once
 export const placesOf = (midi: number): Place[] =>
   STRINGS.map((open, string) => ({string, fret: midi - open})).filter(({fret}) => fret >= 0 && fret <= FRETS).toReversed();
 
+type Tone = Omit<Pressed, "id">;
+
 /** Places for the notes of a chord, by their pitch, with the pressed frets from `low` to `high`; low is Infinity if none is pressed. */
 interface Way { places: Map<number, Place>; strings: number; low: number; high: number; cost: number }
 
@@ -21,8 +24,8 @@ interface State { cost: number; hand: number; held: Map<number, Place>; way: Way
 /** `moments`: all notes that sound at each time when one starts, held ones too. For each id its place, or null where there is none for it. */
 export function fingering(moments: Pressed[][]): Map<number, Place | null> {
   const known = new Map<string, Way[]>(), started = new Set<number>();
-  const waysOf = (chord: number[]) => {
-    const key = chord.join();
+  const waysOf = (chord: Tone[]) => {
+    const key = chord.map(({midi, string}) => `${midi} ${string}`).join();
     if (!known.has(key)) known.set(key, allWays(chord));
     return known.get(key)!;
   };
@@ -30,7 +33,8 @@ export function fingering(moments: Pressed[][]): Map<number, Place | null> {
   let states: State[] = [{cost: 0, hand: 1, held: new Map(), way: null, before: null}];
   const ends = moments.map(moment => {
     const sounding = new Set(moment.filter(({id}) => started.has(id)).map(({midi}) => midi));
-    const struck = [...new Set(moment.map(({midi}) => midi))].filter(midi => !sounding.has(midi)).sort((a, b) => a - b);
+    const struck = [...Map.groupBy(moment, ({midi}) => midi)].filter(([midi]) => !sounding.has(midi)).sort(([a], [b]) => a - b)
+      .map(([midi, notes]): Tone => ({midi, string: notes.find(({string}) => string !== undefined)?.string}));
     for (const {id} of moment) started.add(id);
     states = states.map(state => ({...state, held: new Map([...state.held].filter(([midi]) => sounding.has(midi))), way: null, before: state}));
     states = follow(states, waysOf(struck)) ?? follow(states, waysOf(mostOf(struck, chord => follow(states, waysOf(chord)) !== null)))!;
@@ -47,11 +51,11 @@ export function fingering(moments: Pressed[][]): Map<number, Place | null> {
 }
 
 /** As many notes as can be played, from the lowest and the highest inwards. */
-function mostOf(chord: number[], playable: (chord: number[]) => boolean): number[] {
+function mostOf(chord: Tone[], playable: (chord: Tone[]) => boolean): Tone[] {
   const outerFirst = chord.map((_, i) => i % 2 ? chord[chord.length - (i + 1) / 2] : chord[i / 2]);
-  let most: number[] = [];
-  for (const midi of outerFirst) {
-    const more = [...most, midi].sort((a, b) => a - b);
+  let most: Tone[] = [];
+  for (const tone of outerFirst) {
+    const more = [...most, tone].sort((a, b) => a.midi - b.midi);
     if (playable(more)) most = more;
   }
   return most;
@@ -68,7 +72,7 @@ function follow(states: State[], ways: Way[]): State[] | null {
     ways.forEach((way, i) => {
       if (way.strings & strings) return;
       const lowest = Math.min(low, way.low), highest = Math.max(high, way.high);
-      if (highest - lowest > REACH) return;
+      if (highest - lowest > Math.max(REACH, high - low, way.high - way.low)) return;  // on strings that the user has set, one can be out of reach
       const hand = lowest === Infinity ? state.hand : Math.max(1, Math.min(Math.max(state.hand, highest - REACH), lowest));
       const cost = state.cost + way.cost + MOVE * Math.abs(hand - state.hand);
       if (!(found[i]?.cost <= cost)) found[i] = {cost, hand, held: state.held, way, before: state.before};
@@ -78,14 +82,14 @@ function follow(states: State[], ways: Way[]): State[] | null {
   return all.length ? all.map(state => ({...state, held: new Map([...state.held, ...state.way!.places])})) : null;
 }
 
-/** All ways to play a chord, each note on a string of its own and in reach of one hand. */
-function allWays(chord: number[]): Way[] {
+/** All ways to play a chord, each note on a string of its own and in reach of one hand, if the user hasn't set their strings. */
+function allWays(chord: Tone[]): Way[] {
   let ways: Way[] = [{places: new Map(), strings: 0, low: Infinity, high: -Infinity, cost: 0}];
-  for (const midi of chord) {
-    const places = placesOf(midi);
+  for (const {midi, string: set} of chord) {
+    const all = placesOf(midi), known = all.filter(({string}) => string === set), places = known.length ? known : all;
     ways = ways.flatMap(way => places.flatMap((place): Way[] => {
       const {string, fret} = place, low = fret ? Math.min(way.low, fret) : way.low, high = Math.max(way.high, fret || -Infinity);
-      if (way.strings & 1 << string || high - low > REACH) return [];
+      if (way.strings & 1 << string || (high - low > Math.max(REACH, way.high - way.low) && !known.length)) return [];
       return [{places: new Map(way.places).set(midi, place), strings: way.strings | 1 << string, low, high, cost: way.cost + FRET * fret}];
     }));
   }

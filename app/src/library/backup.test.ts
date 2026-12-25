@@ -31,7 +31,9 @@ async function filled() {
   ]);
   const [a, b, c] = library.pieces.find(piece => piece.id === etude)!.pages;
   await library.saveScan(a, scan("<old/>"));
+  await library.saveEdits([{page: a, read: 5, before: [], after: [{when: 1, kind: "delete", note: 7}]}]);
   await library.saveScan(a, scan("<new/>", {sure: {symbols: {}, staves: [2], notes: [0, null]}}));
+  await library.saveEdits([{page: a, read: 5, before: [], after: [{when: 1, kind: "delete", note: 3}, {when: 2, kind: "right", bar: 1}]}]);
   await library.check(a, true);
   await library.fail(b, "failed", "memory");
   await library.arrange(etude, [c, a, b]);
@@ -52,13 +54,13 @@ async function contents(library: Library) {
   })));
 }
 const withoutPrevious = (all: Awaited<ReturnType<typeof contents>>) =>
-  all.map(piece => ({...piece, pages: piece.pages.map(page => ({...page, previous: null}))}));
+  all.map(piece => ({...piece, pages: piece.pages.map(({previousEdits, ...page}) => ({...page, previous: null}))}));
 const titles = (library: Library) => library.pieces.map(piece => piece.title);
 const everything = (library: Library) => exportPieces(library, library.pieces.map(piece => piece.id));
 
 test("everything comes back as it was, but for the previous scans, and is backed up", async () => {
   const {library} = await filled(), before = await contents(library);
-  expect(before[0].pages[1].previous).not.toBeNull();
+  expect(before[0].pages[1]).toMatchObject({previous: scan("<old/>"), previousEdits: [{note: 7}], edits: [{note: 3}, {bar: 1}]});
   const {library: other} = await fresh();
   await other.remove(["fuer-elise"]);
   const file = await everything(library);
@@ -193,8 +195,15 @@ test("a file that is cut off or changed on the way is damaged", async () => {
   expect(await kindOf(new Blob([all]))).toBe("damaged");  // the checksum
 });
 
+test("only a file with corrections is refused by an app that doesn't know them", async () => {
+  const format = async (library: Library, title: string) =>
+    JSON.parse(await (await unzip(await exportPieces(library, [library.pieces.find(piece => piece.title === title)!.id]))).get(LIST)!.text()).format;
+  const {library} = await filled();
+  expect([await format(library, "Étude 1/2"), await format(library, "Waltz")]).toEqual([2, 1]);
+});
+
 test("files of a newer version and of other programs are told apart", async () => {
-  expect(await kindOf(await altered({[LIST]: (list: any) => ({...list, format: 2, pieces: "other"})}))).toBe("newer");
+  expect(await kindOf(await altered({[LIST]: (list: any) => ({...list, format: 3, pieces: "other"})}))).toBe("newer");
   expect(await kindOf(await altered({[LIST]: (list: any) => ({...list, app: "Other"})}))).toBe("other");
   expect(await kindOf(await altered({[LIST]: null}))).toBe("other");
   expect(await kindOf(new Blob(["%PDF-1.7 and more"]))).toBe("other");
@@ -209,6 +218,8 @@ test.each<[string, Record<string, unknown>]>([
   ["an id that means something else to the browser", {[PIECE]: (piece: any) => ({...piece, id: "__proto__"})}],
   ["a tag that is no text", {[PIECE]: (piece: any) => ({...piece, tags: [1]})}],
   ["no pages", {[PIECE]: (piece: any) => ({...piece, pages: []})}],
+  ["something else than a correction", {[PIECE]: page({edits: [{when: 1, kind: "transpose"}]})}],
+  ["corrections that are no list", {[PIECE]: page({edits: {}})}],
   ["an unknown state", {[PIECE]: page({state: "odd"})}],
   ["a missing picture", {"piece-1/page-1.png": null}],
   ["a picture that is a web page", {[PIECE]: page({picture: "page-1.html"}), "piece-1/page-1.html": "<script>"}],

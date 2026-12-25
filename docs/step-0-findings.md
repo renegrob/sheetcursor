@@ -349,3 +349,19 @@ GPU found, check passed (100.00% the same), 4 threads, automatic batch size (8).
   has a second button that opens the camera, and it works on this phone: a new photo of the private piano page, which didn't
   fill the picture, gave 470 notes again, in 117 s with 688 MB. Only the number was compared.
 - Version 5950f9a08bb3 didn't keep the screen on, so a phone's screen lock could get in the way of a longer scan. The next one does.
+
+## Notes far from the staff (2026-12-25)
+
+A page drawn with Verovio: 48 treble notes from C6 to D8 and 48 bass notes from A0 to B2, rising, falling and mixed. Read on the desktop computer.
+
+- homr places no head that has more than four ledger lines, so the first version of the marks would have seen none of them. Its
+  model for the picture does find them. `scanner/bridge.py` now hands them over beside the others, as `far`: heads with a stem,
+  of a usual size, and at most 9.5 staff spaces away from the staff.
+- homr itself placed 44 of the 96 heads, and this gave 50 more. The four sample pages have none, so nothing else is mistaken for one there.
+- Heights in half staff spaces above the lowest line: B6 at 18.0 to 18.5 and C7 at 19.0 to 19.4; D1 at -9.9 to -9.7 and C1 at
+  -11.0 to -10.8. So a head above 18.7 or below -10.5 marks its note.
+- homr read none of the marked heights right: C7 and higher became notes up to B6, and C1 and lower became higher
+  notes. On this page with nothing but far notes it also misread some of the others, which get no mark.
+- Not found: whole notes (they have no stem), and heads further away than that.
+- Bars that don't add up on the sample pages: 1 on Beyer, 2 on Mendelssohn, none on Mayer.
+- Pages read before this version have no such heads stored. They get marks for bars at once, and for far notes when they are read again.

@@ -1,5 +1,6 @@
 // Goes through the topics of the tour. Each demonstration works the real app, and everything is put back after it.
 import type {Player} from "../player/player.svelte.ts";
+import type {Editing} from "../practice/editing.svelte.ts";
 import type {Practice} from "../practice/practice.svelte.ts";
 import {TOPICS, type Topic} from "./topics.ts";
 
@@ -15,6 +16,7 @@ export class Tour {
   #running = $state.raw<Topic[]>([]);  // the topics of the tour that runs; they stay while it does
   #p: Practice;
   #player: Player;
+  #editing: Editing;
   #index = $state(-1);  // -1: no tour
   #pressed = $state<string | null>(null);
   #wait?: ReturnType<typeof setTimeout>;
@@ -22,9 +24,10 @@ export class Tour {
   #putBack = () => {};
   #played = false;  // the music, when the tour started
 
-  constructor(p: Practice, player: Player, topics = TOPICS) {
+  constructor(p: Practice, player: Player, editing: Editing, topics = TOPICS) {
     this.#p = p;
     this.#player = player;
+    this.#editing = editing;
     this.#all = topics;
   }
 
@@ -76,8 +79,12 @@ export class Tour {
   #show(index: number) {
     this.#endDemonstration();
     this.#index = index;
-    this.#putBack = this.#p.tryOut();
-    void this.topic?.show(this.#p, this.#player, this.#waitFor, this.#press);
+    const putBack = this.#p.tryOut();
+    this.#putBack = () => {
+      this.#editing.on = false;
+      putBack();
+    };
+    void this.topic?.show(this.#p, this.#player, this.#waitFor, this.#press, this.#editing);
   }
 
   #endDemonstration() {

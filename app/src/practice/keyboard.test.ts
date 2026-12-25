@@ -13,6 +13,7 @@ test("the keyboard has whole octaves from C to C", () => {
   expect([Math.min(...keys.map(key => key.midi)), Math.max(...keys.map(key => key.midi))]).toEqual([36, 96]);
   expect(white.at(-1)!.left + white.at(-1)!.width).toBeCloseTo(1);
   expect(keysFor([])).toEqual([]);
+  expect([keysFor(wide, 1)[0].midi, keysFor(wide, 1).at(-1)!.midi, keysFor([note(0, 0, 1, "A0")], 1)[0].midi]).toEqual([24, 108, 12]);  // with one octave more
 });
 
 test("every black key lies over the gap of its neighbours", () => {
@@ -43,4 +44,10 @@ test("where both hands have one key, the struck note wins, then the right hand",
 test("a range shows fewer octaves", () => {
   const shown = mounted(Keyboard, {notes: wide, step: undefined, style: "plain", range: [note(0, 0, 1, "E4")]});
   expect(shown.querySelectorAll("[data-key]")).toHaveLength(13);
+});
+
+test("a tapped key says which one it is", () => {
+  const tapped: number[] = [], keyboard = mounted(Keyboard, {notes: wide, step: undefined, style: "plain", ontap: (midi: number) => { tapped.push(midi); }});
+  keyboard.querySelector<HTMLElement>("[data-key='61']")!.click();
+  expect(tapped).toEqual([61]);
 });

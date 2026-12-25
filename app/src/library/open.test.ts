@@ -3,7 +3,8 @@ import {Settings} from "../settings/settings.svelte.ts";
 import {Library} from "./library.svelte.ts";
 import {scans} from "../../tests/scans.ts";
 import {pageOf} from "../scanner/layout.ts";
-import {closePiece, openPiece} from "./open.ts";
+import type {Edit} from "../score/correct.ts";
+import {closePiece, notesOf, openPiece, withEdits} from "./open.ts";
 
 /** A library with the example, to which these pictures are joined as further pages. */
 async function libraryWith(...pictures: string[]) {
@@ -60,4 +61,20 @@ test("opened again, a piece keeps what didn't change, and a page that is read ag
   await expect(fetch(piece.pages[0].picture)).rejects.toThrow();  // released, as it is no longer shown
   expect((await fetch(last.pages[0].picture)).ok).toBe(true);
   closePiece(last);
+});
+
+test("a page comes with its corrections, and is a new object only when they changed elsewhere", async () => {
+  const library = await libraryWith(), [{id, example}] = await library.pagesOf("fuer-elise"), edits: Edit[] = [{when: 1, kind: "delete", note: 0}];
+  const {piece: before} = await openPiece(library, "fuer-elise"), again = async (piece = before) => (await openPiece(library, "fuer-elise", piece)).piece;
+  await library.saveEdits([{page: id, read: null, before: [], after: edits}]);
+  const piece = await again(), [page] = piece.pages;
+  expect(page).toEqual({...before.pages[0], edits});
+  expect(page.xml).toBe(before.pages[0].xml);
+  expect((await notesOf(library, "fuer-elise")).pages).toEqual([{id, ...example, edits}]);
+
+  const here = {...before, pages: [withEdits(before.pages[0], edits)]};  // corrected on the screen before it was stored
+  expect((await again(here)).pages[0]).toBe(here.pages[0]);
+  await library.saveEdits([{page: id, read: null, before: edits, after: []}]);
+  expect((await again(piece)).pages[0]).toEqual(before.pages[0]);
+  closePiece(piece);
 });

@@ -1,11 +1,13 @@
 // Export files. One is a zip: sheetcursor.json lists the pieces, and each has a folder with piece.json, its pictures and scans.
+import {isEdit} from "../score/correct.ts";
 import {soundPiece} from "../settings/settings.svelte.ts";
 import {t} from "../text/i18n.svelte.ts";
 import type {Library} from "./library.svelte.ts";
 import type {PageRecord, PageState, WholePage, WholePiece} from "./types.ts";
 import {unzip, zip, ZipError} from "./zip.ts";
 
-const APP = "SheetCursor", FORMAT = 1, LIST = "sheetcursor.json", PIECE = "piece.json";
+// Format 2 has corrections, which the app of format 1 would drop without a word.
+const APP = "SheetCursor", PLAIN = 1, CORRECTED = 2, LIST = "sheetcursor.json", PIECE = "piece.json";
 const MOST_TEXT = 50e6;  // bytes of one JSON file; a scan has about a hundredth
 
 /** The types of pictures by the ending of their file. For any other, piece.json has the type beside it. */
@@ -52,10 +54,10 @@ async function checkedExport(library: Library, ids: string[]): Promise<Blob> {
 export async function exportPieces(library: Library, ids: string[]): Promise<Blob> {
   const pieces = await library.contentsOf(ids), files: [string, Blob][] = [];
   const list = pieces.map(({piece: {title, pages}}, i) => ({folder: `piece-${i + 1}`, title, pages: pages.length}));
-  files.push([LIST, json({app: APP, format: FORMAT, pieces: list})]);
+  files.push([LIST, json({app: APP, format: pieces.some(({pages}) => pages.some(({page}) => page.edits)) ? CORRECTED : PLAIN, pieces: list})]);
   pieces.forEach(({piece: {id, title, composer, tags, tempo, created}, pages, settings}, i) => {
     const {folder} = list[i];
-    const about = pages.map(({page: {name, state, reason, checked, scan, example}, picture, thumbnail}, i) => {
+    const about = pages.map(({page: {name, state, reason, checked, scan, edits, example}, picture, thumbnail}, i) => {
       const start = `page-${i + 1}`;
       const store = (file: string, data: Blob) => { files.push([`${folder}/${file}`, data]); return file; };
       return {
@@ -63,6 +65,7 @@ export async function exportPieces(library: Library, ids: string[]): Promise<Blo
         picture: store(`${start}.${endingOf(picture)}`, picture),
         thumbnail: store(`${start}.small.${endingOf(thumbnail)}`, thumbnail),
         scan: scan && store(`${start}.scan.json`, json(scan)),
+        edits,
         example: example && store(`${start}.example.json`, json(example)),
       };
     });
@@ -78,8 +81,8 @@ export async function readBackup(file: Blob): Promise<Backup> {
     if (!files.has(LIST)) throw new BackupError("other");
     const list = await parse(files, LIST);
     if (list?.app !== APP) throw new BackupError("other");
-    if (list.format > FORMAT) throw new BackupError("newer");
-    ensure(list.format === FORMAT && Array.isArray(list.pieces) && list.pieces.length);
+    if (list.format > CORRECTED) throw new BackupError("newer");
+    ensure([PLAIN, CORRECTED].includes(list.format) && Array.isArray(list.pieces) && list.pieces.length);
     const pieces: WholePiece[] = [];
     for (const {folder, pages} of list.pieces) {
       const piece = await pieceIn(files, `${folder}/`);
@@ -131,15 +134,16 @@ async function pieceIn(files: Map<string, Blob>, folder: string): Promise<WholeP
 }
 
 async function pageIn(files: Map<string, Blob>, folder: string, about: any, ids: Pick<PageRecord, "id" | "piece">): Promise<WholePage> {
-  const {name, state, reason, checked, picture, thumbnail} = about;
+  const {name, state, reason, checked, edits, picture, thumbnail} = about;
   ensure(isText(name) && STATES.includes(state) && (reason === undefined || isText(reason)) && typeof checked === "boolean");
+  ensure(edits === undefined || isList(edits, isEdit));
   const scan = about.scan ? await parse(files, folder + about.scan) : null;
   ensure(!scan || isText(scan.homr) && Number.isFinite(scan.at) && isScan(scan.raw));
   const example = about.example && await parse(files, folder + about.example);
   ensure(!example || isText(example.xml) && isSize(example.layout) && isList(example.layout.systems, isLine));
   return {
     page: {...ids, name, state, ...(reason !== undefined && {reason}), checked, scan: scan && {homr: scan.homr, raw: scan.raw, at: scan.at},
-      previous: null, ...(example && {example: {xml: example.xml, layout: example.layout}})},
+      previous: null, ...(edits?.length && {edits}), ...(example && {example: {xml: example.xml, layout: example.layout}})},
     picture: pictureIn(files, folder + picture, about.pictureType),
     thumbnail: pictureIn(files, folder + thumbnail, about.thumbnailType),
   };
@@ -151,7 +155,8 @@ const isSize = (value: any) => value?.width > 0 && value.height > 0;
 /** Only what is needed to show the page. The rest is kept as it is. */
 const isScan = (raw: any) => isSize(raw) && isText(raw.xml) && Array.isArray(raw.timePrinted)
   && isList(raw.systems, system => areNumbers(system?.unit, system?.staves) && isList(system.edge, isEdge) && system.edge.length > 0)
-  && isList(raw.heads, head => areNumbers(head?.x, head?.y, head?.staff)) && isList(raw.barLines, line => areNumbers(line?.x, line?.system));
+  && isList(raw.heads, isHead) && (raw.far === undefined || isList(raw.far, isHead)) && isList(raw.barLines, line => areNumbers(line?.x, line?.system));
+const isHead = (head: any) => areNumbers(head?.x, head?.y, head?.staff);
 const isEdge = (edge: any) => isList(edge, place => isList(place, areNumbers) && place.length === 2) && edge.length === 2;
 const isLine = (line: any) => areNumbers(line?.top, line?.bottom) && isList(line.bars, areNumbers);
 const isList = (value: unknown, sound: (item: any) => boolean): value is any[] => Array.isArray(value) && value.every(item => sound(item));

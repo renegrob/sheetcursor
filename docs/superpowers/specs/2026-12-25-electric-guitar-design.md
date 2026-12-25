@@ -137,7 +137,7 @@ credits name the recording. All texts in the four languages.
 ## Known limits
 
 - Muted strikes, printed as "x", are read as normal notes by the scanner.
-- Wrongly read notes stay wrong until they can be corrected, which is the next part.
+- Some notes are read wrong. They can be corrected on the neck, which also sets the string.
 - A page where the scanner didn't notice the tablature at all opens as piano; one click changes that.
 
 ## Left to the builder

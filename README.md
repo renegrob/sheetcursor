@@ -19,6 +19,9 @@ tried at once.
 - **Reading the notes:** one page after the other in the background. You can practise the pages that are ready, and the others
   appear below them by themselves. A page can be read again, and the reading before that is kept. Some notes are misread, so
   compare each page with the paper.
+- **Correcting notes:** the pencil above the sheet starts it. Choose a note and press the right key or place on the neck, or use the arrow
+  keys. Length, time and hand can be changed too, notes tied, added and deleted, and repeats set with how often they are played. Each
+  change can be undone, and a page can go back to how it was read. A "!" marks places where a mistake is likely; it finds only some of them.
 - **Practising:** a band marks your place on the sheet, with the note names of each hand and the keys on a keyboard. Step from note to
   note, or tap the sheet to jump there. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
@@ -36,9 +39,10 @@ tried at once.
   is on the device.
 
 **Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano or guitar,
-`V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal.
+`V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal, `E` correct notes. While correcting: up and down arrow for the pitch, `Delete`, `Ctrl+Z` and `Esc`.
 
-Still to come: correcting misread notes, playing along with a MIDI keyboard, and more instruments.
+Still to come: correcting first and second endings, clefs, keys and time signatures, playing along with a MIDI keyboard, and more
+instruments.
 
 ## What it needs
 
@@ -86,7 +90,8 @@ Automatic tests run in Chrome on Linux, and pages were read there for real. Nobo
 
 Part 1, the [practice view](docs/superpowers/plans/2026-12-22-practice-view.md), and part 2, the
 [scanner and the library](docs/superpowers/plans/2026-12-23-scanner-and-library.md), are built, and so is
-the [electric guitar](docs/superpowers/plans/2026-12-25-electric-guitar.md). Part 3, correcting notes, comes next.
+the [electric guitar](docs/superpowers/plans/2026-12-25-electric-guitar.md). Part 3,
+[correcting notes](docs/superpowers/plans/2026-12-25-correcting-notes.md), is built too.
 The [design](docs/superpowers/specs/2026-12-22-sheet-music-reader-design.md) describes all of it.
 
 | Folder | What is in it |

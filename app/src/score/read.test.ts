@@ -212,3 +212,22 @@ test("repeats and endings, also endings without an end", () => {
 test.each(["<score-partwise><part>", "<score-partwise/>", "not XML"])("rejects %s", xml => {
   expect(() => readPage(xml, layout)).toThrow(ScoreError);
 });
+
+describe("the number that a note and a bar keep", () => {
+  test("is their place in the file, if it doesn't say another; the notes of all parts count, rests too", () => {
+    const page = read([rest(1) + note("C", 1), note("D", 1)], [note("E", 1), note("F", 1)]);
+    expect(page.notes.map(n => [n.step, n.source])).toEqual([["E", 3], ["C", 1], ["D", 2], ["F", 4]]);
+    expect(page.bars.map(b => b.source)).toEqual([0, 1]);
+    const marked = readPage(`<score-partwise><part><measure id="m7">${note("C", 1).replace("<note>", `<note id="n12">`)}</measure></part></score-partwise>`, layout);
+    expect([marked.notes[0].source, marked.bars[0].source]).toEqual([12, 7]);
+  });
+});
+
+test("each voice of a staff has its own end, also if it ends with a rest", () => {
+  const voice = (n: number, staff: number, el: string) => el.replace("</note>", `<voice>${n}</voice><staff>${staff}</staff></note>`);
+  const page = read([voice(1, 1, note("C", 2)) + move("backup", 2) + voice(2, 1, note("E", 1)) + voice(2, 1, rest(2)) + move("backup", 3) + voice(5, 2, note("G", 1))]);
+  expect(page.notes.map(n => [n.step, n.staff, n.voice])).toEqual([["C", 1, 1], ["E", 1, 2], ["G", 2, 5]]);
+  expect(page.bars[0].ends.map(e => [e.part, e.staff, e.voice, e.end / TICKS])).toEqual([[0, 1, 1, 2], [0, 1, 2, 3], [0, 2, 5, 1]]);
+  expect(page.bars[0].length).toBe(3 * TICKS);
+  expect(read([note("C", 1)]).notes[0].voice).toBe(1);
+});

@@ -1,7 +1,8 @@
 // The state of the practice screen, and what the controls do.
 import {guess, INSTRUMENTS, type Instrument, type InstrumentId, type SoundId} from "../instruments/instruments.ts";
+import type {Edit} from "../score/correct.ts";
 import {readPage} from "../score/read.ts";
-import {TICKS, type Layout, type PageScore, type Row} from "../score/types.ts";
+import {TICKS, type Bar, type Layout, type Note, type PageScore, type Row} from "../score/types.ts";
 import type {PieceSettings, Settings} from "../settings/settings.svelte.ts";
 import {tempoUnit} from "../timeline/beats.ts";
 import {defaultRule, pedalSpans, type PedalRule} from "../timeline/pedal.ts";
@@ -17,10 +18,12 @@ export interface Piece {
   pages: Page[];
   gaps?: Gap[];
 }
-/** `number`: of the page in the whole piece, if some are left out. */
-export interface Page { id: string; number?: number; picture: string; xml: string; layout: Layout }
+/** `number`: of the page in the whole piece, if some are left out. `edits`: what the user has corrected. */
+export interface Page { id: string; number?: number; picture: string; xml: string; layout: Layout; edits?: Edit[] }
 /** A page that can't be practised yet. `before`: the index of the page that it stands before, or how many there are at the end. */
 export interface Gap { id: string; number: number; before: number }
+/** A bar on the picture of its page, as fractions of it. */
+export interface BarBox { page: number; top: number; bottom: number; left: number; right: number }
 export type Hands = "both" | "right" | "left";
 
 const HANDS: Hands[] = ["both", "right", "left"];
@@ -37,6 +40,7 @@ export class Practice {
   readonly #timeline: Timeline = $derived.by(() => joinPages(this.#pages, this.#piece.gaps?.map(gap => gap.before), !this.instrument.hands));
   #settings: Settings;
   #scores = new WeakMap<Page, PageScore>();  // so that only a new page is read when it joins
+  #scans = new WeakMap<Layout, PageScore>();  // corrected pages as they were read
   readonly #ids: string[] = $derived.by(() => this.#piece.pages.map(page => page.id));
   readonly #rows: Row[] = $derived.by(() => [...new Set(this.#timeline.notes.map(note => note.row))]  // all: R, L, then the voices
     .sort((a, b) => "RLV".indexOf(a[0]) - "RLV".indexOf(b[0]) || a.localeCompare(b, "en", {numeric: true})));
@@ -46,6 +50,8 @@ export class Practice {
   hands = $state<Hands>("both");
   #shown = $state(true);
   voice = $state(false);
+  correcting = $state(false);  // the steps then go along the page, unless it plays
+  playing = $state(false);  // set by the player
   #loop = $state.raw<{from: Spot; to: Spot} | null>(null);
   sound = $state(true);
   metronome = $state(false);
@@ -66,7 +72,7 @@ export class Practice {
     if (row.startsWith("V")) return this.voice;
     return !this.instrumentShown || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
-  readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
+  readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop || this.correcting && !this.playing ? "printed" : this.order, this.rows));
   readonly index: number = $derived.by(() => this.#chosen ? this.indexOf(this.#chosen) : 0);
   readonly #bars: {from: number; to: number} | null = $derived.by(() => {
     const from = this.#loop && this.placeOf(this.#loop.from)?.bar, to = this.#loop && this.placeOf(this.#loop.to)?.bar;
@@ -95,7 +101,7 @@ export class Practice {
 
   #join(piece: Piece) {
     this.#pages = piece.pages.map(page => {
-      const score = this.#scores.get(page) ?? readPage(page.xml, page.layout);
+      const score = this.#scores.get(page) ?? readPage(page.xml, page.layout, page.edits);
       this.#scores.set(page, score);
       return score;
     });
@@ -162,6 +168,7 @@ export class Practice {
     if (!this.#trying) this.#settings.savePiece(this.piece.id, values);
   }
 
+  get trying() { return this.#trying; }
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
     const {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
@@ -196,6 +203,11 @@ export class Practice {
     return gap && this.piece.gaps?.find(({before}) => before === page + 1);
   }
 
+  /** The notes and bars of a page as they are printed, or corrected. */
+  notesOn(page: number): Note[] { return this.#pages[page].notes; }
+  printed(page: number, source: number): Note | undefined { return this.notesOn(page).find(note => note.source === source); }
+  printedBar(page: number, bar: number): Bar { return this.#pages[page].bars[bar]; }
+
   /** The line a bar is on, with its page. */
   #lineWith({page, barOnPage}: Timeline["bars"][number]) {
     return {page, ...linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!};
@@ -221,13 +233,28 @@ export class Practice {
   }
 
   /** Where the bars of the loop are on the sheet. */
-  get loopPlaces(): {page: number; top: number; bottom: number; left: number; right: number}[] {
-    if (!this.loop) return [];
-    return this.timeline.bars.slice(this.loop.from, this.loop.to + 1).map(bar => {
-      const {page, top, bottom, from, edges} = this.#lineWith(bar), onLine = bar.barOnPage - from;
-      return {page, top, bottom, left: edges[onLine], right: edges[onLine + 1]};
-    });
+  get loopPlaces(): BarBox[] {
+    return this.loop ? this.timeline.bars.slice(this.loop.from, this.loop.to + 1).map(bar => this.#boxOf(bar)) : [];
   }
+  boxOf(bar: number): BarBox { return this.#boxOf(this.timeline.bars[bar]); }
+  #boxOf(bar: Timeline["bars"][number]): BarBox {
+    const {page, top, bottom, from, edges} = this.#lineWith(bar), onLine = bar.barOnPage - from;
+    return {page, top, bottom, left: edges[onLine], right: edges[onLine + 1]};
+  }
+
+  /** The repeat signs that the user has changed: where they stand, and how often the passage is played. 1 or 0 times: a start, or none here. */
+  readonly changedSigns: {page: number; x: number; top: number; bottom: number; end: boolean; times: number}[] = $derived.by(() =>
+    this.timeline.bars.flatMap(({page, barOnPage, printed}, bar) => {
+      const {xml, layout, edits} = this.#piece.pages[page];
+      if (!edits?.some(({kind}) => kind === "repeat")) return [];
+      const scan = this.#scans.get(layout) ?? readPage(xml, layout), {repeatStart, repeatEnd} = scan.bars[barOnPage];
+      this.#scans.set(layout, scan);
+      const {left, right, top, bottom} = this.boxOf(bar);
+      return [
+        ...(printed.repeatStart !== repeatStart ? [{page, x: left, top, bottom, end: false, times: printed.repeatStart ? 1 : 0}] : []),
+        ...(printed.repeatEnd !== repeatEnd ? [{page, x: right, top, bottom, end: true, times: printed.repeatEnd}] : []),
+      ];
+    }));
 
   select(index: number) {
     const step = this.steps[index];
@@ -252,22 +279,48 @@ export class Practice {
     this.select(inside[next]);
   }
 
+  /** The bars of the piece on the line nearest to a point of a page's picture, from `first` to before `end`, and where their edges are. */
+  #barsAt(page: number, y: number) {
+    const {bars} = this.timeline, away = (line: {top: number; bottom: number}) => Math.max(line.top - y, y - line.bottom, 0);
+    const line = linesOf(this.piece.pages[page].layout).reduce((best, next) => away(next) < away(best) ? next : best);
+    const before = bars.filter(bar => bar.page < page).length, onPage = bars.filter(bar => bar.page === page).length;
+    return {first: before + Math.min(line.from, onPage), end: before + Math.min(line.to, onPage), edges: line.edges};  // a line can have no bars
+  }
+
+  /** The bar at a point of a page's picture, x and y from 0 to 1. */
+  barAt(page: number, x: number, y: number): number | null {
+    if (!this.piece.pages[page]) return null;
+    const {first, end, edges} = this.#barsAt(page, y);
+    return first < end ? Math.min(first + Math.max(edges.findLastIndex(edge => edge <= x), 0), end - 1) : null;
+  }
+
   /** To the step at a point of a page's picture, x and y from 0 to 1. */
   goTo(page: number, x: number, y: number) {
-    const shown = this.piece.pages[page];
-    if (!shown) return;
-    const away = (line: {top: number; bottom: number}) => Math.max(line.top - y, y - line.bottom, 0);
-    const line = linesOf(shown.layout).reduce((best, next) => away(next) < away(best) ? next : best);
-
-    const {bars} = this.timeline, {steps} = this;
-    const before = bars.filter(bar => bar.page < page).length, onPage = bars.filter(bar => bar.page === page).length;
-    const first = before + Math.min(line.from, onPage), end = before + Math.min(line.to, onPage);  // a line can have no bars
-    const printed = steps.filter(step => step.pass === 0);
+    if (!this.piece.pages[page]) return;
+    const {steps} = this, {first, end} = this.#barsAt(page, y), printed = steps.filter(step => step.pass === 0);
     const here = printed.filter(step => step.bar >= first && step.bar < end);
     const step = here.length ?
       here.reduce((best, next) => Math.abs(next.x - x) < Math.abs(best.x - x) ? next : best) :
       printed.find(step => step.bar >= end) ?? printed.findLast(step => step.bar < first);
     if (step) this.select(steps.indexOf(step));
+  }
+
+  /** To the first step of a bar, or the next one after it. `source`: as in Bar. */
+  goToBar(page: number, source: number) {
+    const bar = this.timeline.bars.findIndex(bar => bar.page === page && bar.printed.source === source);
+    const step = this.steps.findIndex(step => step.bar >= bar && step.pass === 0);
+    if (bar >= 0 && step >= 0 && this.step?.bar !== bar) this.select(step);
+  }
+
+  /** To where a note starts, the first time through a repeat if it isn't here. Its row is shown if it wasn't. */
+  goToNote({id, row}: TimedNote) {
+    if (!this.rows.includes(row)) {
+      if (row.startsWith("V")) this.voice = true;
+      else [this.hands, this.instrumentShown] = ["both", true];
+    }
+    const {steps, step} = this, starts = ({struck, grace}: Step) => [...struck, ...grace].some(note => note.id === id);
+    const here = steps.findIndex(other => other.pass === step?.pass && starts(other));
+    this.select(here >= 0 ? here : steps.findIndex(starts));
   }
 
   toggleLoop() {

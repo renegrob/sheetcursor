@@ -1,6 +1,6 @@
 // Tells when a page was probably not read well.
-import {readNotes} from "../score/read.ts";
-import {TICKS} from "../score/types.ts";
+import {addsUp, readNotes} from "../score/read.ts";
+import type {Meter} from "../score/types.ts";
 import {linesAreClear} from "./layout.ts";
 import type {RawScan} from "./protocol.ts";
 import {withoutTab} from "./tab.ts";
@@ -17,10 +17,10 @@ export function doubts(scan: RawScan): "staves" | "bars" | null {
   if (!raw.systems.length) return null;
   if (!linesAreClear(raw)) return "bars";
   const {bars} = readNotes(raw.xml, raw.width);
-  let full = 0;
-  const wrong = bars.filter(({ends, meter}, i) => {
-    if (meter) full = meter.beats * 4 * TICKS / meter.beatType;
-    return full > 0 && i > 0 && i < bars.length - 1 && ends.some(end => end !== full);  // the first and the last may be short
+  let meter: Meter | null = null;
+  const wrong = bars.filter((bar, i) => {
+    meter = bar.meter ?? meter;
+    return meter && i > 0 && i < bars.length - 1 && !addsUp(bar, meter);  // the first and the last may be short
   });
   return wrong.length >= LEAST && wrong.length > bars.length / 3 ? "bars" : null;
 }

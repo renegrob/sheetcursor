@@ -1,6 +1,7 @@
 import {expect, test} from "vitest";
-import {bar, elisePage, note, page} from "../../tests/pieces.ts";
+import {bar, CORRECTED, elisePage, note, page} from "../../tests/pieces.ts";
 import {INSTRUMENTS} from "../instruments/instruments.ts";
+import {correct} from "../score/correct.ts";
 import {midi} from "../score/read.ts";
 import {TICKS} from "../score/types.ts";
 import type {Order} from "../timeline/steps.ts";
@@ -119,4 +120,12 @@ test("a guitar has one track for both staves, an octave lower, strummed and with
   expect(tracks[0].at(-1)).toEqual({name: "Guitar", program: 27, notes: [[0, 2, 40], [10 / 480, 4, 52]]});
   expect(tracks[1].at(-1)!.program).toBe(29);
   expect(tracks[0][0]).toMatchObject({name: "Voice", program: 0, notes: [[0, 2, 67]]});
+});
+
+test("what the user has corrected is written", () => {
+  const score = page([bar(4, {ends: [{part: 0, staff: 1, voice: 1, end: 4 * TICKS}]})], [note(0, 0, 1), note(0, 1, 1, "D4"), note(0, 2, 2, "E4")]);
+  const t = joinPages([correct(score, CORRECTED)]), [right, left] = ["Right hand", "Left hand"].map(hand => file(t, [], 60, "repeats").find(({name}) => name === hand)!);
+  expect(right.notes).toHaveLength(8);
+  expect(right.notes.slice(0, 2)).toEqual([[0, 0.5, 66], [1.5, 3.5, 64]]);
+  expect(left.notes.map(([from]) => from)).toEqual([0.5, 4, 7.5, 11]);
 });

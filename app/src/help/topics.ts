@@ -1,5 +1,6 @@
 // The topics of the tour: what the card says, and a demonstration with the same methods the controls call.
 import type {Player} from "../player/player.svelte.ts";
+import type {Editing} from "../practice/editing.svelte.ts";
 import type {Practice} from "../practice/practice.svelte.ts";
 import {TICKS} from "../score/types.ts";
 import {english} from "../text/english.ts";
@@ -13,7 +14,7 @@ export interface Topic {
   target: string;  // the control it points at, as a data-tour name
   fits?(p: Practice): boolean;  // left out if false
   /** The demonstration, at most 8 seconds. It may be ended at any `wait`, so it must not wait for anything else. */
-  show(p: Practice, player: Player, wait: Wait, press: (control: string) => void): Promise<void>;
+  show(p: Practice, player: Player, wait: Wait, press: (control: string) => void, editing: Editing): Promise<void>;
 }
 
 const onKeyboard = (p: Practice) => p.instrument.view === "keyboard", onNeck = (p: Practice) => p.instrument.view === "neck";
@@ -246,6 +247,22 @@ export const TOPICS: Topic[] = [
     text: english("Hide the names and the neck when you no longer need them. The sheet gets the space. The arrow leads to other instruments and sounds."),
     fits: p => p.hasInstrument && onNeck(p),
     show: (p, _player, wait, press) => showRoom(p, wait, press),
+  },
+  {
+    id: "correcting", target: "correct",
+    title: english("Correct notes"),
+    text: english("If a note is wrong, press the pencil. Then choose the note, and change it with the instrument, the arrow keys or the buttons below. Each change can be undone."),
+    async show(p, player, wait, press, editing) {
+      roomForSteps(p, 1);
+      await wait(0.8);
+      press("correct");
+      editing.on = true;
+      await wait(2);
+      player.forward();
+      await wait(2);
+      press("correct");
+      editing.on = false;
+    },
   },
   {
     id: "keys", target: "settings",

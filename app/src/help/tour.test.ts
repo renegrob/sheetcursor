@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, onTestFinished, test, vi} from 
 import {commands} from "vitest/browser";
 import type {Output} from "../player/audio.ts";
 import {Player} from "../player/player.svelte.ts";
+import {Editing} from "../practice/editing.svelte.ts";
 import {Practice, type Piece} from "../practice/practice.svelte.ts";
 import {Settings} from "../settings/settings.svelte.ts";
 import {TOPICS, type Topic} from "./topics.ts";
@@ -51,9 +52,10 @@ class Ear implements Output {
 function open(piece: Piece, topics?: Topic[]) {
   const saved = new Map<string, string>();
   const settings = new Settings({getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value)} as Storage);
-  const p = new Practice(piece, settings), ear = new Ear(), player = new Player(p, ear), tour = new Tour(p, player, topics);
+  const p = new Practice(piece, settings), ear = new Ear(), player = new Player(p, ear), editing = new Editing(p, () => { throw new Error("corrected"); });
+  const tour = new Tour(p, player, editing, topics);
   onTestFinished(() => { tour.stop(); player.close(); });
-  return {p, ear, player, tour, saved};
+  return {p, ear, player, tour, editing, saved};
 }
 
 const state = (p: Practice) => ({place: p.step && [p.step.from, p.step.pass], hands: p.hands, shown: p.instrumentShown, voice: p.voice, loop: p.loop,
@@ -77,7 +79,7 @@ describe("going through the topics", () => {
   test("on the guitar there are no topics for hands and pedal, and others about the neck", async () => {
     const {p, tour} = open(await elise());
     p.setInstrument("guitar");
-    expect(tour.topics.map(({id}) => id).join(" ")).toBe("place steps neck play tempo loop neck room keys add");
+    expect(tour.topics.map(({id}) => id).join(" ")).toBe("place steps neck play tempo loop neck room correcting keys add");
   });
 
   test("a topic that doesn't fit is left out, and after the last one the tour ends", async () => {
@@ -132,14 +134,14 @@ describe("going through the topics", () => {
 
 describe("the demonstrations", () => {
   const PIECES: [string, () => Piece | Promise<Piece>, string][] = [
-    ["Für Elise", elise, "place steps notes play tempo hands loop pedal room keys add"],
-    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room keys add"],
-    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room keys add"],
-    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop keys add"],
+    ["Für Elise", elise, "place steps notes play tempo hands loop pedal room correcting keys add"],
+    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room correcting keys add"],
+    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room correcting keys add"],
+    ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop correcting keys add"],
   ];
 
   test.each(PIECES)("%s: each takes at most 8 seconds, leaves no sound, no change and nothing saved", async (_, piece, ids) => {
-    const {p, ear, player, tour, saved} = open(await piece());
+    const {p, ear, player, tour, editing, saved} = open(await piece());
     expect(tour.topics.map(({id}) => id).join(" ")).toBe(ids);
     p.order = "repeats";
     p.sound = false;
@@ -159,7 +161,7 @@ describe("the demonstrations", () => {
       tour.replay();
       await pass(1.5);
       tour.stop();
-      expect([id, state(p), player.playing, ear.ringing]).toEqual([id, before, false, false]);
+      expect([id, state(p), player.playing, ear.ringing, editing.on]).toEqual([id, before, false, false, false]);
       const {heard, clicks} = ear;
       await pass(5);
       expect([ear.heard, ear.clicks]).toEqual([heard, clicks]);
@@ -168,11 +170,11 @@ describe("the demonstrations", () => {
   });
 
   /** What `see` returns, each time it changes during a demonstration. */
-  async function seen(id: string, see: (p: Practice, ear: Ear) => unknown, piece?: Piece) {
-    const {p, ear, tour} = open(piece ?? await elise()), all: string[] = [];
+  async function seen(id: string, see: (p: Practice, ear: Ear, editing: Editing) => unknown, piece?: Piece) {
+    const {p, ear, tour, editing} = open(piece ?? await elise()), all: string[] = [];
     tour.start(id);
     for (let i = 0; i <= 80; i++) {
-      const now = JSON.stringify(see(p, ear));
+      const now = JSON.stringify(see(p, ear, editing));
       if (now !== all.at(-1)) all.push(now);
       await pass(0.1);
     }
@@ -207,6 +209,20 @@ describe("the demonstrations", () => {
   test("the same bar sounds without and with the pedal", async () => {
     expect(await seen("pedal", (p, ear) => ear.heard > 0 && [p.pedal, p.step!.bar])).toEqual([false, [false, 2], [true, 2]]);
   });
+  test("correcting starts, a note after the other is picked, and it ends", async () => {
+    const notes = await seen("correcting", (p, _, editing) => editing.on && [p.index, editing.note!.step]);
+    expect(notes).toEqual([false, [0, "E"], [1, "D"], false]);
+  });
+  test("while correcting is shown, no key or tap changes the piece", async () => {
+    const {p, tour, editing} = open(await elise());
+    tour.start("correcting");
+    await pass(1);
+    expect([editing.on, editing.note !== null]).toEqual([true, true]);
+    const before = p.timeline;
+    for (const change of [() => editing.stepBy(-1), () => editing.setPitch(60), () => editing.remove(), () => editing.undo()]) change();  // else it throws
+    expect(p.timeline).toBe(before);
+  });
+
   test("the piano goes away and comes back", async () => {
     expect((await seen("room", p => p.instrumentShown)).slice(-2)).toEqual([false, true]);
   });

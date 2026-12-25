@@ -332,7 +332,7 @@ test("once a piece is read, a backup is suggested, and not again after closing i
   await expect(card(page, "Aria")).toContainText("Not checked yet");  // the library has seen the change
   await expect(hint(page)).toHaveCount(0);  // its second page is still to be read
   await saveScan(page, "Aria");
-  await expect(hint(page)).toContainText("isn't backed up yet");
+  await expect(hint(page)).toContainText("aren't backed up yet");
   await hint(page).getByRole("button", {name: "Not now"}).click();
   await expect(hint(page)).toHaveCount(0);
   await page.reload();

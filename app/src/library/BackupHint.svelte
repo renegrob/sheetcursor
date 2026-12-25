@@ -1,4 +1,4 @@
-<!-- Suggests a backup after pieces were read, once: a closed suggestion comes back only after a later scan. -->
+<!-- Suggests a backup after pieces were read or corrected, once: a closed suggestion comes back only after a later scan or correction. -->
 <script lang="ts">
   import type {Settings} from "../settings/settings.svelte.ts";
   import {t} from "../text/i18n.svelte.ts";
@@ -13,30 +13,30 @@
   }
   const {library, settings, exportPieces, onclosed}: Props = $props();
 
-  let read = $state.raw<PieceRecord[]>([]);  // since the last suggestion, and not backed up
+  let fresh = $state.raw<PieceRecord[]>([]);  // since the last suggestion, and not backed up
   $effect(() => {
     const since = settings.backupSuggested, pieces = library.pieces.filter(piece => !isBackedUp(piece));
-    const isRead = (pages: PageRecord[]) =>
-      pages.some(({scan}) => scan && scan.at > since) && pages.every(({state}) => state !== "waiting");
+    const isFresh = (pages: PageRecord[]) =>
+      pages.some(({scan, edits = []}) => scan && scan.at > since || edits.some(({when}) => when > since)) && pages.every(({state}) => state !== "waiting");
     let old = false;
     Promise.all(pieces.map(({id}) => library.pagesOf(id))).then(pages => {
-      if (!old) read = pieces.filter((_, i) => isRead(pages[i]));
+      if (!old) fresh = pieces.filter((_, i) => isFresh(pages[i]));
     }, () => {});  // the next change tells the problem
     return () => { old = true; };
   });
 
   function close() {
     settings.backupSuggested = Date.now();
-    read = [];
+    fresh = [];
     onclosed();
   }
 </script>
 
-{#if read.length}
+{#if fresh.length}
   <section aria-label={t("Backup")}>
-    <span>{t("New sheet music isn't backed up yet. An export file keeps it safe.")}</span>
+    <span>{t("New sheet music or corrections aren't backed up yet. An export file keeps them safe.")}</span>
     <div>
-      <button onclick={() => exportPieces(read)}>{t("Export")}</button>
+      <button onclick={() => exportPieces(fresh)}>{t("Export")}</button>
       <button class="close" aria-label={t("Not now")} title={t("Not now")} onclick={close}>×</button>
     </div>
   </section>

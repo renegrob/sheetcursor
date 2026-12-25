@@ -2,8 +2,11 @@
 <script lang="ts">
   import {tick, untrack, type Snippet} from "svelte";
   import type {Player} from "../player/player.svelte.ts";
+  import {midi} from "../score/read.ts";
   import type {Layout} from "../score/types.ts";
-  import {t} from "../text/i18n.svelte.ts";
+  import {language, t} from "../text/i18n.svelte.ts";
+  import {fullName, type NameStyle} from "../text/names.ts";
+  import type {Doubt} from "../timeline/doubts.ts";
   import {phone} from "./phone.ts";
   import type {Gap, Page, Practice} from "./practice.svelte.ts";
 
@@ -12,13 +15,18 @@
     player: Player;
     ongoto: (page: number, x: number, y: number) => void;
     onpicture: () => void;  // a page's picture has loaded or failed; on a slow connection all else waits for the first
+    marked?: number | null;  // the index of a bar that is marked, as it has no notes for the band
+    doubts: Doubt[];
+    ondoubt: (doubt: Doubt) => void;  // one was tapped
+    style: NameStyle;
     gap?: Snippet<[Gap]>;
   }
-  const {practice, player, ongoto, onpicture, gap}: Props = $props();
+  const {practice, player, ongoto, onpicture, marked = null, doubts, ondoubt, style, gap}: Props = $props();
 
   const ABOVE = 30, BELOW = 20;  // pixels kept free around the current line
   const AROUND = 0.03;  // of the page: the most a phone shows above and below its lines
   const SCROLL_BAR = 16;  // pixels, its usual width
+  const MIDDLE = 60;  // C4: lower notes that are marked stand below their staff, others above it
   const PATIENCE = 5000;  // milliseconds after scrolling by hand until the sheet follows the music again
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let scroller: HTMLElement;
@@ -155,6 +163,20 @@
     scroller.scrollTo({top: top - above, behavior: gliding ? "smooth" : "auto"});
   }
 
+  /** Where a doubt is marked: a bar at its beginning, and a note left of it, at the edge of the line on its side. */
+  function signOf({bar, note}: Doubt) {
+    const {page, top, bottom, left} = practice.boxOf(bar), low = note && midi(note) < MIDDLE, number = practice.timeline.bars[bar].number;
+    const text = note ? t("Bar {bar}: the note {note} may be wrong", {bar: number, note: fullName(note, style, language())}) : t("Bar {bar}: the lengths don't add up", {bar: number});
+    return {page, x: note?.x ?? left, y: low ? bottom : top, low, text};
+  }
+
+  function goToDoubt(event: MouseEvent, doubt: Doubt) {
+    event.stopPropagation();  // else the page goes to what is under the sign
+    ondoubt(doubt);
+    byHand = false;
+    follow();
+  }
+
   function goTo(event: MouseEvent, page: number) {
     const box = (event.currentTarget as Element).getBoundingClientRect();
     ongoto(page, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
@@ -185,7 +207,20 @@
             <div class="loop-bar" style:left="{left * 100}%" style:width="{(right - left) * 100}%"
               style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
           {/each}
-          {#if step && line?.page === index}
+          {#each practice.changedSigns.filter(sign => sign.page === index) as {x, top, bottom, end, times}}
+            <div class={["sign", end && "end", !times && "gone"]} style:left="{x * 100}%" style:top="{top * 100}%" style:height="{(bottom - top) * 100}%">{#if end && times}<b>{times}×</b>{/if}</div>
+          {/each}
+          {#each doubts as doubt (doubt.note ?? doubt.bar)}
+            {const {page, x, y, low, text} = $derived(signOf(doubt))}
+            {#if page === index}
+              <button class={["doubt", doubt.note && "of-note", low && "low"]} tabindex="-1" aria-label={text} title={text} style:left="{x * 100}%" style:top="{y * 100}%"
+                onclick={event => goToDoubt(event, doubt)}>!</button>
+            {/if}
+          {/each}
+          {#if marked !== null && practice.boxOf(marked).page === index}
+            {const {top, bottom, left, right} = $derived(practice.boxOf(marked))}
+            <div class="marked" style:left="{left * 100}%" style:width="{(right - left) * 100}%" style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
+          {:else if step && line?.page === index}
             <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
           {/if}
         </div>
@@ -198,7 +233,7 @@
 </div>
 
 <style>
-  .scroller { overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 14px; background: #e4e0d6; }
+  .scroller { overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 14px 14px calc(14px + var(--covered, 0px)); background: #e4e0d6; }
   .scroller:focus-visible { outline-offset: -3px; }  /* else it is cut off */
   .view { position: relative; max-width: 940px; margin: 0 auto; box-shadow: 0 2px 10px #0003; overflow: clip; }
   .view + .view { margin-top: 14px; }
@@ -207,6 +242,34 @@
   img { display: block; width: 100%; height: auto; }
   p { position: relative; margin: 0; padding: 16px 24px; pointer-events: none; }
   .loop-bar { position: absolute; background: #18181b14; pointer-events: none; }
+  .marked { position: absolute; border: 3px solid var(--band); border-radius: 6px; pointer-events: none; }
+  /* a repeat sign: a thick and a thin line with two dots, mirrored where a repeat starts; dashed where one was taken away */
+  .sign { position: absolute; width: 12px; border-right: 4px solid var(--right); translate: -100%; pointer-events: none; }
+  .sign::before { content: ""; position: absolute; inset: 0 3px 0 auto; border-right: 1.5px solid var(--right); }
+  .sign::after { content: ":"; position: absolute; top: 50%; left: 0; translate: 0 -50%; color: var(--right); font-size: 18px; font-weight: 700; line-height: 1; }
+  .sign:not(.end) { translate: 0; scale: -1 1; }
+  .gone { border-right-style: dashed; }
+  .gone::before, .gone::after { content: none; }
+  .sign b { position: absolute; right: -4px; bottom: 100%; padding: 0 5px; border-radius: 6px; background: var(--right); color: #fff; font-size: 14px; }
+  .doubt {
+    position: absolute;
+    z-index: 1;
+    width: 24px;
+    min-width: 0;
+    height: 24px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--warning);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+  .doubt::before { content: ""; position: absolute; inset: -8px; }  /* for a finger */
+  .doubt.of-note { translate: calc(-100% - 8px); }
+  .doubt.low { margin-top: -24px; }
   .band {
     position: absolute;
     width: 3.6%;
@@ -220,7 +283,7 @@
   }
 
   @media (width < 680px), (height < 500px) {
-    .scroller { padding: 0; }
+    .scroller { padding: 0 0 var(--covered, 0px); }
     .view, .view + .view { max-width: none; margin: 0; }
     .gap { border-block: 1px solid var(--line); box-shadow: none; }
     p { position: sticky; top: 0; }

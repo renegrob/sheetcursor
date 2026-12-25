@@ -19,7 +19,7 @@
 
   const {library, queue}: {library: Library; queue: Queue} = $props();
 
-  let dialog: Dialog, question: DeleteDialog, list = $state<HTMLElement>();
+  let dialog: Dialog, question: DeleteDialog, rereading: DeleteDialog, list = $state<HTMLElement>();
   let id = $state("");
   const piece = $derived(library.pieces.find(piece => piece.id === id));
   let records = $state.raw(new Map<string, PageRecord>());
@@ -28,7 +28,7 @@
   const pages = $derived(dragging.order ?? piece?.pages ?? []);
   const selected = new SvelteSet<string>();
   const chosen = $derived(pages.filter(page => selected.has(page)));
-  let name = $state(""), source = $state(""), deleting = $state("");
+  let name = $state(""), source = $state(""), deleting = $state(""), again = $state("");
   const others = $derived(library.pieces.filter(other => other.id !== id));
   let problem = $state.raw<unknown>(null);
 
@@ -51,6 +51,7 @@
 
   $effect(() => {
     if (piece && !piece.pages.includes(deleting)) question.close();  // deleted meanwhile, maybe by another tab
+    if (piece && !piece.pages.includes(again)) rereading.close();
   });
 
   let last: Promise<unknown> = Promise.resolve();
@@ -92,6 +93,11 @@
 
   const mark = (page: string, checked: boolean) => change(() => library.check(page, checked));
 
+  function readAgain(page: string) {
+    if (!records.get(page)?.edits) return void queue.retry(page);
+    again = page;
+    rereading.open();
+  }
   function askDelete(page: string) {
     deleting = page;
     question.open();
@@ -143,7 +149,7 @@
               <span class="buttons">
                 <button onclick={() => mark(page, !record.checked)}>
                   {record.checked ? t("Mark page as not checked") : t("Mark page as checked")}</button>
-                {#if !record.example && record.state === "ready" && !queue.stateOf(page)}<button onclick={() => queue.retry(page)}>{t("Read again")}</button>{/if}
+                {#if !record.example && record.state === "ready" && !queue.stateOf(page)}<button onclick={() => readAgain(page)}>{t("Read again")}</button>{/if}
                 {#if record.previous}<button disabled={queue.stateOf(page) !== null} onclick={() => change(() => library.usePrevious(page))}>{t("Use the previous reading")}</button>{/if}
               </span>
             {/if}
@@ -182,6 +188,11 @@
 
   <DeleteDialog bind:this={question} title={t("Delete page {page}?", {page: pages.indexOf(deleting) + 1})} ondelete={remove}>
     {t("The page is removed from this device. This can't be undone.")}
+  </DeleteDialog>
+  <DeleteDialog bind:this={rereading} title={t("Read page {page} again?", {page: pages.indexOf(again) + 1})} action={t("Read again")}
+    ondelete={() => void queue.retry(again)}>
+    {t("Your corrections stay with the reading before. You can go back to it.")}
+    {#if records.get(again)?.previousEdits}{t("The older corrections, of the reading before that, are lost.")}{/if}
   </DeleteDialog>
   {#if problem}<Problem text={reasonFor(problem)} close={() => problem = null} />{/if}
 </Dialog>

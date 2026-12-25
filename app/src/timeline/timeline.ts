@@ -6,8 +6,9 @@ import {playingOrder} from "./repeats.ts";
 
 /** `printed`: the bar as it is on its page. `gap`: the page after it is missing. */
 export interface TimedBar { start: number; length: number; number: number; page: number; barOnPage: number; meter: Meter; printed: Bar; gap?: true }
-/** `bar`: index in the piece. `clefOctave`: how many octaves higher (or lower, below 0) its clef makes it than such a note looks; its own octave has that in it. */
-export interface TimedNote extends Note { row: Row; start: number; end: number; struck: boolean; clefOctave?: number }
+/** `bar`: index in the piece. `clefOctave`: how many octaves higher (or lower, below 0) its clef makes it than such a note looks; its own octave has that in it.
+ * `sources`: all printed notes that it is made of, more than one if they are tied. `page`: its index. */
+export interface TimedNote extends Note { row: Row; start: number; end: number; struck: boolean; clefOctave?: number; sources: {page: number; source: number}[] }
 /** `repeated`: bar indexes in playing order. `rows`: of each page, part and staff. */
 export interface Timeline { bars: TimedBar[]; notes: TimedNote[]; pedal: [number, number][] | null; repeated: number[]; rows: Row[][][] }
 
@@ -33,7 +34,10 @@ export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = fals
       start += length;
     });
     const clefs = page.bars.flatMap(({clefs}, bar) => clefs.map(clef => ({...clef, bar}))).sort((a, b) => a.bar - b.bar || a.at - b.at);
-    for (const note of page.notes) join(note, rows[p][note.part][note.staff - 1], first + note.bar, clefOctave(clefs, note));
+    for (const note of page.notes) {
+      const row = rows[p][note.part][note.staff - 1];
+      join(note, p, note.hand && !row.startsWith("V") ? note.hand : row, first + note.bar, clefOctave(clefs, note));
+    }
     for (const mark of page.pedal) marks.push({time: bars[first + mark.bar].start + mark.at, down: mark.down});
   });
   if (gaps.includes(pages.length)) markGap();
@@ -46,7 +50,7 @@ export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = fals
   }
 
   /** A note that is tied to the one before makes that one longer. */
-  function join(note: Note, row: Row, bar: number, clefOctave: number) {
+  function join(note: Note, page: number, row: Row, bar: number, clefOctave: number) {
     const from = bars[bar].start + note.at, end = from + note.length, key = `${row} ${midi(note)}`;
     const open = tied.get(key) ?? [];
     let found = note.tieStop ? open.findIndex(n => n.end === from) : -1;
@@ -58,10 +62,12 @@ export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = fals
       const before = open[found];
       before.end = end;
       before.length = end - before.start;
+      before.sources.push({page, source: note.source});
+      if (note.unsure) before.unsure = true;
       if (!note.tieStart) open.splice(found, 1);
       return;
     }
-    const timed = {...note, row, id: notes.length, bar, start: from, end, struck: true, ...(clefOctave && {clefOctave})};
+    const timed = {...note, row, id: notes.length, bar, start: from, end, struck: true, sources: [{page, source: note.source}], ...(clefOctave && {clefOctave})};
     notes.push(timed);
     if (note.tieStart && note.graceTo === undefined) tied.set(key, [...open, timed]);
   }

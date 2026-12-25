@@ -1,7 +1,9 @@
 <!-- The guitar's neck as in tablature: the nut on the left, the thin string on top. A dot with the name is where to press; the other places of a
-     note are rings. The parent sets --neck-height and --keyboard-width. -->
+     note are rings. The parent sets --neck-height and --keyboard-width.
+     With `ontap` a tap on a place says what sounds there, and the frets are wide enough for a finger. -->
 <script lang="ts">
-    import type {Step} from "../timeline/steps.ts";
+  import SideScroll, {show} from "../practice/SideScroll.svelte";
+  import type {Step} from "../timeline/steps.ts";
   import {language, t} from "../text/i18n.svelte.ts";
   import {fullName, noteName, type NameStyle} from "../text/names.ts";
   import {placesOf, STRINGS, type Place} from "./fingering.ts";
@@ -14,8 +16,9 @@
     lower: number;  // semitones that it sounds lower than written
     frets: Frets;
     style: NameStyle;
+    ontap?: (midi: number, string: number) => void;
   }
-  const {step, places, lower, frets, style}: Props = $props();
+  const {step, places, lower, frets, style, ontap}: Props = $props();
 
   const MARKS = [3, 5, 7, 9, 15, 17, 19, 21];
   const LINES = STRINGS.length + 1;  // the last is for the numbers
@@ -39,9 +42,26 @@
     return [...new Map(notes.flatMap(({note}) => placesOf(sounding(note, {lower}))).filter(place => inSight(place) && !pressed.has(key(place)))
       .map(place => [key(place), place])).values()];
   });
+
+  let neck: HTMLElement, width = $state(0);
+  // the first of the dots stays in sight
+  $effect(() => {
+    void [width, dots];
+    const dot = ontap && neck.querySelector<HTMLElement>(".dot");
+    if (dot) show(dot);
+  });
+
+  function tap({currentTarget, clientX, clientY}: MouseEvent) {
+    const box = (currentTarget as Element).getBoundingClientRect(), string = strings[Math.floor((clientY - box.top) / box.height * LINES)];
+    const fret = frets.from + Math.min(Math.max(Math.floor((clientX - box.left) / box.width * columns), 0), columns - 1);
+    if (string !== undefined) ontap?.(STRINGS[string] + fret, string);
+  }
 </script>
 
-<div class="neck" data-tour="notes" aria-hidden="true">
+<SideScroll on={!!ontap}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the correcting bar does the same) -->
+<div class={["neck", ontap && "tapped"]} data-tour="notes" aria-hidden="true" bind:this={neck} bind:clientWidth={width} onclick={ontap && tap}
+  style:--least="{columns * 44}px">
   {#each strings as string, line}<i class="string" style:top={y(line)} style:height="{1 + (STRINGS.length - 1 - string) * 0.4}px"></i>{/each}
   {#each numbers as fret (fret)}
     {#if fret}<i class="fret" style:left="{(fret - frets.from + 1) / columns * 100}%"></i><small style:left={x(fret)} style:top={y(LINES - 1)}>{fret}</small>{/if}
@@ -56,6 +76,7 @@
     <span class={["dot", look]} data-row="R" data-place={key(place)} style:left={x(place.fret)} style:top={y(strings.indexOf(place.string))}>{noteName(note, style, language())}</span>
   {/each}
 </div>
+</SideScroll>
 <ul class="only-heard">
   {#each dots as {note, place} (key(place))}
     {const values = $derived({note: fullName(note, style, language()), string: STRINGS.length - place.string, fret: place.fret})}
@@ -71,6 +92,7 @@
     margin: 0 auto;
     touch-action: manipulation;
   }
+  .tapped { min-width: var(--least); cursor: pointer; }
   i, small, .dot { position: absolute; }
   .string { left: 0; right: 0; background: #8a8577; transform: translateY(-50%); }
   .fret, .nut { top: 3%; height: calc(6 / 7 * 100% - 6%); transform: translateX(-50%); }
@@ -99,5 +121,6 @@
 
   @media (height < 500px) and (width >= 560px) {  /* beside the names */
     .neck { flex: 0 1 var(--keyboard-width); width: auto; min-width: 0; margin: 0 var(--side) 0 auto; }
+    .tapped { min-width: var(--least); }
   }
 </style>

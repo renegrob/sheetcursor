@@ -1,5 +1,6 @@
 import {describe, expect, test} from "vitest";
 import {bar, elisePage, note, page} from "../../tests/pieces.ts";
+import {correct, type Edit} from "../score/correct.ts";
 import {TICKS, type Note} from "../score/types.ts";
 import {joinPages} from "./timeline.ts";
 
@@ -125,4 +126,23 @@ test("a note knows how far its clef lowers it, from where the clef stands on", (
   const t = joinPages([page([bar(4, {clefs: [clef(0, -1), clef(0, 0, 2)]}), bar(4, {clefs: [clef(2, 0)]})],
     [note(0, 0, 4, "E2"), note(0, 0, 4, "E3", "L"), note(1, 0, 2, "E2"), note(1, 2, 2, "E3")], [], [2]), page([bar()], [note(0, 0, 4)], [], [2])]);
   expect(t.notes.map(note => note.clefOctave)).toEqual([-1, undefined, -1, undefined, undefined]);
+});
+
+describe("corrected notes", () => {
+  test("a hand set by the user counts instead of the staff, but not for a voice", () => {
+    const left = {hand: "L" as const}, t = joinPages([page([bar()], [note(0, 0, 1, "C4", "R", {...left, x: 0.3}), note(0, 1, 1, "C3", "L", {hand: "R"}), note(0, 2, 1, "D4", "V1", left)])]);
+    expect(t.notes.map(({row, staff, x}) => [row, staff, x])).toEqual([["L", 1, 0.3], ["R", 2, 0.5], ["V1", 1, 0.5]]);
+  });
+
+  test("a tied note knows all its printed notes, also over a page break", () => {
+    const t = joinPages([page([bar(), bar()], [note(0, 0, 1), note(0, 3, 1, "D4", "R", start), note(1, 0, 4, "D4", "R", {...start, ...stop})]),
+      page([bar()], [note(0, 0, 1, "D4", "R", stop)])]);
+    expect(t.notes.map(({sources}) => sources.map(({page, source}) => [page, source]))).toEqual([[[0, 0]], [[0, 1], [0, 2], [1, 0]]]);
+  });
+
+  test("repeat signs set by the user count", () => {
+    const three = page([bar(), bar(), bar()]), order = (...edits: Edit[]) => joinPages([correct(three, edits)]).repeated;
+    expect(order({when: 1, kind: "repeat", bar: 1, times: 4})).toEqual([0, 1, 0, 1, 0, 1, 0, 1, 2]);
+    expect(order({when: 1, kind: "repeat", bar: 1, start: true, times: 2})).toEqual([0, 1, 1, 2]);
+  });
 });

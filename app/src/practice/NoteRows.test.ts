@@ -44,3 +44,11 @@ test("the rows are 600 pixels wide even above a narrow keyboard", async () => {
   target.style.width = "400px";
   expect(target.querySelector("[role=group]")!.getBoundingClientRect().width).toBeLessThanOrEqual(400 - 32);
 });
+
+test("while correcting the notes are buttons, and one is picked", () => {
+  const step = stepWith({struck: [note(0, 0, 1, "E5", "R", {id: 7}), note(0, 0, 1, "G5", "R", {id: 8})]}), picked: number[] = [];
+  const buttons = [...mounted(NoteRows, {rows: ["R"], step, style: "plain", picked: step.struck[0], onpick: (note: {id: number}) => { picked.push(note.id); }}).querySelectorAll("button")];
+  expect(buttons.map(button => [button.textContent.trim(), button.ariaPressed])).toEqual([["E5", "true"], ["G5", "false"]]);
+  buttons[1].click();
+  expect(picked).toEqual([8]);
+});

@@ -1,4 +1,5 @@
 <!-- The piano keys with the notes of a step. The names are in the note rows too, so screen readers skip the keys.
+     With `ontap` a tap on a key says which one it is, and the keys are wide enough for a finger; what doesn't fit is scrolled to.
      The parent sets --keyboard-height and --keyboard-width. -->
 <script lang="ts">
   import {midi} from "../score/read.ts";
@@ -7,16 +8,18 @@
   import {language} from "../text/i18n.svelte.ts";
   import {noteName, type NameStyle, type Pitch} from "../text/names.ts";
   import {keysFor} from "./keyboard.ts";
+  import SideScroll, {show} from "./SideScroll.svelte";
 
   interface Props {
     notes: Pitch[];  // of the whole piece
     step: Step | undefined;
     style: NameStyle;
     range?: Pitch[];  // the notes whose octaves are shown
+    ontap?: (midi: number) => void;
   }
-  const {notes, step, style, range = notes}: Props = $props();
+  const {notes, step, style, range = notes, ontap}: Props = $props();
 
-  const keys = $derived(keysFor(range));
+  const keys = $derived(keysFor(range, ontap ? 1 : 0));
 
   /** The note that lights each key: struck before held, then right before left before the voices. */
   const lit = $derived.by(() => {
@@ -40,11 +43,26 @@
     }
   });
 
+  // the first of the lit keys stays in sight
+  $effect(() => {
+    void [width, lit];
+    const key = ontap && keyboard.querySelector<HTMLElement>(".struck");
+    if (key) show(key);
+  });
+
+  function tap({target}: MouseEvent) {
+    const key = (target as Element).closest<HTMLElement>("[data-key]");
+    if (key) ontap?.(Number(key.dataset.key));
+  }
+
   /** A name too wide for its key may break before the sharp or flat. */
   const breakable = (name: string) => name.replace(/[♯♭]+|(?<=^[A-H])(is|es|s)+$/, "\u200b$&");
 </script>
 
-<div class="keys" data-tour="notes" aria-hidden="true" bind:this={keyboard} bind:clientWidth={width}>
+<SideScroll on={!!ontap}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the correcting bar does the same) -->
+<div class={["keys", ontap && "tapped"]} data-tour="notes" aria-hidden="true" bind:this={keyboard} bind:clientWidth={width} onclick={ontap && tap}
+  style:--least="{keys.filter(key => !key.black).length * 34}px">
   {#each keys as key (key.midi)}
     {const on = $derived(lit.get(key.midi))}
     <div class={["key", key.black && "black", on?.look]} data-key={key.midi} data-row={on?.note.row}
@@ -53,6 +71,7 @@
     </div>
   {/each}
 </div>
+</SideScroll>
 
 <style>
   .keys {
@@ -78,6 +97,8 @@
     line-height: 1.1;
     text-align: center;
   }
+  .tapped { min-width: var(--least); cursor: pointer; }
+  .tapped .key:hover { box-shadow: inset 0 0 0 3px var(--band); }
   .black {
     z-index: 1;
     height: 62%;
@@ -91,5 +112,6 @@
 
   @media (height < 500px) and (width >= 560px) {  /* beside the names */
     .keys { flex: 0 1 var(--keyboard-width); width: auto; min-width: 0; margin: 0 var(--side) 0 auto; }
+    .tapped { min-width: var(--least); }
   }
 </style>

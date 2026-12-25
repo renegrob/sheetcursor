@@ -73,6 +73,7 @@ test("pages are read as outside the browser, the second one offline and in a new
   expect(first.read).toEqual(first.expected);
   expect(first).toMatchObject({width: 2279, height: 2816, systems: 4, timePrinted: [true, true]});
   expect(first.heads).toBeGreaterThan(250);
+  expect(first.far).toEqual([]);
   expect(first.barLines.length).toBeGreaterThan(60);  // 22 on three staves
   expect(first.sure!.notes).toHaveLength(285);
   expect(first.sure!.notes).not.toContain(null);
@@ -85,6 +86,17 @@ test("pages are read as outside the browser, the second one offline and in a new
   expect(second.read).toEqual(second.expected);
   expect(second.timePrinted).toEqual([false]);
   expect(server.asked.filter(name => name.startsWith("scanner/"))).toEqual([]);
+});
+
+// Drawn with Verovio: C6 to D8 above and A0 to B2 below, rising, falling and mixed.
+test("notes that homr leaves out, far from the staff, come with their heights", async ({page}) => {
+  await start(page, "gpu");
+  const picture = (await file("app/tests/pages/far.png")).toString("base64");
+  const {far, heads} = await page.evaluate(async picture => window.scanner.scan(await (await fetch(`data:image/png;base64,${picture}`)).blob()), picture);
+  expect(heads.length + far!.length).toBeGreaterThan(90);  // of 96
+  const at = (staff: number, x: number) => far!.find(head => head.staff === staff && Math.abs(head.x - x) < 5)?.height;
+  // in the first line B6, C7, C1, D1; the marks begin between them
+  expect([at(0, 699)! < 18.7, at(0, 775)! > 18.7, at(1, 370)! < -10.5, at(1, 447)! > -10.5]).toEqual([true, true, true, true]);
 });
 
 test("without the service worker a page is read on one thread, and without the licence texts too", async ({browser, server}) => {
@@ -149,7 +161,7 @@ test("a picture without staves has no systems, and a large one is made smaller",
     canvas.getContext("2d");
     return window.scanner.scan(await canvas.convertToBlob());
   });
-  expect(raw).toEqual({xml: "", width: 2400, height: 3200, systems: [], timePrinted: [], heads: [], barLines: [], sure: null});
+  expect(raw).toEqual({xml: "", width: 2400, height: 3200, systems: [], timePrinted: [], heads: [], far: [], barLines: [], sure: null});
 });
 
 test("a graphics chip passes the trial, gets 2 pieces of a page at once, and reads the same", async ({page}) => {

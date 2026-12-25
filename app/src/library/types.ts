@@ -1,5 +1,6 @@
 // What the library stores.
 import type {Verdict} from "../add/sharpness.ts";
+import type {Edit} from "../score/correct.ts";
 import type {Layout} from "../score/types.ts";
 import type {RawScan} from "../scanner/protocol.ts";
 import type {PieceSettings} from "../settings/settings.svelte.ts";
@@ -41,6 +42,8 @@ export interface PageRecord {
   checked: boolean;
   scan: Scan | null;
   previous: Scan | null;
+  edits?: Edit[];  // what the user has corrected in the scan, or in the example
+  previousEdits?: Edit[];  // and in the previous scan
   example?: {xml: string; layout: Layout};
 }
 

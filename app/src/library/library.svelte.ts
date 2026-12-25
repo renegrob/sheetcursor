@@ -1,5 +1,6 @@
 // The pieces and their pages: what is stored, and all that can be done with it.
 import {fetchOwn} from "../offline/page.ts";
+import type {Edit} from "../score/correct.ts";
 import type {Settings} from "../settings/settings.svelte.ts";
 import {channel} from "../tabs.ts";
 import {language} from "../text/i18n.svelte.ts";
@@ -136,10 +137,13 @@ export class Library {
     });
   }
 
-  /** The scan before it is kept as the previous one. If the page was deleted meanwhile, nothing happens. */
+  /** The scan before it is kept as the previous one, with its corrections. If the page was deleted meanwhile, nothing happens. */
   async saveScan(page: string, scan: Scan): Promise<void> {
-    await this.#changePage(page, old =>
-      ({...old, state: "ready", reason: undefined, unusable: undefined, checked: false, scan, previous: old.scan ?? old.previous}),
+    await this.#changePage(page, old => {
+      const keep = !old.scan || !old.edits && old.previousEdits;  // a corrected reading isn't given up for one without corrections
+      return {...old, state: "ready", reason: undefined, unusable: undefined, checked: false, scan, edits: undefined,
+        previous: keep ? old.previous : old.scan, previousEdits: keep ? old.previousEdits : old.edits};
+    },
     () => new Blob([JSON.stringify(scan)]).size);
   }
 
@@ -151,10 +155,33 @@ export class Library {
     });
   }
 
-  /** Swaps the scan and the previous one. */
+  /** Swaps the scan and the previous one, with their corrections. */
   async usePrevious(page: string): Promise<void> {
     await this.#changePage(page, old => old.previous &&
-      {...old, state: "ready", reason: undefined, unusable: undefined, checked: false, scan: old.previous, previous: old.scan});
+      {...old, state: "ready", reason: undefined, unusable: undefined, checked: false,
+        scan: old.previous, previous: old.scan, edits: old.previousEdits, previousEdits: old.edits});
+  }
+
+  /**
+   * Stores what the user has corrected on these pages: on all or on none. `read`: when the page's scan was made, null for the example.
+   * False if one of them has another reading or other edits by now than `before`, as from another tab. Then nothing is stored.
+   */
+  async saveEdits(changes: {page: string; read: number | null; before: Edit[]; after: Edit[]}[]): Promise<boolean> {
+    return this.#change(async stores => {
+      const olds = await Promise.all(changes.map(({page}) => stores.get("pages", page)));
+      const fits = changes.every(({read, before}, i) =>
+        olds[i] && (olds[i].scan?.at ?? null) === read && JSON.stringify(olds[i].edits ?? []) === JSON.stringify(before));
+      if (!fits) return false;
+      for (const [i, {after}] of changes.entries()) {
+        const {edits, ...page} = olds[i]!;
+        await stores.put("pages", after.length ? {...page, edits: after} : page);
+      }
+      for (const id of new Set(olds.map(page => page!.piece))) {
+        const piece = await stores.get("pieces", id);
+        if (piece) await stores.put("pieces", {...piece, changed: Date.now()});
+      }
+      return true;
+    }, () => new Blob([JSON.stringify(changes.map(({after}) => after))]).size);
   }
 
   async check(page: string, checked: boolean): Promise<void> {

@@ -1,7 +1,7 @@
 # SheetCursor: design
 
-Status: approved, 2026-12-22. Part 1, the practice view, and part 2, the scanner and the library, are built, both in `app/`. The text
-below says how they were built where that differs from the first plan. Correcting notes and the "check this" marks are part 3. Of
+Status: approved, 2026-12-22. Part 1, the practice view, part 2, the scanner and the library, and part 3, correcting notes with the
+marks for likely mistakes, are built in `app/`. The text below says how they were built where that differs from the first plan. Of
 [step 0](../../step-0-findings.md) the tests with typeset pages are left in `proof/`; its scan test page is gone, and its address leads to
 the app. A clickable mock-up is not in the repository.
 
@@ -218,14 +218,15 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   follow the printed note, so a printed Eb is never shown as D#. German names (H/B) and Do, Re, Mi are settings too. Until the user picks
   one, German starts with H/B, and French and Italian with Do, Re, Mi **(proposal)**.
   Do is always C, whatever the key, and the setting says so: "Do, Re, Mi (Do = C)".
-- Measures that don't add up carry a small "check this measure" mark. Its help text says that it only finds rhythm
+- Measures that don't add up carry a small "!" at their beginning. Its help text says that it only finds rhythm
   errors, misses about half of them, and never finds a wrong pitch.
-- Very low and very high notes carry a "check this note" mark, since homr was most likely never trained on them (see the
+- Very low and very high notes carry a "!" too, since homr was most likely never trained on them (see the
   step 0 findings): in the bass clef from the lowest C down, in the treble clef from the second-highest C up. homr
   often reads such a note as a nearby one, so the mark can't go by the note it reports. It goes by the height of the
   printed note head, which another step of homr measures. The help text says that some are missed and some marked notes
   are right. A note the user has corrected or confirmed loses its mark.
-- The piece shows how many places are marked, such as "3 places to check". One click jumps to the next one. The app
+- The piece shows how many places are marked, such as "3 places to check": in the top bar, or on a narrow screen at the lower
+  right of the sheet. One click jumps to the next one. While correcting, "This is right" beside it takes a mark away. The app
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left while the piano is shown, `K` shows or hides the piano, `V` the voice,
@@ -312,8 +313,20 @@ All small text has a contrast of at least 4.5. A dark set can follow later.
 
 ### Correcting
 
-Tap a note, or a measure in edit mode, then change pitch, accidental, length or hand; delete it; or add a note.
-The hand can also be changed for a whole passage, for music where the hands cross or share a staff.
+The pencil in the top bar or `E` starts it. The controls make way for a bar with what can be corrected, and the instrument is shown.
+The picked note is one of the current step, and its name can be tapped to pick another.
+
+- **Pitch:** a key of the keyboard or a place on the neck, the arrow keys up and down for one step, and flat, natural or sharp. A place
+  on the neck also sets the string.
+- **Length and time:** if a length changes, the notes after it in the same voice move along. "Earlier" and "Later" move a note to the next
+  sixteenth, or to where another note starts.
+- **Hand:** for one note, or for the bars of the loop, for music where the hands cross or share a staff.
+- **Ties**, also over three notes and more, deleting, and adding a note to the chord, after a note or in an empty bar.
+- **Repeats:** where one starts and ends, and how often it is played. The sheet shows what was changed. First and second endings, clefs, keys
+  and time signatures can't be corrected yet.
+
+While correcting, steps go along the page; playing follows the repeats as always.
+
 You can undo each change, and go back to the original scan for a page. Corrections survive reordering pages.
 
 ### More instruments later
@@ -426,8 +439,8 @@ stop. This boundary is what keeps approach B possible.
   right. A step with no column found keeps homr's position. All notes of a step share one position, so showing or hiding
   a hand or the voice never moves the band. On the mock-up's page this put all 57 steps on their notes; other pages are
   not checked yet, and homr finds note heads less reliably in poor photos.
-- Passes on the heights of the note heads that homr locates, for the "check this note" marks. The limit is set from
-  test pages with such notes, low and high; so far only low ones were measured.
+- Passes on the heights of the note heads that homr locates, for the marks on very low and very high notes, and also of those with more than
+  four ledger lines, which homr itself leaves out. The limits come from a drawn page with such notes, see the step 0 findings.
 - homr is pinned to one version and kept unmodified. A test guards against the skipped number-model file from Test B2.
 - Title reading is left out. The piece takes its name from the file.
 
@@ -443,7 +456,9 @@ homr's output is never changed. Corrections are stored separately and applied on
 original" simple. If a page is scanned again, the old scan and its corrections are kept as one previous version that the
 user can switch back to. They are not merged into the new scan, since its notes may differ.
 
-Corrections refer to a page by its fixed id and to a note by its place in that scan, so moving pages can't misplace them.
+Corrections refer to a page by its fixed id and to a note by its place in that scan, so moving pages can't misplace them. Each is a small
+record of what was done and when; the last one can be taken back first. If a page was corrected in another tab meanwhile, the change is refused
+and the page shown as it is stored.
 
 Each change is saved completely or not at all, in one database transaction covering the piece and its pages.
 
@@ -573,7 +588,7 @@ The app makes no promise about commercial use, which would need a closer look at
    badly, we stop and rethink before building.
 1. **Practice view** with the built-in example: notes, steps, keyboard, position band, playback. **Built.**
 2. **Scanner and library:** import, scanning, organiser, storage, export and backup, device check, "not checked yet". **Built.**
-3. **Corrections** and the "check this measure" and "check this note" marks. Then the first public release.
+3. **Corrections** and the marks for likely mistakes. **Built.**
 4. **Playing along** with a MIDI keyboard.
 5. **More instruments**, each as a separate project with its own design. The [electric guitar](2026-12-25-electric-guitar-design.md)
    came first, before part 3. **Built.**

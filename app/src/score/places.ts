@@ -25,6 +25,19 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
   return {...page, notes};
 }
 
+/**
+ * Places the notes of a corrected page. `placed` is the page before, and `seen` has the places as homr gave them. A step stays where it
+ * was, and a note that now starts with another one stands there too. Alone it stands where homr saw it: its old step can be another's.
+ */
+export function placeCorrected(page: PageScore, placed: PageScore, seen: PageScore, layout: Layout): PageScore {
+  if (page === placed) return page;
+  const before = new Map(placed.notes.map(note => [note.source, note.at])), xs = new Map(seen.notes.map(({source, x}) => [source, x]));
+  const stays = ({source, at, graceTo}: Note) => graceTo === undefined && before.get(source) === at;
+  const steps = Map.groupBy(page.notes, ({bar, at}) => `${bar} ${at}`), known = new Set([...steps].flatMap(([step, notes]) => notes.some(stays) ? [step] : []));
+  const notes = page.notes.map(note => stays(note) ? note : {...note, x: known.has(`${note.bar} ${note.at}`) ? null : xs.get(note.source) ?? null});
+  return placeSteps({...page, notes}, {...layout, steps: undefined});
+}
+
 /** The notes of a bar that start together, by their time. */
 export const stepsOf = (notes: Note[]) => [...Map.groupBy(notes, n => n.at)].sort(([a], [b]) => a - b);
 

@@ -18,7 +18,7 @@ export function mounted<Props extends Record<string, any>>(component: Component<
 
 type Shown = Note & {row: Row};
 
-const timed = (notes: Shown[]): TimedNote[] => notes.map(note => ({...note, start: 0, end: note.length, struck: true}));
+const timed = (notes: Shown[]): TimedNote[] => notes.map(note => ({...note, start: 0, end: note.length, struck: true, sources: []}));
 
 export const stepWith = ({struck = [], held = [], grace = []}: {struck?: Shown[]; held?: Shown[]; grace?: Shown[]}): Step =>
   ({at: 0, bar: 0, pass: 0, from: 0, x: 0.5, struck: timed(struck), held: timed(held), grace: timed(grace)});

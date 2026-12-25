@@ -7,6 +7,7 @@ import type {RawScan} from "./protocol.ts";
 import {withoutTab} from "./tab.ts";
 
 const AROUND = 3.5;  // staff spaces that a line has above and below its staves
+const LOWEST = -10.5, HIGHEST = 18.7;  // heights of heads beyond five ledger lines, which homr's model never learned to read
 const BETWEEN = 2;  // staff spaces: with less between them, two printed lines are one bar line, and two bars have no room for one
 
 type System = RawScan["systems"][number];
@@ -16,19 +17,28 @@ interface Seen { x: number; y: number; rest: boolean }
 
 /** All places are fractions of the picture's width or height. */
 export function pageOf(scan: RawScan): {xml: string; layout: Layout} {
-  const raw = withoutTab(scan);
+  const all = {...scan, xml: numbered(scan.xml)}, raw = withoutTab(all);
   if (!raw.systems.length) return {xml: "", layout: {width: raw.width, height: raw.height, systems: []}};
   const page = readNotes(raw.xml, raw.width), doc = new DOMParser().parseFromString(raw.xml, "application/xml");
   const parts = partsOf(doc), seen = seenIn(parts, page.bars.length), {lineOf} = linesOf(parts, seen, raw.systems);
-  const layout: Layout = {width: raw.width, height: raw.height, systems: [], steps: page.bars.map(() => ({})), ...(raw !== scan && {tab: true})};
+  const layout: Layout = {width: raw.width, height: raw.height, systems: [], steps: page.bars.map(() => ({})), ...(raw !== all && {tab: true})};
   let above = 0;
   raw.systems.forEach((system, line) => {
-    const heads = raw.heads.filter(head => head.staff >= above && head.staff < above + system.staves);
+    const first = above, mine = (heads: RawScan["heads"] = []) => heads.filter(head => head.staff >= first && head.staff < first + system.staves);
+    const far = mine(raw.far), heads = [...mine(raw.heads), ...far];
     above += system.staves;
     const bars = page.bars.flatMap((_, bar) => lineOf[bar] === line ? [bar] : []);
     if (!bars.length) return;
     const unit = system.unit / raw.width, steps = placesOf(page, bars, columnsOf(heads.map(head => head.x / raw.width), unit), unit);
     for (const {bar, at, column} of steps) if (column !== null) layout.steps![bar][at] = column;
+    const staves = page.parts.flatMap((count, part) => Array.from({length: count}, (_, i) => ({part, staff: i + 1})));
+    if (staves.length === system.staves) {  // else nobody knows which one is missing
+      for (const {x, staff, height} of far.filter(({height}) => height < LOWEST || height > HIGHEST)) {
+        const away = (column: number | null) => column === null ? Infinity : Math.abs(column - x / raw.width);
+        const {bar, at, column} = steps.reduce((best, step) => away(step.column) < away(best.column) ? step : best, steps[0] ?? {bar: 0, at: 0, column: null});
+        if (away(column) < unit) (layout.far ??= []).push({bar, at, ...staves[staff - first], low: height < LOWEST});
+      }
+    }
     const extents = bars.map(bar => ({
       steps: steps.filter(step => step.bar === bar).flatMap(({column, xs}) => column ?? xs),
       rests: seen[bar].filter(place => place.rest).map(place => place.x / raw.width),
@@ -43,6 +53,14 @@ export function pageOf(scan: RawScan): {xml: string; layout: Layout} {
   });
   markGuesses(parts, raw.timePrinted);
   return {xml: new XMLSerializer().serializeToString(doc), layout};
+}
+
+/** Each note and bar with its number, so that corrections find it also after other staves were left out. See Note.source. */
+function numbered(xml: string): string {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  doc.querySelectorAll("score-partwise > part > measure > note").forEach((note, i) => note.id = `n${i}`);
+  for (const part of partsOf(doc)) part.querySelectorAll(":scope > measure").forEach((measure, i) => measure.id = `m${i}`);
+  return new XMLSerializer().serializeToString(doc);
 }
 
 /** For each bar the notes and rests of all parts. homr notes the place in a comment "imgpos: X, Y", in pixels. */

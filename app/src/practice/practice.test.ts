@@ -331,6 +331,17 @@ describe("pages that are read while someone practises", () => {
     expect([place(p), p.loop]).toEqual([["page 1", 0, 0], {from: 0, to: 0}]);
   });
 
+  test("with a corrected page the place stays, and its notes are as corrected", () => {
+    const p = practice(piece([usual, usual], [usual, usual])), [one, two] = p.piece.pages;
+    p.select(4);
+    const before = place(p), later = p.timeline.notes.at(-1);
+    p.setPages([{...one, edits: [{when: 1, kind: "pitch", note: 0, step: "D", alter: 0, octave: 5}]}, two]);
+    expect([p.timeline.notes[0].step, place(p)]).toEqual(["D", before]);
+    expect(p.timeline.notes.at(-1)).toEqual(later);
+    p.setPages([one, two]);
+    expect(p.timeline.notes[0].step).toBe("C");
+  });
+
   test("a bar that got shorter is not left for the next one", () => {
     const p = practice(piece([usual, usual])), short = first.xml.replace(/<note><rest\/><duration>1<\/duration><staff>1<\/staff><\/note>/g, "");
     p.select(2);

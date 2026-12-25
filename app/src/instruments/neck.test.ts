@@ -19,7 +19,7 @@ test("a phone shows the frets used, at least five, and the open strings only whe
 
 test("the instrument's notes get places where they sound, an octave below what is written; voices and grace notes get none", () => {
   const notes = [note(0, 0, 4, "E3", "R", {id: 0}), note(0, 1, 1, "B3", "L", {id: 1}), note(0, 1, 1, "B4", "V1", {id: 2}), note(0, 1, 0, "C4", "R", {id: 3, graceTo: 1})];
-  const timed = notes.map(note => ({...note, start: note.at, end: note.at + note.length, struck: true}));
+  const timed = notes.map(note => ({...note, start: note.at, end: note.at + note.length, struck: true, sources: []}));
   expect([...placesFor(timed, INSTRUMENTS.guitar.lower)]).toEqual([[0, {string: 0, fret: 0}], [1, {string: 1, fret: 2}]]);
 });
 
@@ -39,4 +39,16 @@ test("the suggested place is a dot with the name, and the others are rings witho
 test("a note for which the hand has no place only gets rings, and a voice nothing", () => {
   const neck = shown(stepWith({struck: [note(0, 0, 1, "C5", "R", {id: 3}), note(0, 0, 1, "G4", "V1", {id: 4})]}));
   expect([neck.querySelectorAll(".dot").length, neck.querySelectorAll(".ring").length]).toEqual([0, 3]);
+});
+
+test("a tap on the neck says what sounds there, and on which string", () => {
+  const tapped: [number, number][] = [];
+  const target = mounted(Neck, {step: undefined, places, lower: 12, frets: {from: 0, to: 12}, style: "plain", ontap: (midi: number, string: number) => { tapped.push([midi, string]); }});
+  target.style.cssText = "width: 650px; --side: 0px; --keyboard-width: 650px; --neck-height: 140px";
+  const neck = target.querySelector(".neck")!, {left, top} = neck.getBoundingClientRect();
+  const tap = (fret: number, line: number) => neck.dispatchEvent(new MouseEvent("click", {bubbles: true, clientX: left + (fret + 0.5) * 50, clientY: top + (line + 0.5) * 20}));
+  tap(2, 5);
+  tap(0, 0);
+  tap(3, 6);  // the numbers of the frets
+  expect(tapped).toEqual([[42, 0], [64, 5]]);
 });

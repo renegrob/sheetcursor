@@ -1,8 +1,9 @@
 import {describe, expect, test} from "vitest";
-import {bar, elisePage, note, page} from "../../tests/pieces.ts";
+import {bar, CORRECTED, elisePage, note, page} from "../../tests/pieces.ts";
 import {scans} from "../../tests/scans.ts";
 import {INSTRUMENTS} from "../instruments/instruments.ts";
 import {pageOf} from "../scanner/layout.ts";
+import {correct} from "../score/correct.ts";
 import {readNotes, readPage} from "../score/read.ts";
 import {TICKS, type Clef, type PageScore} from "../score/types.ts";
 import {pedalSpans} from "../timeline/pedal.ts";
@@ -201,4 +202,12 @@ test("a guitar part under a clef with an 8 below is written with a plain clef, a
   const written = (doc: Document) => [doc.querySelectorAll("clef").length, doc.querySelector("clef-octave-change")?.textContent, [...doc.querySelectorAll("pitch > octave")].map(el => el.textContent)];
   expect(written(xml(INSTRUMENTS.guitar))).toEqual([1, undefined, ["3", "3"]]);
   expect(written(xml())).toEqual([2, "-1", ["2", "3"]]);
+});
+
+test("what the user has corrected is written", () => {
+  const score = page([bar(4, {ends: [{part: 0, staff: 1, voice: 1, end: 4 * TICKS}]})], [note(0, 0, 1), note(0, 1, 1, "D4"), note(0, 2, 2, "E4")]);
+  const xml = written(joinPages([correct(score, CORRECTED)]));
+  expect(xml).toContain(`<repeat direction="backward" times="4"/>`);
+  expect(notes(back(xml)).map(({row, start, end, pitch}) => [row, start / TICKS, end / TICKS, pitch])).toEqual(
+    [["L", 0.5, 1.5, "D0/4"], ["R", 0, 0.5, "F1/4"], ["R", 1.5, 3.5, "E0/4"]]);
 });

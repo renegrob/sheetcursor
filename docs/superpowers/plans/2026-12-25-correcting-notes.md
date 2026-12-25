@@ -15,12 +15,14 @@
 1. **How it works on the screen.** A pencil in the top bar (`E`) starts correcting. The controls at the bottom make room for the correcting bar; sheet, note names and keyboard or neck stay. You go to a place as always, tap a name to pick a note, and change it.
 2. **Fastest way to a right pitch:** tap the key on the keyboard, or the place on the guitar's neck. With tablature you tap the printed fret, and the dot then stays on that string, also where the app would suggest another. Buttons and the up and down keys move the note by one step of the staff.
 3. **A changed length moves what follows.** homr counts through a bar, so one wrong length shifts all later notes of that voice. They move along when it is put right. "Earlier" and "Later" do the same for a wrong rest. A deleted note leaves a rest.
-4. **How often a passage repeats** can be set from 2 to 8 times (your "4x"), or to "not repeated". It is heard only with the playing order "With repeats"; the bar says so while the setting is "As printed". Adding a repeat sign that homr missed is left for later.
+4. **Repeats are corrected in the same bar as notes.** Its "Repeat" menu sets how often the passage you are in is played, from 2 to 8 times (your
+   "4x"), and adds or removes the signs where a repeat starts and ends. Repeats are played by default since 2026-12-25; the menu says so if the
+   playing order was set to "As printed".
 5. **Ties can be set and removed.** The design doesn't mention them, but without this a tied note couldn't get another length.
 6. **"Check this" marks** stand on pages that nobody has marked as checked, and go when you correct the place, say "This is right", or mark the page as checked. They find rhythm mistakes and notes with more than 5 ledger lines, nothing else.
 7. **homr's own certainty isn't used for marks.** On the private guitar page it was at least 90% sure of 7 of the first 9 notes it read, and all 9 were wrong. Marks from it would look like a promise.
 8. **Undo** takes back the last change in the piece, also after a reload. There is no redo.
-9. **Left for later:** missed repeat signs, clefs, keys and time signatures; grace notes other than pitch and deleting; reading fret numbers from the tablature.
+9. **Left for later:** first and second endings, clefs, keys and time signatures; grace notes other than pitch and deleting; reading fret numbers from the tablature.
 
 ## Global Constraints
 
@@ -82,7 +84,7 @@ export type Edit = {when: number} & (    // when: Date.now(), or 1 more than the
   | {kind: "tie"; note: number; start?: boolean; stop?: boolean}
   | {kind: "delete"; note: number}
   | {kind: "add"; note: Pick<Note, "source" | "at" | "length" | "part" | "staff" | "voice" | "step" | "alter" | "octave">; bar: number; push: number}
-  | {kind: "times"; bar: number; times: number}      // 0: not repeated
+  | {kind: "repeat"; bar: number; start?: boolean; times?: number}   // what isn't given stays; times 0: no repeat ends here
   | {kind: "right"; note?: number; bar?: number});   // the user says so
 export function correct(page: PageScore, edits: Edit[]): PageScore;   // a new page; the old one stays as it is
 export const isEdit = (value: unknown): value is Edit;                // for imports
@@ -107,9 +109,9 @@ Notes and bars are named by `source`. An edit whose note or bar isn't there does
   - `move` by −1 quarter with half a quarter of rest before it moves by −½; by +¼ inserts a rest; a grace note goes along.
   - in a triplet all times stay whole numbers.
   - `delete` one of a chord, and a lone note; `add` with and without `push`, then `pitch` on the added note (`source` −1).
-  - `times` 4, and 0; an edit for note 9999 and bar 9999 changes nothing.
+  - `repeat` with `times` 4 and 0, with `start` true and false, and one of them leaves the other as it was; an edit for note 9999 and bar 9999 changes nothing.
 - [ ] `places.test.ts`: after a `move`, notes that now start together have one `x`, and places still grow within the bar; pages without edits have the same places as before.
-- [ ] `isEdit` refuses unknown kinds, fractions, a `step` "H", an `alter` beyond ±2, `times` above 8 and a `length` of 0 or less.
+- [ ] `isEdit` refuses unknown kinds, fractions, a `step` "H", an `alter` beyond ±2, `times` of 1 or above 8, and a `length` of 0 or less.
 - [ ] Fail, implement, pass. Commit `feat: edits to the notes of a page`.
 
 ### Task 3: Corrected notes in the piece
@@ -119,7 +121,7 @@ Notes and bars are named by `source`. An edit whose note or bar isn't there does
 
 - [ ] `timeline.test.ts`: `hand` "L" puts a note of the upper staff in row L, and does nothing to a voice; its place on the sheet stays. A note tied over a bar line and one tied over a page break list both sources.
 - [ ] `fingering()` takes `string?: number` with each note and gives only that string's place, if the note is on it. `fingering.test.ts`: A2 goes to fret 5 of the low string instead of the open one; a second note fixed on the same string gets null; a string that doesn't have the note is ignored.
-- [ ] `repeats.test.ts` needs nothing new; one test in `timeline.test.ts`: `times` 4 on `|: A B :|` gives A B four times in `repeated`.
+- [ ] `repeats.test.ts` needs nothing new; one test in `timeline.test.ts`: `times` 4 on `|: A B :|` gives A B four times in `repeated`, and signs added around B in A B C give A B B C.
 - [ ] `midi.test.ts` and `musicxml.test.ts`, one test each: a page with a changed pitch, length and hand and with `times` 4 is written that way (`times="4"` in MusicXML; the left hand's staff has the note).
 - [ ] `practice.test.ts`: `Practice` reads a page with its edits; a page whose edits changed is read again, the others aren't; the place stays.
 - [ ] Commit `feat: a piece is played as corrected`.
@@ -162,8 +164,10 @@ export class Editing {
   addAbove(): void;                         // to the chord: the picked note, two steps higher
   addAfter(): void;                         // same pitch and length, right after it; pushes what follows by what the rest there lacks
   confirm(): void;
-  readonly repeat: {bar: number; times: number} | null;  // of the passage the place is in, if a repeat sign ends it and it has no endings
-  setTimes(times: number): void;
+  readonly repeat: {from: number; to: number; times: number} | null;  // bars of the passage the place is in, if a repeat sign ends it and it has no endings
+  setTimes(times: number): void;            // of that passage
+  readonly startsHere: boolean; readonly endsHere: boolean;   // the signs of the bar the place is in
+  toggleStart(): void; toggleEnd(): void;   // a new end: 2 times
   undo(): void; readonly canUndo: boolean;  // the newest `when` in the piece, on all its pages; goes there
   reset(page: string): void;                // back to the scan
 }
@@ -176,7 +180,7 @@ export class Editing {
   - `addAfter` before a rest of a quarter with an eighth pushes nothing; without a rest it pushes the later notes by its length.
   - `addAbove` in `emptyBar` gives a quarter at its start: B4 for the right hand, D3 for the left.
   - after `moveBy`, `remove` and `undo` the picked note is the same one, or the nearest that is left.
-  - `repeat` is null outside, before a second start sign, and with endings; `setTimes(4)`; `setHand` for a loop of two bars leaves the other row and the bars around it.
+  - `repeat` is null outside, before a second start sign, and with endings; `setTimes(4)`; `toggleStart` and `toggleEnd` make a passage where there was none and take it away again; `setHand` for a loop of two bars leaves the other row and the bars around it.
   - `undo` after building `Editing` anew, as after a reload.
 - [ ] `tests/correcting.spec.ts`: ten changes as fast as the keys repeat are all there after a reload; two tabs; a full storage takes the change back and says so.
 - [ ] Commit `feat: correcting notes`.
@@ -187,11 +191,12 @@ export class Editing {
 
 ```
   <  >   Bar 3, step 2     v  ^   b  =  #     whole half quarter 8th 16th 32nd  .  3     Earlier Later
-  Left|Right (arrow: whole loop)   Tie   Add (arrow: to the chord, after it)   Delete   Repeat 4x   Undo (arrow: back to the scan)   Done
+  Left|Right (arrow: whole loop)   Tie   Add (arrow: to the chord, after it)   Delete   Repeat (menu)   Undo (arrow: back to the scan)   Done
 ```
 - `NoteRows`: while correcting, struck and grace notes are buttons (`aria-pressed` for the picked one). `Keyboard` and `Neck` get `ontap?: (midi: number, string?: number) => void`, and then show a pointer; the keyboard shows one octave more on each side. Screen readers and the keyboard use the bar instead. On the neck each string and fret is a target; on a phone it shows frets 0 to 12 while correcting and scrolls sideways.
 - Keys: `E` starts and ends, `Escape` ends; up and down change the pitch, `Delete` deletes, `Ctrl` or `Cmd` with `Z` undoes. Left, right, space, `L`, `M` and `T` do what they always do. Each change sounds the step, if the sound is on.
 - Hiding the instrument ends correcting. A piece with only voices can be corrected without keyboard or neck.
+- The menu "Repeat": "Bars 11 to 12 are played: 2x 3x 4x ... 8x" where there is a passage, "A repeat starts at this bar", "A repeat ends after this bar". Repeat signs that differ from the scan are drawn on the sheet at their bar line, with the number of times.
 - "Back to the scan" asks first. `BackupHint` in the library also counts corrections made since its last suggestion, and says "New sheet music or corrections aren't backed up yet."
 
 - [ ] `keys.test.ts`: the keys above, only while correcting, and never while someone types in a field.
@@ -222,7 +227,7 @@ Layout.far?: {bar: number; at: number; part: number; staff: number; low: boolean
 
 ### Task 8: Help, texts, and the end
 
-- [ ] Tour topic "correcting", which changes nothing that is stored: it starts correcting, picks a note and ends. `tour.test.ts` checks that no edit is saved. `Answers.svelte`: "you can't correct them here yet" goes, the ways to correct and "How do I set 4x?" come. All texts in de, fr and it.
+- [ ] Tour topic "correcting", which changes nothing that is stored: it starts correcting, picks a note and ends. `tour.test.ts` checks that no edit is saved. `Answers.svelte`: "you can't correct them here yet" goes, the ways to correct and "How do I change a repeat?" come. All texts in de, fr and it.
 - [ ] README, the main design ("Correcting", "Data", "Order of work") and the guitar design are brought up to date.
 - [ ] At the same time: `npm run check`, unit tests, and the browser tests in two halves with their own output folders; then `npm run test:scan` alone. An edit in a made-up piece of 12 pages with 6,000 notes shows on the screen within 200 ms on this computer, with the neck too; if not, the places on the neck are worked out only for the page that changed.
 - [ ] On this computer only: the private guitar page is corrected by its tablature from start to end, with 4x in the chorus. Note how many taps the first line takes; if it is more than three for each wrong note, say so to the user before going on.

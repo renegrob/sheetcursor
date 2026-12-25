@@ -1,4 +1,4 @@
-<!-- The names of the notes of a step: a row for each voice, and for each hand or the instrument. -->
+<!-- The names of the notes of a step: a row for each voice, and for each hand or the instrument. With `onpick` they are buttons, of which one is picked. -->
 <script lang="ts">
   import {placesOf} from "../instruments/fingering.ts";
   import {INSTRUMENTS, sounding, type Instrument} from "../instruments/instruments.ts";
@@ -9,8 +9,15 @@
   import {language, t} from "../text/i18n.svelte.ts";
   import {fullName, type NameStyle} from "../text/names.ts";
 
-  interface Props { rows: Row[]; step: Step | undefined; style: NameStyle; instrument?: Instrument }
-  const {rows, step, style, instrument = INSTRUMENTS.piano}: Props = $props();
+  interface Props {
+    rows: Row[];
+    step: Step | undefined;
+    style: NameStyle;
+    instrument?: Instrument;
+    picked?: TimedNote | null;
+    onpick?: (note: TimedNote) => void;
+  }
+  const {rows, step, style, instrument = INSTRUMENTS.piano, picked = null, onpick}: Props = $props();
 
   const voices = $derived(rows.filter(row => row.startsWith("V")));
   // the left hand stands on the left, as on the keyboard
@@ -37,13 +44,17 @@
   }
 </script>
 
+{#snippet name(note: TimedNote, look: string)}{fullName(note, style, language())}{#if look !== "struck"}
+  <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}{/snippet}
+
 <section data-tour="notes">
   {#each shown as row (row)}
     <div class={["row", !instrument.hands && "whole"]} role="group" aria-label={label(row)} data-row={row}>
       <b>{label(row)}</b>
       {#each notesOf(row) as {note, look}}
-        <span class={["note", look]} title={look === "grace" ? t("grace note") : undefined}>{fullName(note, style, language())}{#if look !== "struck"}
-          <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}</span>{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
+        {const title = $derived(look === "grace" ? t("grace note") : undefined)}
+        {#if onpick}<button class={["note", look]} {title} aria-pressed={note.id === picked?.id} onclick={() => onpick(note)}>{@render name(note, look)}</button>
+        {:else}<span class={["note", look]} {title}>{@render name(note, look)}</span>{/if}{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
       {:else}
         <small>{t("rest")}</small>
       {/each}
@@ -81,6 +92,7 @@
     font-weight: 700;
   }
   .held { border-style: dashed; background: none; color: var(--row); }
+  .note[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
   .grace { min-width: 34px; min-height: 32px; padding: 0 7px; font-size: 15px; }
 
   @media (width < 680px), (height < 500px) {
@@ -93,8 +105,8 @@
   }
   @media (height < 600px) and (width < 560px) {
     section { padding-block: 2px; }
-    .row { min-height: 32px; }
-    .note { min-height: 30px; }
+    .row { min-height: 32px; gap: 5px; }
+    .note { min-width: 38px; min-height: 30px; padding: 0 5px; font-size: 16px; }  /* four beside each other */
   }
   @media (height < 500px) and (width >= 560px) {  /* beside the keyboard */
     section { flex: 1 0 34%; align-content: center; padding-block: 0; border-top: 0; }

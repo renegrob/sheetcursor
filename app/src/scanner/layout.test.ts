@@ -1,7 +1,7 @@
 import {describe, expect, test} from "vitest";
 import checked from "../../tests/pages/faehrmann.layout.json";
 import {scans} from "../../tests/scans.ts";
-import {readPage} from "../score/read.ts";
+import {midi, readPage} from "../score/read.ts";
 import {joinPages} from "../timeline/timeline.ts";
 import {pageOf} from "./layout.ts";
 import type {RawScan} from "./protocol.ts";
@@ -77,6 +77,18 @@ describe.each(names)("%s", name => {
     const shares = stepsOnHeads(raw);
     expect(shares.right / shares.all).toBeGreaterThanOrEqual(0.95);
   });
+});
+
+test("notes and bars have their number in what homr wrote, which stays as it is", () => {
+  for (const name of names) {
+    const raw = scans[name], before = raw.xml, page = read(raw);
+    const all = [...new DOMParser().parseFromString(raw.xml, "application/xml").querySelectorAll("note")];
+    expect(all.length).toBe(raw.sure!.notes.length);
+    expect(page.notes.map(({step, octave}) => step + octave)).toEqual(
+      page.notes.map(({source}) => ["step", "octave"].map(tag => all[source].querySelector(tag)!.textContent).join("")));
+    expect(page.bars.map(bar => bar.source)).toEqual(page.bars.keys().toArray());
+    expect(raw.xml).toBe(before);
+  }
 });
 
 test("the lines of a page are where part 1's checked layout has them", () => {
@@ -155,6 +167,35 @@ test("a bar whose notes homr saw on another line shifts no other bar", () => {
 
 test("without homr's marks for new lines, the places of the notes tell the line", () => {
   expect(perLine({...scans.mendelssohn, xml: scans.mendelssohn.xml.replaceAll("new-system", "x")})).toEqual([4, 4, 4, 4, 4, 4]);
+});
+
+describe("heads with more than five ledger lines", () => {
+  // beyond heads that homr found in the first bar: in the right hand at 1141.9, in the left one at 674.8
+  const head = (x: number, staff: number, height: number) => ({x, y: 700, staff, height});
+  const far = [head(674.8, 2, -11), head(1141.9, 1, 19), head(1180.5, 1, 18.5), head(716.6, 2, -10)];
+
+  test("are known by their step and staff, and the outermost note there is in doubt", () => {
+    const raw = {...scans.faehrmann, far}, {layout} = pageOf(raw), {notes} = read(raw);
+    expect(layout.far!.map(({part, staff, low}) => [part, staff, low])).toEqual([[1, 2, true], [1, 1, false]]);
+    const unsure = notes.filter(note => note.unsure);
+    expect(unsure).toHaveLength(2);
+    for (const [i, {part, staff, low, bar, at}] of layout.far!.entries()) {
+      const pitches = notes.filter(note => note.bar === bar && note.at === at && note.part === part && note.staff === staff && note.graceTo === undefined).map(midi);
+      const mine = unsure.find(note => note.staff === staff)!;
+      expect([i, mine.bar, mine.at, midi(mine)]).toEqual([i, bar, at, low ? Math.min(...pitches) : Math.max(...pitches)]);
+    }
+  });
+
+  test("give no doubt on a line where a staff is missing, nor on the sample pages", () => {
+    const [first, ...others] = scans.faehrmann.systems;
+    expect(pageOf({...scans.faehrmann, systems: [{...first, staves: 2}, ...others], far: [head(1141.9, 1, 19)]}).layout.far).toBeUndefined();
+    for (const name of names) expect(read(scans[name]).notes.some(note => note.unsure)).toBe(false);
+  });
+
+  test("lie inside of their line", () => {
+    const below = {...head(674.8, 2, -13), y: 1000};  // the staff ends at 866
+    expect(pageOf({...scans.faehrmann, far: [below]}).layout.systems[0].bottom * scans.faehrmann.height).toBeGreaterThan(1000);
+  });
 });
 
 test("a picture without staves has no systems", () => {

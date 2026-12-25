@@ -34,6 +34,24 @@ export async function rawScan(name: Sheet) {
 }
 export const pictureOf = async (name: Sheet) => ({name: `${name}.png`, mimeType: "image/png", buffer: await file(`../../proof/web/images/${name}-scan.png`)});
 
+/** Stores a page of addPieces() as if it was read, with what homr found. */
+export async function storeScan(page: Page, id: string, raw: object, more: object = {}) {
+  await page.evaluate(([id, raw, more]) => new Promise<void>(done => {
+    indexedDB.open("sheetcursor").onsuccess = event => {
+      const db = (event.target as IDBOpenDBRequest).result, transaction = db.transaction("pages", "readwrite"), pages = transaction.objectStore("pages");
+      pages.get(id).onsuccess = ({target}) => pages.put({...(target as IDBRequest).result, example: undefined, scan: {homr: "1", at: Date.now(), raw}, ...more});
+      transaction.oncomplete = () => { db.close(); done(); };
+    };
+  }), [id, raw, more] as const);
+  await page.reload();
+}
+
+/** A page with two places to check: a bar that doesn't add up, and in its first line a very low note. */
+export async function doubtfulScan() {
+  const raw = await rawScan("beyer"), low = raw.heads.find(({staff}: {staff: number}) => staff === 1);
+  return {...raw, far: [{...low, y: low.y + 60, height: -11}]};
+}
+
 /** Waits until a page is being read, and ends that with this answer. */
 async function answer(page: Page, data: object) {
   await expect.poll(() => page.evaluate(() => (window as any).pages.length)).toBe(1);

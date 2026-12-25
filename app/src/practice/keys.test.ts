@@ -2,15 +2,17 @@ import {beforeEach, expect, onTestFinished, test} from "vitest";
 import {INSTRUMENTS} from "../instruments/instruments.ts";
 import type {Player} from "../player/player.svelte.ts";
 import {onKey} from "./keys.ts";
+import type {Editing} from "./editing.svelte.ts";
 import type {Practice} from "./practice.svelte.ts";
 
-let did: string[], practice: Practice, player: Player;
+let did: string[], practice: Practice, player: Player, editing: Editing;
 
 beforeEach(() => {
   did = [];
   const say = (what: string) => () => { did.push(what); };
   practice = {instrumentShown: true, instrument: INSTRUMENTS.piano, hasInstrument: true, voice: false, hasVoice: true, metronome: false, sound: true, pedal: true,
     toggleLoop: say("loop"), nextHands: say("hands")} as unknown as Practice;
+  editing = {on: false, undo: say("undo"), remove: say("remove"), stepBy: (by: number) => { did.push(by > 0 ? "higher" : "lower"); }} as unknown as Editing;
   player = {playing: false, play: say("play"), pause: say("pause"), forward: say("forward"), back: say("back")} as unknown as Player;
 });
 
@@ -18,7 +20,7 @@ beforeEach(() => {
 function press(key: string, html = "<p></p>", more: KeyboardEventInit = {}, type = "keydown") {
   const box = document.body.appendChild(document.createElement("div"));
   box.innerHTML = html;
-  const listen = (event: Event) => onKey(event as KeyboardEvent, practice, player);
+  const listen = (event: Event) => onKey(event as KeyboardEvent, practice, player, editing);
   addEventListener(type, listen);
   onTestFinished(() => { box.remove(); });
   const event = new KeyboardEvent(type, {key, bubbles: true, cancelable: true, ...more});
@@ -98,4 +100,27 @@ test("the space bar opens a focused list instead of playing, but plays on a slid
 test("releasing the space bar on a button doesn't press it either, as it would in Firefox", () => {
   expect(press(" ", "<button></button>", {}, "keyup")).toBe(true);
   expect(did).toEqual([]);
+});
+
+test("E starts and ends correcting, and only then keys change notes", () => {
+  const correcting = [["ArrowUp", {}], ["ArrowDown", {}], ["Delete", {}], ["z", {ctrlKey: true}], ["Z", {metaKey: true}], ["Escape", {}]] as const;
+  for (const [key, more] of correcting) expect(press(key, undefined, more)).toBe(false);
+  press("e");
+  expect(editing.on).toBe(true);
+  for (const [key, more] of correcting) {
+    for (const field of ["<input>", "<dialog open></dialog>"]) expect(press(key, field, more)).toBe(false);
+    expect(press(key, undefined, more)).toBe(true);
+  }
+  expect([did, editing.on]).toEqual([["higher", "lower", "remove", "undo", "undo"], false]);
+  press("e");
+  press("e");
+  expect(editing.on).toBe(false);
+});
+
+test("while correcting the other keys do what they always do, and a key held down goes on changing the pitch", () => {
+  editing.on = true;
+  for (const key of ["ArrowRight", "ArrowLeft", " ", "l"]) press(key);
+  press("ArrowUp", undefined, {repeat: true});
+  press("Delete", undefined, {repeat: true});
+  expect(did).toEqual(["forward", "back", "play", "loop", "higher"]);
 });

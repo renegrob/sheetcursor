@@ -1,4 +1,5 @@
 import {afterEach, expect, onTestFinished, test, vi} from "vitest";
+import type {Edit} from "../score/correct.ts";
 import {Settings} from "../settings/settings.svelte.ts";
 import {Library} from "./library.svelte.ts";
 import {isBackedUp, type Scan} from "./types.ts";
@@ -28,6 +29,7 @@ function memory(): Storage {
 
 const pictures = (...names: string[]) => names.map(name => ({name, picture: new Blob([`picture ${name}`]), thumbnail: new Blob([`small ${name}`])}));
 const scan = (xml: string): Scan => ({homr: "1", at: 5, raw: {xml, width: 100, height: 200, systems: [], timePrinted: [], heads: [], barLines: [], sure: null}});
+const edit = (note: number, when = note): Edit => ({when, kind: "delete", note});
 const titles = (library: Library) => library.pieces.map(piece => piece.title);
 const names = async (library: Library, piece: string) => (await library.pagesOf(piece)).map(page => page.name);
 const record = (library: Library, id: string) => library.pieces.find(piece => piece.id === id)!;
@@ -131,6 +133,7 @@ test("arrange, split and join move pages with their scans and marks, and a piece
   const [a, b, c, d] = record(library, id).pages;
   await library.saveScan(c, scan("c"));
   await library.check(c, true);
+  await library.saveEdits([{page: c, read: 5, before: [], after: [edit(1)]}]);
   await library.arrange(id, [c, a, b]);
   expect(await names(library, id)).toEqual(["c", "a", "b"]);
   await expect(library.picture(d)).rejects.toThrow();
@@ -138,12 +141,12 @@ test("arrange, split and join move pages with their scans and marks, and a piece
   const song = await library.split(id, [c, b], "Song");
   expect(titles(library)).toEqual(["Book", "Song"]);
   expect([await names(library, id), await names(library, song)]).toEqual([["a"], ["c", "b"]]);
-  expect((await library.pagesOf(song))[0]).toMatchObject({piece: song, checked: true, scan: scan("c")});
+  expect((await library.pagesOf(song))[0]).toMatchObject({piece: song, checked: true, scan: scan("c"), edits: [edit(1)]});
 
   await library.join(id, song);
   expect(titles(library)).toEqual(["Book"]);
   expect(await names(library, id)).toEqual(["a", "c", "b"]);
-  expect((await library.pagesOf(id))[1]).toMatchObject({piece: id, checked: true, scan: scan("c")});
+  expect((await library.pagesOf(id))[1]).toMatchObject({piece: id, checked: true, scan: scan("c"), edits: [edit(1)]});
   expect(await (await library.picture(c)).text()).toBe("picture c");
 
   await library.join(id, id);  // nothing to do, and nothing lost
@@ -358,4 +361,69 @@ test("an exported piece is backed up until it changes, and a change during the e
     await exported();
     expect(backedUp()).toBe(true);
   }
+});
+
+test("corrections are stored for several pages or for none, and stay with their reading", async () => {
+  const {library} = await emptied(), id = await library.add("A", pictures("a", "b")), [a, b] = record(library, id).pages;
+  const edits = async () => (await library.pagesOf(id)).map(page => [page.edits, page.previousEdits]);
+  await library.saveScan(a, scan("1"));
+  await library.saveScan(b, scan("1"));
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+  const {changed} = record(library, id), both = (before: Edit[], after: Edit[], read = 5) => [a, b].map((page, i) => ({page, read: i ? read : 5, before, after}));
+  expect(await library.saveEdits(both([], [edit(1)]))).toBe(true);
+  expect(record(library, id).changed).toBeGreaterThan(changed);
+  expect(await edits()).toEqual([[[edit(1)], undefined], [[edit(1)], undefined]]);
+
+  expect(await library.saveEdits(both([edit(1)], [], 6))).toBe(false);  // the second was read again meanwhile
+  expect(await library.saveEdits([{page: "gone", read: 5, before: [], after: [edit(1)]}])).toBe(false);
+  expect(await edits()).toEqual([[[edit(1)], undefined], [[edit(1)], undefined]]);
+
+  await library.saveScan(a, {...scan("2"), at: 6});
+  expect((await edits())[0]).toEqual([undefined, [edit(1)]]);
+  expect(await library.saveEdits([{page: a, read: 6, before: [], after: [edit(2)]}])).toBe(true);
+  await library.usePrevious(a);
+  expect((await edits())[0]).toEqual([[edit(1)], [edit(2)]]);
+  expect(await library.saveEdits([{page: a, read: 5, before: [edit(1)], after: []}])).toBe(true);
+  expect((await library.pagesOf(id))[0]).not.toHaveProperty("edits");
+});
+
+test("a corrected reading is kept when the one after it is read again", async () => {
+  const {library} = await emptied(), id = await library.add("A", pictures("a")), [page] = record(library, id).pages;
+  const now = async () => { const [{scan, previous, edits, previousEdits}] = await library.pagesOf(id); return [scan?.at, edits, previous?.at, previousEdits]; };
+  await library.saveScan(page, {...scan("1"), at: 1});
+  await library.saveEdits([{page, read: 1, before: [], after: [edit(1)]}]);
+  for (const at of [2, 3]) await library.saveScan(page, {...scan("2"), at});
+  expect(await now()).toEqual([3, undefined, 1, [edit(1)]]);
+  await library.saveEdits([{page, read: 3, before: [], after: [edit(2)]}]);
+  await library.saveScan(page, {...scan("4"), at: 4});
+  expect(await now()).toEqual([4, undefined, 3, [edit(2)]]);  // the later corrections
+});
+
+test("what an app without corrections stored stays, and it can't open it any more", async () => {
+  const name = fresh(), request = indexedDB.open(name, 1);
+  request.onupgradeneeded = () => {
+    for (const store of ["pieces", "pages", "drafts", "marks"]) request.result.createObjectStore(store, {keyPath: "id"});
+    request.result.createObjectStore("pictures", {keyPath: "page"});
+    request.transaction!.objectStore("marks").put({id: "kept"});
+  };
+  await new Promise<void>(done => { request.onsuccess = () => { request.result.close(); done(); }; });
+  await open(name);
+  const outcome = (request: IDBOpenDBRequest) => new Promise(done => {
+    request.onsuccess = () => {
+      const marks = request.result.transaction("marks").objectStore("marks").getAllKeys();
+      marks.onsuccess = () => { request.result.close(); done(marks.result); };
+    };
+    request.onerror = () => done(request.error!.name);
+  });
+  expect(await outcome(indexedDB.open(name))).toContain("kept");
+  expect(await outcome(indexedDB.open(name, 1))).toBe("VersionError");
+});
+
+test("two tabs can't take away each other's corrections, and the example can be corrected too", async () => {
+  const name = fresh(), one = await open(name), two = await open(name), [page] = record(one, "fuer-elise").pages;
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+  const save = (library: Library, after: Edit[]) => library.saveEdits([{page, read: null, before: [], after}]);
+  expect([await save(one, [edit(1)]), await save(two, [edit(2)])]).toEqual([true, false]);
+  expect((await two.pagesOf("fuer-elise"))[0].edits).toEqual([edit(1)]);
+  expect(isBackedUp(record(one, "fuer-elise"))).toBe(false);
 });

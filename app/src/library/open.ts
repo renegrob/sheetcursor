@@ -1,11 +1,15 @@
 // A stored piece as the practice screen needs it.
 import type {Gap, Page, Piece} from "../practice/practice.svelte.ts";
+import type {Edit} from "../score/correct.ts";
 import {pageOf} from "../scanner/layout.ts";
 import type {Library} from "./library.svelte.ts";
 import {hasNotes, StorageError, type PageRecord} from "./types.ts";
 
 type About = Omit<Piece, "pages" | "gaps">;
 type Notes = Pick<Page, "xml" | "layout">;
+
+/** Nothing where there are none, as in a page that was never corrected. */
+const corrections = (edits?: Edit[]) => ({...(edits?.length && {edits})});
 
 const notesIn = ({scan, example}: PageRecord): Notes => scan ? pageOf(scan.raw) : example!;
 
@@ -17,13 +21,21 @@ async function recordsOf(library: Library, id: string): Promise<{about: About; a
 }
 
 /** What is stored about a piece, and the notes of the pages that have some. */
-export async function notesOf(library: Library, id: string): Promise<{about: About; pages: (Notes & {id: string})[]}> {
+export async function notesOf(library: Library, id: string): Promise<{about: About; pages: (Notes & Pick<Page, "id" | "edits">)[]}> {
   const {about, all} = await recordsOf(library, id);
-  return {about, pages: all.filter(hasNotes).map(page => ({id: page.id, ...notesIn(page)}))};
+  return {about, pages: all.filter(hasNotes).map(page => ({id: page.id, ...notesIn(page), ...corrections(page.edits)}))};
 }
 
 /** When the notes of a page that was opened were read. */
 const readAt = new WeakMap<Page, number | null>();
+export const readingOf = (page: Page) => readAt.get(page) ?? null;
+
+/** The page with other corrections, as openPiece() gives it once they are stored. */
+export function withEdits(page: Page, edits: Edit[]): Page {
+  const {edits: _, ...rest} = page, next = {...rest, ...corrections(edits)};
+  readAt.set(next, readingOf(page));
+  return next;
+}
 
 /**
  * The piece with the pages that can be practised, their `records`, and the `missing` others. closePiece() releases its pictures. `before` is
@@ -39,8 +51,8 @@ export async function openPiece(library: Library, id: string, before?: Piece): P
   const pictures = await Promise.all(records.map(({id}) => old.has(id) ? null : library.picture(id)));  // all, before the first address needs a release
   const pages = records.map((record, i): Page => {
     const page = old.get(record.id), number = all.indexOf(record) + 1;
-    if (page && !notes[i] && page.number === number) return page;
-    const next = {id: record.id, number, picture: page?.picture ?? URL.createObjectURL(pictures[i]!), ...(notes[i] ?? {xml: page!.xml, layout: page!.layout})};
+    if (page && !notes[i] && page.number === number && JSON.stringify(page.edits ?? []) === JSON.stringify(record.edits ?? [])) return page;
+    const next = {id: record.id, number, picture: page?.picture ?? URL.createObjectURL(pictures[i]!), ...(notes[i] ?? {xml: page!.xml, layout: page!.layout}), ...corrections(record.edits)};
     readAt.set(next, record.scan?.at ?? null);
     return next;
   });

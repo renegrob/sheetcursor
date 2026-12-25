@@ -54,3 +54,17 @@ test("a long piece takes less than a second", () => {
     for (const [n, place] of chord.entries()) if (place) expect(STRINGS[place.string] + place.fret).toBe(chords[i][n]);
   }
 });
+
+test("a string set by the user counts, if the note is on it, also out of the hand's reach", () => {
+  const placed = (...chords: {midi: number; string?: number}[][]) => {
+    let id = 0;
+    const moments = chords.map(chord => chord.map(note => ({...note, id: id++}))), places = fingering(moments);
+    return moments.map(moment => moment.map(({id}) => { const place = places.get(id); return place && [place.string, place.fret]; }));
+  };
+  expect(placed([{midi: 45}], [{midi: 45, string: 0}])).toEqual([[[1, 0]], [[0, 5]]]);
+  const both = placed([{midi: 45, string: 0}, {midi: 42, string: 0}])[0];
+  expect(both.filter(Boolean)).toHaveLength(1);
+  expect(placed([{midi: 45, string: 5}])).toEqual([[[1, 0]]]);
+  expect(placed([{midi: 42, string: 0}, {midi: 74, string: 5}])).toEqual([[[0, 2], [5, 10]]]);
+  expect(placed([{midi: 42, string: 0}, {midi: 57, string: 1}, {midi: 61}])[0].every(Boolean)).toBe(true);  // the others still get places
+});

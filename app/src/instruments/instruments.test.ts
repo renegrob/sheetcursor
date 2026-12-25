@@ -10,6 +10,6 @@ test("tablature on any page tells of a guitar, unless a part has staves for two 
 
 test("under a clef with a small 8 below, the guitar's notes are already as low as they sound; a voice always is", () => {
   const heard = (pitch: string, row: "R" | "V1", clefOctave?: number) =>
-    sounding({...note(0, 0, 1, pitch, row), start: 0, end: 1, struck: true, clefOctave}, INSTRUMENTS.guitar);
+    sounding({...note(0, 0, 1, pitch, row), start: 0, end: 1, struck: true, sources: [], clefOctave}, INSTRUMENTS.guitar);
   expect([heard("E3", "R"), heard("E2", "R", -1), heard("E4", "R", 1), heard("E3", "V1", -1)]).toEqual([40, 40, 52, 52]);
 });

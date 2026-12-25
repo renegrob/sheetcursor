@@ -23,10 +23,11 @@ export function withoutTab(raw: RawScan): RawScan {
     if (inC[staff] && !inC[staff - 1] && systemOf[staff - 1] === systemOf[staff]) addRepeats(lines[staff - 1], line);
   });
   leaveOut(lines, inC);
+  const left = (heads: RawScan["heads"]) => heads.filter(({staff}) => !inC[staff]).map(head => ({...head, staff: music.indexOf(head.staff)}));
   return {
     ...raw, systems, sure: null,  // that counts the notes that are gone
     xml: new XMLSerializer().serializeToString(doc),
-    heads: raw.heads.filter(({staff}) => !inC[staff]).map(head => ({...head, staff: music.indexOf(head.staff)})),
+    heads: left(raw.heads), ...(raw.far && {far: left(raw.far)}),
     barLines: systems.flatMap(({edge}, system) => raw.barLines
       .filter(line => line.system === systemOf[music[system]] && crosses(line, edge)).map(line => ({...line, system}))),
   };
