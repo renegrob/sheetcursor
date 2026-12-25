@@ -7,23 +7,28 @@ import type {RawScan} from "./protocol.ts";
 export function withoutTab(raw: RawScan): RawScan {
   const doc = new DOMParser().parseFromString(raw.xml, "application/xml"), parts = doc.querySelectorAll("score-partwise > part");
   if (parts.length !== 1) return raw;
-  const lines: Element[][] = [];  // the bars of each staff
+  const lines: Element[][] = [[]];  // the bars of each staff: none if homr read none, then its mark stands in the next bar
   for (const measure of parts[0].querySelectorAll(":scope > measure")) {
-    if (!lines.length || measure.querySelector(":scope > print[new-system=yes]")) lines.push([]);
+    for (const _ of measure.querySelectorAll(":scope > print[new-system=yes]")) lines.push([]);
     lines.at(-1)!.push(measure);
   }
   const systemOf = raw.systems.flatMap(({staves}, system) => Array<number>(staves).fill(system));  // for each staff
-  const inC = lines.map(line => line[0].querySelector("clef > sign")?.textContent === "C");
-  const music = lines.flatMap((_, staff) => inC[staff] ? [] : [staff]), tab = lines.filter((_, staff) => inC[staff]).flat();
+  let sign: string | null | undefined;  // homr writes a clef only where it changes
+  const inC = lines.map(line => (sign = [...line[0]?.querySelectorAll("clef > sign") ?? []].at(-1)?.textContent ?? sign) === "C");
+  const music = lines.flatMap((_, staff) => inC[staff] || !lines[staff].length ? [] : [staff]), tab = lines.filter((_, staff) => inC[staff]).flat();
   if (lines.length !== systemOf.length || inC[0] || !tab.length || pitches(tab) >= tab.length) return raw;
 
   const systems = music.map(staff => staffAlone(raw, staff, raw.systems[systemOf[staff]]));
   if (!systems.every(system => system !== null)) return raw;
+  music.forEach((staff, i) => {
+    if (staff && !lines[staff - 1].length) dropStrays(lines[staff][0], lines[music[i - 1]]?.[0]);
+  });
   lines.forEach((line, staff) => {
-    if (inC[staff] && !inC[staff - 1] && systemOf[staff - 1] === systemOf[staff]) addRepeats(lines[staff - 1], line);
+    const above = music.findLast(other => other < staff);
+    if (inC[staff] && above !== undefined && systemOf[above] === systemOf[staff]) addRepeats(lines[above], line);
   });
   leaveOut(lines, inC);
-  const left = (heads: RawScan["heads"]) => heads.filter(({staff}) => !inC[staff]).map(head => ({...head, staff: music.indexOf(head.staff)}));
+  const left = (heads: RawScan["heads"]) => heads.filter(({staff}) => music.includes(staff)).map(head => ({...head, staff: music.indexOf(head.staff)}));
   return {
     ...raw, systems, sure: null,  // that counts the notes that are gone
     xml: new XMLSerializer().serializeToString(doc),
@@ -67,6 +72,14 @@ function addRepeats(line: Element[], tab: Element[]) {
   });
 }
 
+/** The first bar after staves without bars has their clefs, keys and repeat signs too; its own come last. A repeat that starts there and in the
+ * first bar of the line before is a sign of that line, seen on its tab. */
+function dropStrays(bar: Element, before?: Element) {
+  for (const kind of ["clef", "key"]) for (const stray of [...bar.querySelectorAll(`attributes > ${kind}`)].slice(0, -1)) stray.remove();
+  const start = "repeat[direction=forward]";
+  if (before?.querySelector(start)) bar.querySelector(start)?.parentElement!.remove();
+}
+
 /** homr writes a key only where it changes, so the next line takes over the one of a tab staff. */
 function leaveOut(lines: Element[][], inC: boolean[]) {
   let key: Element | null = null;
@@ -75,7 +88,7 @@ function leaveOut(lines: Element[][], inC: boolean[]) {
       key = line.flatMap(bar => [...bar.querySelectorAll("attributes > key")]).at(-1) ?? key;
       for (const bar of line) bar.remove();
     } else {
-      const attributes = line[0].querySelector("attributes");
+      const attributes = line[0]?.querySelector("attributes");
       if (key && attributes && !attributes.querySelector("key")) attributes.prepend(key);
       key = null;
     }

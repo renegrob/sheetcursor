@@ -6,21 +6,25 @@ import {doubts} from "./quality.ts";
 import {withoutTab} from "./tab.ts";
 
 const UNIT = 10;
-interface Line { clef: string; notes: string[]; key?: number; y: number }  // y: the lowest staff line
+/** `clef`: "" where it is as before, which homr doesn't write. `y`: the lowest staff line. */
+interface Line { clef: string; notes: string[]; key?: number; y: number }
 
-/** A page as homr gives it when it has missed a staff: one part, in which each staff is a line of its own, with a bar for each entry of `notes`. */
+/** A page as homr gives it when it has missed a staff: one part, in which each staff is a line of its own, with a bar for each entry of `notes`.
+ * Where it read no bar at all, only the line's mark, clef and key stand in the next bar it read. */
 function scan(lines: Line[], staves: number[]): RawScan {
   const heads: RawScan["heads"] = [], barLines: RawScan["barLines"] = [], systems: RawScan["systems"] = [];
-  const measures = lines.flatMap(({clef, notes, key, y}, staff) => notes.map((steps, bar) => {
-    const attributes = bar ? "" : `<attributes>${staff ? "" : "<divisions>1</divisions>"}${key === undefined ? "" : `<key><fifths>${key}</fifths></key>`}` +
-      `${staff ? "" : "<time><beats>4</beats><beat-type>4</beat-type></time>"}<clef><sign>${clef}</sign><line>2</line></clef></attributes>`;
+  const about = ({clef, key}: Line, staff: number) => `${staff ? "" : "<divisions>1</divisions>"}${key === undefined ? "" : `<key><fifths>${key}</fifths></key>`}` +
+    `${staff ? "" : "<time><beats>4</beats><beat-type>4</beat-type></time>"}${clef && `<clef><sign>${clef}</sign><line>2</line></clef>`}`;
+  const measures = lines.flatMap((line, staff) => line.notes.map((steps, bar) => {
+    const {y} = line, nothing = lines.slice(0, staff).reverse().findIndex(({notes}) => notes.length), skipped = staff ? lines.slice(staff - nothing, staff) : [];
+    const attributes = bar ? "" : `<attributes>${skipped.map(line => about(line, 1)).join("")}${about(line, staff)}</attributes>`;
     const all = [...steps].map((step, i) => {
       const x = 100 + 400 * bar + 80 * i, height = "EFGAB".indexOf(step);
       if (step === "-") return `<note><rest/><duration>4</duration></note>`;
       heads.push({x, y: y - height * UNIT / 2, staff, height});
       return `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${4 / steps.length}</duration><!-- imgpos: ${x}, ${y} --></note>`;
     });
-    return `<measure>${staff && !bar ? `<print new-system="yes"/>` : ""}${attributes}${all.join("")}</measure>`;
+    return `<measure>${staff && !bar ? `<print new-system="yes"/>`.repeat(1 + skipped.length) : ""}${attributes}${all.join("")}</measure>`;
   }));
   let first = 0;
   staves.forEach((count, system) => {
@@ -48,6 +52,19 @@ test("tab staves between the lines are left out, and each staff that is left is 
   // the four notes and the two of the tab before them keep their numbers
   expect([0, 8, 16, 24].map(i => page.notes[i].source)).toEqual([0, 10, 18, 28]);
   expect(page.bars.map(({source}) => source)).toEqual([0, 1, 4, 5, 6, 7, 10, 11]);
+});
+
+test("tab staves in which homr read no bar are counted too, and leave their clef, key and repeat sign to no other line", () => {
+  const nothing = (y: number, key?: number): Line => ({clef: "C", notes: [], key, y});
+  const raw = scan([music(100, 1), nothing(200, 0), nothing(300), music(500, 1), tab(600, 0), {...tab(700), clef: ""}, music(900, 1)], [3, 3, 1]);
+  const bars = raw.xml.split("</measure>"), start = `<barline><repeat direction="forward"/></barline>`;
+  for (const bar of [0, 2]) bars[bar] += start;
+  bars[5] += `<barline><repeat direction="backward"/></barline>`;
+  const {page, layout} = read({...raw, xml: bars.join("</measure>")});
+  expect([page.bars.length, page.tab, layout.systems.length]).toEqual([6, true, 3]);
+  expect(page.notes.map(({step}) => step).join("")).toBe("EFGABAGF".repeat(3));
+  expect(page.bars.map(({key}) => key)).toEqual([1, null, 1, null, 1, null]);
+  expect(page.bars.map(({repeatStart, repeatEnd}) => [repeatStart, repeatEnd])).toEqual([[true, 0], [false, 0], [false, 0], [false, 2], [false, 0], [false, 0]]);
 });
 
 test("a page with real notes in a C clef, or with a staff that nothing tells the place of, stays as it is", () => {
