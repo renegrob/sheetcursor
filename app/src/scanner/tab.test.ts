@@ -52,3 +52,16 @@ test("a page with real notes in a C clef, or with a staff that nothing tells the
   const silent = scan([music(100), tab(200), {clef: "G", notes: ["-", "-"], y: 400}], [2, 1]);
   expect([read(silent).page.bars.length, doubts(silent)]).toEqual([6, "staves"]);
 });
+
+test("a repeat sign that homr saw only on the tab counts for the line above it, if both have as many bars", () => {
+  const repeats = (tabBars: string[]) => {
+    const raw = scan([music(100), {...tab(200), notes: tabBars}, music(400)], [2, 1]);
+    const bars = raw.xml.split("</measure>"), sign = (direction: string) => `<barline><repeat direction="${direction}"/></barline>`;
+    bars[0] += sign("forward");
+    bars[2] += sign("forward");
+    bars[1 + tabBars.length] += sign("backward");
+    return read({...raw, xml: bars.join("</measure>")}).page.bars.map(({repeatStart, repeatEnd}) => [repeatStart, repeatEnd]);
+  };
+  expect(repeats(["B", "-"])).toEqual([[true, 0], [false, 2], [false, 0], [false, 0]]);
+  expect(repeats(["B", "-", "-"])).toEqual([[true, 0], [false, 0], [false, 0], [false, 0]]);
+});

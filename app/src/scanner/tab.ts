@@ -19,6 +19,9 @@ export function withoutTab(raw: RawScan): RawScan {
 
   const systems = music.map(staff => staffAlone(raw, staff, raw.systems[systemOf[staff]]));
   if (!systems.every(system => system !== null)) return raw;
+  lines.forEach((line, staff) => {
+    if (inC[staff] && !inC[staff - 1] && systemOf[staff - 1] === systemOf[staff]) addRepeats(lines[staff - 1], line);
+  });
   leaveOut(lines, inC);
   return {
     ...raw, systems, sure: null,  // that counts the notes that are gone
@@ -52,6 +55,16 @@ function crosses({x, top, bottom}: RawScan["barLines"][number], edge: RawScan["s
 }
 
 const nearest = (edge: RawScan["systems"][number]["edge"], x: number) => edge.reduce((a, b) => Math.abs(b[0][0] - x) < Math.abs(a[0][0] - x) ? b : a);
+
+/** homr may see a repeat sign only on the tab. With another number of bars nobody knows which bar it belongs to. */
+function addRepeats(line: Element[], tab: Element[]) {
+  if (line.length !== tab.length) return;
+  tab.forEach((bar, i) => {
+    for (const repeat of bar.querySelectorAll("barline > repeat")) {
+      if (!line[i].querySelector(`repeat[direction=${repeat.getAttribute("direction")}]`)) line[i].append(repeat.parentElement!.cloneNode(true));
+    }
+  });
+}
 
 /** homr writes a key only where it changes, so the next line takes over the one of a tab staff. */
 function leaveOut(lines: Element[][], inC: boolean[]) {
