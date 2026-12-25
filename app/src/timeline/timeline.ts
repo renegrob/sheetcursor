@@ -9,8 +9,10 @@ export interface TimedBar { start: number; length: number; number: number; page:
 /** `bar`: index in the piece. `clefOctave`: how many octaves higher (or lower, below 0) its clef makes it than such a note looks; its own octave has that in it.
  * `lowered`: it is another line's, but written for the instrument. `sources`: all printed notes that it is made of, more than one if they are tied. `page`: its index. */
 export interface TimedNote extends Note { row: Row; start: number; end: number; struck: boolean; clefOctave?: number; lowered?: boolean; sources: {page: number; source: number}[] }
-/** `repeated`: bar indexes in playing order. `rows`: of each page, part and staff. */
-export interface Timeline { bars: TimedBar[]; notes: TimedNote[]; pedal: [number, number][] | null; repeated: number[]; rows: Row[][][] }
+/** `rests`: the printed ones. `repeated`: bar indexes in playing order. `rows`: of each page, part and staff. */
+export interface Timeline { bars: TimedBar[]; notes: TimedNote[]; rests: TimedRest[]; pedal: [number, number][] | null; repeated: number[]; rows: Row[][][] }
+
+export interface TimedRest { row: Row; bar: number; start: number; x: number | null }
 
 interface Mark { time: number; down: boolean }
 
@@ -19,7 +21,7 @@ interface Mark { time: number; down: boolean }
  * tablature is left out. */
 export function joinPages(scores: PageScore[], gaps: number[] = [], {line = null}: {line?: number | null} = {}): Timeline {
   const pages = line === null ? scores.map(withoutLines) : scores;
-  const bars: TimedBar[] = [], notes: TimedNote[] = [], marks: Mark[] = [];
+  const bars: TimedBar[] = [], notes: TimedNote[] = [], rests: TimedRest[] = [], marks: Mark[] = [];
   const tied = new Map<string, TimedNote[]>();  // by row and pitch: the notes that are tied on; voices may share a pitch
   let inForce: Meter | null = null, start = 0, number = 1;
   const rows = rowsOf(pages, line), own = line !== null && line !== 1 && areSingle(pages) ? lastPart(pages) : -1;
@@ -41,11 +43,12 @@ export function joinPages(scores: PageScore[], gaps: number[] = [], {line = null
       const row = rows[p][note.part][note.staff - 1];
       join(note, p, note.hand && !row.startsWith("V") ? note.hand : row, first + note.bar, clefOctave(clefs, note), note.part === own && row.startsWith("V"));
     }
+    for (const {part, staff, bar, at, x} of page.rests ?? []) rests.push({row: rows[p][part][staff - 1], bar: first + bar, start: bars[first + bar].start + at, x});
     for (const mark of page.pedal) marks.push({time: bars[first + mark.bar].start + mark.at, down: mark.down});
   });
   if (gaps.includes(pages.length)) markGap();
   const pedal = spans(marks, start);
-  return {bars, notes, pedal: pedal.length ? pedal : null, repeated: playingOrder(bars.map(bar => bar.printed)), rows};
+  return {bars, notes, rests, pedal: pedal.length ? pedal : null, repeated: playingOrder(bars.map(bar => bar.printed)), rows};
 
   function markGap() {
     if (bars.length) bars.at(-1)!.gap = true;
@@ -80,7 +83,7 @@ export function joinPages(scores: PageScore[], gaps: number[] = [], {line = null
 function withoutLines({lines, ...page}: PageScore): PageScore {
   if (lines === undefined) return page;
   const isLeft = ({part}: {part: number}) => part < lines;
-  return {...page, notes: page.notes.filter(isLeft), parts: page.parts.slice(0, lines), bars: page.bars.map(bar => {
+  return {...page, notes: page.notes.filter(isLeft), rests: page.rests?.filter(isLeft), parts: page.parts.slice(0, lines), bars: page.bars.map(bar => {
     const ends = bar.ends.filter(isLeft);
     return {...bar, ends, length: longest(ends), clefs: bar.clefs.filter(isLeft)};
   })};

@@ -10,8 +10,9 @@ const SHORTEST = TICKS / 16;
 
 /** `at` and `length` in ticks from the start of the bar. `tied`: it isn't struck again. */
 export interface TabNote { frets: Fret[]; at: number; length: number; tied: boolean }
-/** `fits`: the lengths fill the bar. */
-export interface TabBar { notes: TabNote[]; fits: boolean }
+/** `fits`: the lengths fill the bar. `rests`: with the column where they stand, if it does. */
+export interface TabBar { notes: TabNote[]; rests: TabRest[]; fits: boolean }
+export interface TabRest { x: number; at: number; length: number }
 
 /** One way to read a sign: how long it then lasts, null if it isn't one, and how far that is from what is seen. */
 interface Reading { length: number | null; cost: number }
@@ -106,19 +107,20 @@ function hasSpot(width: number, height: number, inkAt: (column: number, row: num
   return false;
 }
 
-/** Rests stand on the inner strings, where no number is. Whether a tall one is short or long only the bar tells. */
+/** Rests stand on the inner strings, where no number is, and no repeat sign. Whether a tall one is short or long only the bar tells. */
 function restsOn(staff: TabStaff, chords: Fret[][]): Sign[] {
   const {ink, width, strings, bars} = staff;
-  const taken = [...chords.map(chord => [middleOf(chord), 14]), ...bars.map(x => [x, 8])], signs: Sign[] = [];
+  /** The dark rows of a column between a string and the next one. */
+  const darkIn = (x: number, string: number) => {
+    const first = Math.round(strings[string][x]) + 3, last = Math.round(strings[string + 1][x]) - 3;
+    return Array.from({length: Math.max(0, last - first + 1)}, (_, i) => first + i).filter(row => ink[row * width + x] > DARK);
+  };
+  const lines = Array.from({length: width}, (_, x) => x).filter(x => [0, 1, 2, 3, 4].every(string => darkIn(x, string).length > 0.7 * (strings[string + 1][x] - strings[string][x] - 6)));
+  const taken = [...chords.map(chord => [middleOf(chord), 14]), ...bars.map(x => [x, 8]), ...lines.map(x => [x, 4])], signs: Sign[] = [];
   let from = -1, top = 0, bottom = 0;
   for (let x = Math.round(3.6 * SPACE); x < width - 8; x++) {
-    const rows: number[] = [];
-    if (!taken.some(([at, around]) => Math.abs(at - x) < around)) {
-      for (let string = 1; string < 4; string++) {
-        const first = Math.round(strings[string][x]), last = Math.round(strings[string + 1][x]);
-        for (let row = first + 3; row <= last - 3; row++) if (ink[row * width + x] > DARK) rows.push(row);
-      }
-    }
+    const inner = taken.some(([at, around]) => Math.abs(at - x) < around) ? [[], [], []] : [1, 2, 3].map(string => darkIn(x, string));
+    const rows = inner[0].length && !inner[1].length && inner[2].length ? [] : inner.flat();  // the two dots of a repeat sign
     if (rows.length >= 5) {
       if (from < 0) [from, top, bottom] = [x, rows[0], rows.at(-1)!];
       [top, bottom] = [Math.min(top, rows[0]), Math.max(bottom, rows.at(-1)!)];
@@ -138,7 +140,7 @@ function restReadings(wide: number, high: number): Reading[] {
 
 /** Reads the signs of a bar so that they fill it, if there is just one best way. `before`: the last chord of the bar before, seen from this one. */
 function barOf(staff: TabStaff, signs: Sign[], length: number, before?: TabNote): TabBar {
-  if (!signs.some(({frets}) => frets)) return {notes: [], fits: true};
+  if (!signs.some(({frets}) => frets)) return {notes: [], rests: [], fits: true};
   let ways = new Map([[0, {cost: 0, count: 1, picked: [] as Reading[]}]]);  // by the time that is filled
   for (const {readings} of signs) {
     const next: typeof ways = new Map();
@@ -152,15 +154,16 @@ function barOf(staff: TabStaff, signs: Sign[], length: number, before?: TabNote)
   }
   const full = ways.get(length), fits = full !== undefined && full.count === 1 && full.cost < 6;
   const picked = fits ? full.picked : signs.map(({readings: [first]}) => first);
-  const notes: TabNote[] = [];
+  const notes: TabNote[] = [], rests: TabRest[] = [];
   let at = 0;
-  signs.forEach(({frets}, i) => {
+  signs.forEach(({x, frets}, i) => {
     const {length} = picked[i];
     if (length === null) return;
     if (frets) notes.push({frets, at, length, tied: isTied(staff, notes.at(-1) ?? before, frets, at)});
+    else if (fits) rests.push({x, at, length});
     at += length;
   });
-  return {notes, fits};
+  return {notes, rests, fits};
 }
 
 /** Whether what is here ties the chords beside it. */

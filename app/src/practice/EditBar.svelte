@@ -17,8 +17,9 @@
   const {practice, player, editing, style, page, ondone}: Props = $props();
 
   const note = $derived(editing.note), bars = $derived(practice.timeline.bars), numberOf = (bar: number) => bars[bar].number;
+  const here = $derived(practice.place);
   const place = $derived(editing.emptyBar !== null ? t("Bar {bar}, no notes", {bar: numberOf(editing.emptyBar)}) :
-    practice.place ? t("Bar {bar}, step {step}", practice.place) : "");
+    !here ? "" : here.step === null ? t("Bar {bar}, rest", {bar: here.bar}) : t("Bar {bar}, step {step}", {bar: here.bar, step: here.step}));
 
   const names: Record<Value["value"], string> = $derived({1: t("whole note"), 2: t("half note"), 4: t("quarter note"), 8: t("eighth note"), 16: t("16th note"), 32: t("32nd note")});
   const value = $derived(note && note.graceTo === undefined ? valueOf(note.length) : null);

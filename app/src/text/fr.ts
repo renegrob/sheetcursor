@@ -24,6 +24,7 @@ export default {
   "Play or pause (space bar)": "Lecture ou pause (barre d’espace)",
   "Step forward": "Pas en avant",
   "Step forward (right arrow)": "Pas en avant (flèche droite)",
+  "Bar {bar}, rest": "Mesure {bar}, silence",
   "Bar {bar}, step {step}": "Mesure {bar}, pas {step}",
   "Metronome": "Métronome",
   "Metronome on or off (T)": "Activer ou couper le métronome (T)",

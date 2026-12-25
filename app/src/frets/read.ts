@@ -7,14 +7,15 @@ import {fretsOn} from "./numbers.ts";
 import {rhythmOf} from "./rhythm.ts";
 import {tabStaves} from "./staves.ts";
 
-export const VERSION = 1;  // raise it when tablature is read better: then all pages are read again
+export const VERSION = 2;  // raise it when tablature is read better: then all pages are read again
 
 /** `x` is a fraction of the picture's width, times are in ticks from the start of the bar. `sure`: from 0 to 1. */
 export interface TabChord { x: number; at: number; length: number; tied: boolean; frets: {string: number; fret: number | "X"; sure: number}[] }
 /** `system`: its index in the layout. `top` and `bottom`: of its strings, as fractions of the picture's height. `bars`: for each bar of the system.
  * `line`: which of a system's tab staves it is, from 0; the same one has the same number in each system of the page.
- * `stems`: it has its own rhythm. Without them it only tells where the notes above are played. `ends`: when each bar ends with its rests, if that is known. */
-export interface TabLine { system: number; line: number; top: number; bottom: number; stems: boolean; bars: TabChord[][]; ends: (number | null)[] }
+ * `stems`: it has its own rhythm. Without them it only tells where the notes above are played. `ends`: when each bar ends with its rests, if that is known.
+ * `rests`: where they stand in each bar; version 1 left them out. */
+export interface TabLine { system: number; line: number; top: number; bottom: number; stems: boolean; bars: TabChord[][]; ends: (number | null)[]; rests?: {x: number; at: number; length: number}[][] }
 /** From the top of the page down. */
 export interface PageTab { version: number; lines: TabLine[] }
 
@@ -33,7 +34,7 @@ export function readTab(raw: RawScan, picture: Pick<ImageData, "data" | "width" 
     const system = places.findLastIndex(({top}) => top < staff.top);
     if (system < 0) return [];
     const {edges, lengths} = places[system], {bars, ...seen} = rhythmOf(staff, fretsOn(staff), edges, lengths);
-    return [{...seen, system, top: staff.top, bottom: staff.bottom, ends: bars.map(({notes, fits}, i) => fits && notes.length ? lengths[i] : null), bars: bars.map(({notes}) => notes.map(({frets, at, length, tied}) => ({
+    return [{...seen, system, top: staff.top, bottom: staff.bottom, ends: bars.map(({notes, fits}, i) => fits && notes.length ? lengths[i] : null), rests: bars.map(({rests}) => rests.map(rest => ({...rest, x: round(staff.xOf(rest.x))}))), bars: bars.map(({notes}) => notes.map(({frets, at, length, tied}) => ({
       x: round(staff.xOf(middle(frets))), at, length, tied, frets: frets.map(({string, fret, sure}) => ({string, fret, sure: round(sure)}))})))}];
   });
   // The staves of the same line decide together: one may only have rests, and stems of the notes above can reach another.

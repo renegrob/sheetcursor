@@ -37,6 +37,10 @@ export function planFrom(p: Playable, place: Place, first = false): Plan {
   return {step: step ? p.steps.indexOf(step) : null, notes, clicks, seconds, end, next: ahead};
 }
 
+/** When the pauses begin that come within a plan. */
+export const pausesIn = (p: Playable & Pick<Practice, "pauses">, place: Place, {end, seconds}: Plan): {at: number; place: Place}[] =>
+  p.pauses.filter(({bar, from}) => bar === place.bar && from >= place.from && from < end.from).map(({from}) => ({at: seconds - duration(p, end.from - from), place: {...place, from}}));
+
 /** One step struck by hand: with its grace notes, without the pedal. */
 export function strikeStep(p: Playable, index: number): Sound[] {
   const step = p.steps[index], lead = graceCount(step) * GRACE;

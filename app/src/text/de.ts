@@ -24,6 +24,7 @@ export default {
   "Play or pause (space bar)": "Abspielen oder Pause (Leertaste)",
   "Step forward": "Schritt vor",
   "Step forward (right arrow)": "Schritt vor (Pfeil rechts)",
+  "Bar {bar}, rest": "Takt {bar}, Pause",
   "Bar {bar}, step {step}": "Takt {bar}, Schritt {step}",
   "Metronome": "Metronom",
   "Metronome on or off (T)": "Metronom ein oder aus (T)",

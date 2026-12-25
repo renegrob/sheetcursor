@@ -33,6 +33,9 @@ export interface Meter { beats: number; beatType: number; guessed?: true }
 /** `at`, `part` and `staff` as in a note. `octave`: how many octaves higher (or lower, below 0) it sounds than written. */
 export interface Clef { at: number; part: number; staff: number; sign: "G" | "F" | "C"; line: number; octave: number }
 
+/** `at`, `part`, `staff` and `x` as in a note. */
+export interface Rest { bar: number; at: number; part: number; staff: number; x: number | null }
+
 export interface Bar {
   source: number;  // which <measure> of its part in the scan it is, from 0
   length: number;  // 0 where nothing is written: joinPages() takes the time signature in force
@@ -47,8 +50,8 @@ export interface Bar {
 }
 
 /** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. `tab`: there is tablature.
- * `lines`: from this part on, each is a line of tablature with a rhythm of its own. */
-export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[]; tab?: true; lines?: number }
+ * `lines`: from this part on, each is a line of tablature with a rhythm of its own. `rests`: the printed ones. */
+export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[]; tab?: true; lines?: number; rests?: Rest[] }
 
 /** n+1 bar lines for the n bars of a system. `lines`: where its tablature is, for each line of the page that has a part, or null where it is missing. */
 export interface Layout {

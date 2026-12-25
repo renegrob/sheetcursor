@@ -35,6 +35,11 @@ test("rests stand between the notes, and take what is left of the bar", () => {
     .toEqual(["0:1 2:1", "0:1 1:1"]);
 });
 
+for (const [name, print] of Object.entries({clear: {}, photo: {blur: 1.6, bend: 25, paper: "#cfd4cc"}})) test(`a repeat sign is no rest: ${name}`, () => {
+  expect(read({repeats: [150, 812], signs: [on(200, 0, 0), on(400, 0, 0), {x: 600, rest: "half"}, on(870, 0, 1), on(950, 1, 0), {x: 1100, rest: "quarter"}, on(1300, 0, 0, {half: true})]}, {print}).bars)
+    .toEqual(["0:1 1:1", "0:0.5 0.5:0.5 2:2"]);
+});
+
 test("a dot that was missed is put back where only one note can have it", () => {
   expect(read({signs: [on(200, 0, 0), on(400, 0, 1), on(560, 0, 0), on(700, 0, 0), on(900, 0, 0), on(1000, 0, 1), on(1100, 0, 0), on(1300, 0, 1)]}, {lengths: [FOUR, THREE]}).bars)
     .toEqual(["0:1 1:0.5 1.5:1 2.5:1 !", "0:1 1:0.5 1.5:1 2.5:0.5"]);

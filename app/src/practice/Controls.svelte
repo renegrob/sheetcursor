@@ -54,7 +54,7 @@
     <button data-tour="steps forward" aria-label={t("Step forward")} title={t("Step forward (right arrow)")} onclick={() => player.forward()}><Icon name="forward" /></button>
   </span>
 
-  <span class="place">{place ? t("Bar {bar}, step {step}", place) : ""}</span>
+  <span class="place">{#if place}{place.step === null ? t("Bar {bar}, rest", {bar: place.bar}) : t("Bar {bar}, step {step}", {bar: place.bar, step: place.step})}{/if}</span>
 
   <span class="group">
     <button class="switch" data-tour="tempo metronome" aria-label={t("Metronome")} aria-pressed={practice.metronome} title={t("Metronome on or off (T)")}

@@ -24,6 +24,7 @@ export default {
   "Play or pause (space bar)": "Riproduci o metti in pausa (barra spaziatrice)",
   "Step forward": "Passo avanti",
   "Step forward (right arrow)": "Passo avanti (freccia destra)",
+  "Bar {bar}, rest": "Battuta {bar}, pausa",
   "Bar {bar}, step {step}": "Battuta {bar}, passo {step}",
   "Metronome": "Metronomo",
   "Metronome on or off (T)": "Attiva o disattiva il metronomo (T)",

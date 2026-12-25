@@ -10,7 +10,7 @@ const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 interface Page { xml: string; layout: Layout }
 type Fret = TabChord["frets"][number];
-interface Bar { chords: TabChord[]; end: number }  // end: in ticks, with the rests after the last chord
+interface Bar { chords: TabChord[]; rests: {x: number; at: number; length: number}[]; end: number }  // end: in ticks, with the rests after the last chord
 
 /** The very same page if there is no tablature on it. */
 export function withTab(page: Page, tab?: PageTab): Page {
@@ -20,7 +20,7 @@ export function withTab(page: Page, tab?: PageTab): Page {
   const strings = tab.lines.filter(line => !line.stems && systems[line.system])
     .flatMap(line => line.bars.flatMap((chords, i) => chords.flatMap(({x, frets}) => frets.flatMap(({string, fret}) => fret === "X" ? [] : [{bar: firstBar(systems, line.system) + i, x, string: 6 - string, fret}]))));
   const keys = keysIn(page.xml);
-  const parts = Array.from({length: count}, (_, i) => partOf(i, systems.flatMap((system, s) => system.bars.slice(1).map((_, bar): Bar => ({chords: own[s][i]?.bars[bar] ?? [], end: own[s][i]?.ends[bar] ?? 0}))), keys, page.layout.width));
+  const parts = Array.from({length: count}, (_, i) => partOf(i, systems.flatMap((system, s) => system.bars.slice(1).map((_, bar): Bar => ({chords: own[s][i]?.bars[bar] ?? [], rests: own[s][i]?.rests?.[bar] ?? [], end: own[s][i]?.ends[bar] ?? 0}))), keys, page.layout.width));
   return {
     xml: page.xml.replace("</score-partwise>", `${parts.join("")}</score-partwise>`),
     layout: {...page.layout, tab: true, ...(strings.length && {strings}),
@@ -46,18 +46,26 @@ function keysIn(xml: string): number[] {
 /** The clef has an 8 below it, so the notes are written as low as they sound. */
 function partOf(line: number, bars: Bar[], keys: number[], width: number): string {
   const signs = `<attributes><divisions>${TICKS}</divisions><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes>`;
-  return `<part id="tab${line + 1}">${bars.map(({chords, end}, bar) => {
+  return `<part id="tab${line + 1}">${bars.map(({chords, rests, end}, bar) => {
     let now = 0;
+    const until = (at: number) => {
+      const signs = rests.filter(rest => rest.at >= now && rest.at < at).map(({x, at, length}) => {
+        const gap = at - now;
+        now = at + length;
+        return `${forward(gap)}<note><!--imgpos: ${x * width}--><rest/><duration>${length}</duration></note>`;
+      }).join("");
+      return signs + forward(at - now);
+    };
     const notes = chords.map((chord, i) => {
-      const gap = chord.at - now, goesOn = !!(chords[i + 1] ?? bars[bar + 1]?.chords[0])?.tied;
+      const before = until(chord.at), goesOn = !!(chords[i + 1] ?? bars[bar + 1]?.chords[0])?.tied;
       now = chord.at + chord.length;
-      return rest(gap) + chord.frets.map((fret, n) => noteOf({...chord, x: chord.x * width}, fret, n > 0, goesOn, (keys[bar] ?? 0) < 0, FIRST_ID * (line + 1) + 1000 * bar + 10 * i + fret.string)).join("");
+      return before + chord.frets.map((fret, n) => noteOf({...chord, x: chord.x * width}, fret, n > 0, goesOn, (keys[bar] ?? 0) < 0, FIRST_ID * (line + 1) + 1000 * bar + 10 * i + fret.string)).join("");
     }).join("");
-    return `<measure>${bar ? "" : signs}${notes}${end > now ? `<note><rest/><duration>${end - now}</duration></note>` : ""}</measure>`;
+    return `<measure>${bar ? "" : signs}${notes}${until(Math.max(...rests.map(({at, length}) => at + length), now))}${end > now ? `<note><rest/><duration>${end - now}</duration></note>` : ""}</measure>`;
   }).join("")}</part>`;
 }
 
-const rest = (length: number) => length > 0 ? `<forward><duration>${length}</duration></forward>` : "";
+const forward = (length: number) => length > 0 ? `<forward><duration>${length}</duration></forward>` : "";
 
 /** `id` stays the same as long as the tablature isn't read again. */
 function noteOf({x, length, tied}: TabChord, {string, fret, sure}: Fret, chord: boolean, goesOn: boolean, flats: boolean, id: number): string {

@@ -6,7 +6,7 @@ import type {Place, Spot} from "../timeline/spots.ts";
 import type {Step} from "../timeline/steps.ts";
 import type {Output} from "./audio.ts";
 import {stayAwake} from "./awake.ts";
-import {onward, planFrom, strikeStep, untilJump} from "./plan.ts";
+import {onward, pausesIn, planFrom, strikeStep, untilJump} from "./plan.ts";
 
 const EARLY = 0.06;  // seconds a step is planned ahead, so that a late timer doesn't shift it
 const PATIENCE = 1000;  // milliseconds to wait for the sound
@@ -26,6 +26,7 @@ export class Player {
   #order?: Practice["order"];
   #here?: Spot;  // the step the player went to last; undefined while it doesn't play
   #timer?: ReturnType<typeof setTimeout>;
+  #pauses: ReturnType<typeof setTimeout>[] = [];  // one for each pause until the next plan
   #letSleep = () => {};
   #ended = () => {};
   #stopEffects: () => void;
@@ -89,7 +90,8 @@ export class Player {
     this.#run++;
     this.#p.playing = this.#silent = false;
     this.#here = undefined;
-    clearTimeout(this.#timer);
+    this.#p.pauseAt(null);
+    this.#stopTimers();
     this.#out.silence();
     this.#out.idle();
     this.#letSleep();
@@ -172,7 +174,7 @@ export class Player {
     const {index, step} = this.#p;
     if (!this.#here && this.#halt && index !== this.#p.indexOf(this.#halt.step)) this.#halt = null;
     if (!this.#here || index === this.#p.indexOf(this.#here)) return;  // it was the player, or other hands, pages or another order
-    clearTimeout(this.#timer);
+    this.#stopTimers();
     this.#out.silence();
     const place = this.#inside(step);
     if (place) this.#begin(place);
@@ -205,6 +207,10 @@ export class Player {
     this.#plan(place, jump || !expected);
   }
 
+  #stopTimers() {
+    for (const timer of [this.#timer, ...this.#pauses.splice(0)]) clearTimeout(timer);
+  }
+
   #remember() {
     ({tempo: this.#tempo, loop: this.#loop, order: this.#order} = this.#p);
   }
@@ -218,6 +224,10 @@ export class Player {
     }
     for (const note of plan.notes) out.note(note, this.#at + note.at);
     for (const click of plan.clicks) out.click(click.first, this.#at + click.at);
+    this.#pauses = pausesIn(p, place, plan).map(({at, place}) => {
+      const spot = p.spotOf(place);
+      return setTimeout(() => p.pauseAt(spot), (this.#at + at - EARLY - out.now()) * 1000);
+    });
     this.#at += plan.seconds;
     const last = {end: p.spotOf(plan.end), next: plan.next && p.spotOf(plan.next)};
     this.#timer = setTimeout(() => this.#goOn(last), (this.#at - EARLY - out.now()) * 1000);

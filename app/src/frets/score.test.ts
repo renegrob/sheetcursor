@@ -69,6 +69,7 @@ test("a bar that ends with a rest is as long as it should be, also without notes
   const rests: Tab = {signs: [beat(200, 3), beat(340, 3), {x: 560, rest: "half"}, beat(860, 5), beat(1020, 5), beat(1180, 5), beat(1340, 5)]};
   const {score} = read([[rests], [rests]]), {bars} = joinPages([score], [], {line: 2});
   expect(bars.map(({printed}) => printed.ends.map(({end}) => end / TICKS))).toEqual([[4], [4], [4], [4]]);
+  expect(score.rests!.filter(({part}) => part === 1).slice(0, 1).map(({at, x}) => [at / TICKS, Math.round(x! * 160)])).toEqual([[2, 56]]);
   const tied: Tab = {signs: [...xs.slice(0, 4).map(x => beat(x, 3)), {...beat(860, 3), tied: true}, ...xs.slice(5).map(x => beat(x, 3))]};
   expect(joinPages([read([[tied]]).score], [], {line: 2}).notes.filter(({row}) => row === "R").map(({length}) => length / TICKS)).toEqual([1, 1, 1, 2, 1, 1, 1]);
 });

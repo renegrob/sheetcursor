@@ -3,7 +3,7 @@ import {STRINGS} from "../instruments/fingering.ts";
 import {correct, type Edit} from "./correct.ts";
 import {placeCorrected, placeSteps} from "./places.ts";
 import {english} from "../text/english.ts";
-import {ScoreError, TICKS, type Bar, type Clef, type Layout, type Meter, type Note, type PageScore} from "./types.ts";
+import {ScoreError, TICKS, type Bar, type Clef, type Layout, type Meter, type Note, type PageScore, type Rest} from "./types.ts";
 
 export {ScoreError};
 
@@ -69,7 +69,7 @@ export function readNotes(xml: string, width: number): PageScore {
   const parts = withoutTablature(all);
 
   const numbers = new Map([...doc.querySelectorAll("score-partwise > part > measure > note")].map((el, i) => [el, numberIn(el) ?? i]));
-  const drafts: Draft[] = [], notes: Note[] = [], pedal: PageScore["pedal"] = [];
+  const drafts: Draft[] = [], notes: Note[] = [], rests: Rest[] = [], pedal: PageScore["pedal"] = [];
   parts.forEach((part, p) => {
     let divisions = 1;
     part.querySelectorAll(":scope > measure").forEach((measure, bar) => {
@@ -105,6 +105,7 @@ export function readNotes(xml: string, width: number): PageScore {
           const staff = Number(text(el, "staff")) || 1, voice = Number(text(el, "voice")) || 1, at = Math.round(start);
           const key = `${p} ${staff} ${voice}`;
           draft.ends.set(key, {part: p, staff, voice, end: Math.max(draft.ends.get(key)?.end ?? 0, end)});
+          if (el.querySelector("rest")) rests.push({bar, at, part: p, staff, x: placeOf(el, width)});
           const pitch = el.querySelector("pitch"), step = pitch && text(pitch, "step");
           if (!step || !/^[A-G]$/.test(step)) continue;  // an import can have anything there, and downloads are written from it
           notes.push({
@@ -126,7 +127,7 @@ export function readNotes(xml: string, width: number): PageScore {
   notes.forEach((note, id) => note.id = id);
   pedal.sort((a, b) => a.bar - b.bar || a.at - b.at);
   const lines = parts.findIndex(part => part.id.startsWith("tab"));  // see withTab()
-  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf), ...(parts.length < all.length && {tab: true}), ...(lines >= 0 && {lines})};
+  return {bars: barsOf(drafts), notes, rests, pedal, parts: parts.map(stavesOf), ...(parts.length < all.length && {tab: true}), ...(lines >= 0 && {lines})};
 }
 
 /** pageOf() writes the numbers that notes and bars have in the scan as "n12" and "m3". */

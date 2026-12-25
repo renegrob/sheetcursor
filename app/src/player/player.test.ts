@@ -109,6 +109,22 @@ test("notes are planned ahead, and the band moves with them", async () => {
   expect([p.index, out.times]).toEqual([1, [0, 1]]);
 });
 
+test("the band stands on the pauses while it plays, also in a bar without notes, and stepping leaves them out", async () => {
+  const {p, player: playing} = player(practice(usual, {}, usual)), seen = () => [p.here?.bar, p.here?.struck.length, p.place?.step];
+  await playing.play();
+  await wait(2.5);
+  expect(seen()).toEqual([0, 1, 3]);
+  await wait(1);
+  expect([...seen(), p.index]).toEqual([0, 0, null, 2]);
+  expect(p.here!.x).toBeGreaterThan(p.step!.x);
+  await wait(1);
+  expect(seen()).toEqual([1, 0, null]);
+  playing.pause();
+  expect(seen()).toEqual([0, 1, 3]);
+  p.forward();
+  expect(seen()).toEqual([2, 2, 1]);
+});
+
 test("pausing silences once and plans nothing more; playing goes on from the same step", async () => {
   const {p, out, player: playing} = player(practice(usual, usual));
   await playing.play();

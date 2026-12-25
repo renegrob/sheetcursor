@@ -23,7 +23,7 @@ tried at once.
   keys. Length, time and hand can be changed too, notes tied, added and deleted, and repeats set with how often they are played. Each
   change can be undone, and a page can go back to how it was read. A "!" marks places where a mistake is likely; it finds only some of them.
 - **Practising:** a band marks your place on the sheet, with the note names of each hand and the keys on a keyboard. Step from note to
-  note, or tap the sheet to jump there. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
+  note, or tap the sheet to jump there. While it plays, the band also stands on the rests. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
 - **Electric guitar:** a sheet with tablature opens with a guitar's neck instead of the keyboard. A dot shows where to press each note, and
   rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch, and chords are strummed.
