@@ -119,6 +119,35 @@ test("after one visit the app, its example, the sounds and PDFs work offline", a
   expect(errors).toEqual([]);
 });
 
+test("the first visit fetches the files side by side, though Chrome gives an installing worker only 3 at once, and none twice", async ({page, server}) => {
+  server.delay = 30;
+  await page.goto(server.url);
+  await expect(h1(page)).toBeVisible();
+  server.most = 0;
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  expect(server.most).toBeGreaterThan(3);
+  const tables = server.asked.filter(name => name.endsWith(".bcmap"));
+  expect(tables.length).toBeGreaterThan(100);
+  expect(new Set(tables).size).toBe(tables.length);
+});
+
+test("a first visit that was cut off goes on with the rest", async ({page, server}) => {
+  server.maxAge = 0;
+  server.cut = "sounds.json";
+  await page.goto(server.url);
+  const stored = () => page.evaluate(async () => {
+    const [name] = await caches.keys();
+    return name ? (await (await caches.open(name)).keys()).map(({url}) => url).filter(url => url.endsWith(".bcmap")) : [];
+  });
+  await expect.poll(async () => (await stored()).length).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(async () => !!await navigator.serviceWorker.getRegistration())).toBe(false);
+  const before = await stored();
+  server.cut = null;
+  server.asked.length = 0;
+  await visit(page, server);
+  expect(before.filter(url => server.asked.includes(url.slice(server.url.length)))).toEqual([]);
+});
+
 test("a new version starts once no tab has the old one, and downloads only what changed", async ({context, page, server, next}) => {
   await visit(page, server);
   const other = await context.newPage();

@@ -115,6 +115,8 @@ Python packages and of Python itself;
 and adds the two headers that threads need, which GitHub Pages can't send. It starts once the app is shown and idle. A page has
 threads only if it was loaded through the worker, so the first visit reloads once, when "Add sheet music" is opened
 ([isolate.ts](app/src/offline/isolate.ts)). Without the worker all works, but online and with one thread. The scanner keeps its own files.
+On the first visit the page helps the worker: it fetches the files ahead, 32 at once, as Chrome gives a worker that is being
+installed only 3 downloads at once. The worker then takes them from the browser's cache.
 
 The build lists every file with its SHA-256 in `sw.js` and makes the version from that list
 ([service-worker.ts](app/scripts/service-worker.ts)). A new version is used only once all its files are there and match; only
@@ -181,7 +183,8 @@ reading, and a visit offline.
 
 **The scan test page** of step 0 was at `scan-test/` until part 2 was done. [app/public/scan-test](app/public/scan-test) leads its
 visitors to the app: its service worker replaces the old one and deletes what that page has stored, about 230 MB. For those who
-never go there again, the app's own service worker deletes these files too. Else it leaves this folder alone. Keep it for as long as someone may still have the old page.
+never go there again, the app's own service worker deletes these files too. Else it leaves this folder alone. Keep it for as long as
+someone may still have the old page.
 
 ## Running the step 0 code
 

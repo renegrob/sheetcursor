@@ -5,14 +5,25 @@ import {ask} from "./page.ts";
 
 const RELOADED = "sheetcursor-reloaded";  // in this tab: when the reload was, or 0 once the window is open again
 const FRESH = 60_000;  // ms
+const AT_ONCE = 32;  // downloads
 
 let patience = 5000;  // ms
 let registering: Promise<ServiceWorkerRegistration | undefined> | undefined;
 
+/** Into the browser's own cache, where the worker finds them while it is installed. What fails here it downloads itself. */
+async function fetchAhead(paths: string[]) {
+  const left = paths.values();
+  await Promise.all(Array.from({length: AT_ONCE}, async () => {
+    for (const path of left) await fetch(path).then(response => response.blob()).catch(() => {});
+  }));
+}
+
 /** Undefined if the browser blocks it or it can't be downloaded. The development server has none. */
 function register() {
   if (!import.meta.env.PROD || !navigator.serviceWorker) return Promise.resolve(undefined);
-  return registering ??= navigator.serviceWorker.register("sw.js").catch(error => {
+  if (registering) return registering;
+  navigator.serviceWorker.addEventListener("message", ({data}) => { if (data.kind === "fetch ahead") void fetchAhead(data.paths); });
+  return registering = navigator.serviceWorker.register("sw.js").catch(error => {
     console.warn("Not kept for offline use:", error);
     return undefined;
   });

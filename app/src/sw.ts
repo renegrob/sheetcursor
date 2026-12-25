@@ -28,30 +28,45 @@ async function isOnlyTab() {
 /** Whether a page is of this version, told by the address of its code. */
 const isOwn = (page: string) => page.startsWith(ROOT) && Object.hasOwn(app.files, page.slice(ROOT.length));
 
-/** Keeps one file: the copy that is there already, also from another version, or else a download. */
-async function keep(path: string, sha256: string, cache: Cache, others: Cache[]) {
+/** Keeps one file: the copy that is there already, also from another version, or else a download. `ahead`: a page may just have fetched it. */
+async function keep(path: string, sha256: string, cache: Cache, others: Cache[], ahead = false) {
   const address = ROOT + path;
   for (const from of [cache, ...others]) {
     const kept = await from.match(address);
     if (kept && await isRight(kept, sha256)) return from === cache ? undefined : cache.put(address, kept);
   }
   // GitHub's servers can answer with an old file for minutes after an update
-  const response = await fetch(address, {cache: "no-cache"});
-  if (!response.ok || !await isRight(response, sha256)) throw new Error(`Not of version ${app.version}: ${path}`);
-  await cache.put(address, response);
+  for (const mode of ahead ? ["default", "no-cache"] as const : ["no-cache"] as const) {
+    const response = await fetch(address, {cache: mode});
+    if (response.ok && await isRight(response, sha256)) return cache.put(address, response);
+  }
+  throw new Error(`Not of version ${app.version}: ${path}`);
+}
+
+/**
+ * On the first visit the page fetches the files ahead, into the browser's own cache (src/offline/isolate.ts). Chrome gives a
+ * worker only 3 downloads at once while it is installed, and GitHub can take half a second for each of the many small files.
+ */
+async function askForHelp() {
+  const paths = await missing();
+  for (const page of await worker.clients.matchAll({type: "window", includeUncontrolled: true})) {
+    if (page.url.startsWith(ROOT)) return page.postMessage({kind: "fetch ahead", paths});
+  }
 }
 
 /** Fails while a file is missing, old or cut off. The version before then stays, and the next visit goes on with the rest. */
 async function install() {
   const cache = await caches.open(CACHE), names = await cachesOfOthers();
   const others = await Promise.all(names.map(name => caches.open(name))), left = Object.entries(app.files).values();
+  const first = !names.length;
+  if (first) await askForHelp();
   await Promise.all(Array.from({length: AT_ONCE}, async () => {
-    for (const [path, sha256] of left) await keep(path, sha256, cache, others);
+    for (const [path, sha256] of left) await keep(path, sha256, cache, others, first);
   }));
   await cache.put(COMPLETE, new Response());
   // Another version of the app may be open, so this one waits until that is closed, or a page asks it to take over. The old
   // test page's worker needs no such care.
-  if (!names.length) await worker.skipWaiting();
+  if (first) await worker.skipWaiting();
 }
 
 /** Other projects at the same github.io address have caches too, so this deletes only the app's own. */
