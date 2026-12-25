@@ -52,6 +52,9 @@ class Paper implements Output {
   volume(notes: boolean, clicks: boolean) { this.volumes.push([notes, clicks]); }
   stretch(from: number, factor: number) { this.stretched.push([from - this.notes[0].at, factor]); }
   cut(at: number) { for (const note of this.notes) note.length = Math.min(note.length, Math.max(0, at - note.at)); }
+  press() {}
+  release() {}
+  drop() {}
   silence() { this.silenced++; }
   idle() { this.resting = true; }
   close() { this.closed = true; }

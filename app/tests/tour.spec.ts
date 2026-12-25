@@ -96,7 +96,7 @@ test("the buttons, the list and the keys go through the topics", async ({page}) 
 
   await inCard(page, "Topics").click();
   await expect(card(page).getByRole("listitem")).toHaveText(["Your place on the sheet", "Step by step", "Note names and keys", "Play",
-    "Tempo and metronome", "Left, both, right", "Practise a passage", "Sustain pedal", "More room for the sheet", "Correct notes", "Settings and keys", "Your own sheet music"]);
+    "Tempo and metronome", "Left, both, right", "Practise a passage", "Sustain pedal", "Play along", "More room for the sheet", "Correct notes", "Settings and keys", "Your own sheet music"]);
   await inCard(page, "More room for the sheet").click();
   await expect(title(page)).toHaveText("More room for the sheet");
   await expect(card(page).getByRole("listitem")).toHaveCount(0);
@@ -300,7 +300,7 @@ test("Help lists the topics, folds open what it explains, and starts the tour", 
   await openExample(page);
   await button(page, "Help").click();
   const help = page.getByRole("dialog", {name: "Help"});
-  await expect(help.getByRole("list").first().getByRole("button")).toHaveCount(12);
+  await expect(help.getByRole("list").first().getByRole("button")).toHaveCount(13);
   for (const [question, answers] of [
     ["What reading sheet music needs", ["Chrome or Edge", "Android", "only once", ...existsSync(SCANNER) ? [/about 2\d\d MB/] : []]],
     ["How to take a good photo", ["flat", "straight above", "even light", "whole page"]],
@@ -317,7 +317,7 @@ test("Help lists the topics, folds open what it explains, and starts the tour", 
     await fold.getByText(question).click();
     for (const answer of answers) await expect(fold.getByText(answer).first()).toBeVisible();
   }
-  await expect(help.getByRole("rowheader")).toHaveText(["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "1 – 9", "M", "T", "P"]);
+  await expect(help.getByRole("rowheader")).toHaveText(["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "1 – 9", "M", "T", "P", "A", "E"]);
   await help.getByRole("button", {name: "Practise a passage"}).click();
   await expect(help).toBeHidden();
   await expect(title(page)).toHaveText("Practise a passage");

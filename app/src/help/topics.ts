@@ -1,6 +1,8 @@
 // The topics of the tour: what the card says, and a demonstration with the same methods the controls call.
+import {Midi} from "../midi/midi.svelte.ts";
 import type {Player} from "../player/player.svelte.ts";
 import type {Editing} from "../practice/editing.svelte.ts";
+import {tiny} from "../practice/phone.ts";
 import type {Practice} from "../practice/practice.svelte.ts";
 import {TICKS} from "../score/types.ts";
 import {english} from "../text/english.ts";
@@ -18,6 +20,7 @@ export interface Topic {
 }
 
 const onKeyboard = (p: Practice) => p.instrument.view === "keyboard", onNeck = (p: Practice) => p.instrument.view === "neck";
+const canPlayAlong = () => Midi.possible && !tiny.current;
 const has = (p: Practice, hand: "R" | "L") => p.timeline.notes.some(note => note.row === hand);
 
 /** Shows the instrument for two steps. */
@@ -235,6 +238,17 @@ export const TOPICS: Topic[] = [
     },
   },
   {
+    id: "along", target: "along",
+    title: english("Play along"),
+    text: english("Connect a MIDI keyboard, and the app hears what you play: the band waits until you have pressed the right keys. The browser asks you for permission first."),
+    fits: p => canPlayAlong() && onKeyboard(p) && p.hasInstrument,
+    async show(p, _player, wait) {  // only words: a demonstration would make the browser ask
+      ready(p);
+      p.instrumentShown = true;
+      await wait(1);
+    },
+  },
+  {
     id: "room", target: "instrument",
     title: english("More room for the sheet"),
     text: english("Hide the names and the keyboard when you no longer need them. The sheet gets the space."),
@@ -285,4 +299,4 @@ export const TOPICS: Topic[] = [
 ];
 
 /** What the tour shows with the example, which is for the piano and has no voice. For where the example isn't open yet. */
-export const EXAMPLE_TOPICS = TOPICS.filter(topic => !["voice", "neck", "neck room"].includes(topic.id));
+export const EXAMPLE_TOPICS = TOPICS.filter(({id}) => !["voice", "neck", "neck room"].includes(id) && (id !== "along" || canPlayAlong()));

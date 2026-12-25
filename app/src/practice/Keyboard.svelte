@@ -2,6 +2,7 @@
      With `ontap` a tap on a key says which one it is, and the keys are wide enough for a finger; what doesn't fit is scrolled to.
      The parent sets --keyboard-height and --keyboard-width. -->
 <script lang="ts">
+  import type {Played} from "../along/step.ts";
   import {midi} from "../score/read.ts";
   import type {Step} from "../timeline/steps.ts";
   import type {TimedNote} from "../timeline/timeline.ts";
@@ -15,9 +16,10 @@
     step: Step | undefined;
     style: NameStyle;
     range?: Pitch[];  // the notes whose octaves are shown
+    played?: Played | null;  // on a MIDI keyboard
     ontap?: (midi: number) => void;
   }
-  const {notes, step, style, range = notes, ontap}: Props = $props();
+  const {notes, step, style, range = notes, played = null, ontap}: Props = $props();
 
   const keys = $derived(keysFor(range, ontap ? 1 : 0));
 
@@ -65,8 +67,10 @@
   style:--least="{keys.filter(key => !key.black).length * 34}px">
   {#each keys as key (key.midi)}
     {const on = $derived(lit.get(key.midi))}
-    <div class={["key", key.black && "black", on?.look]} data-key={key.midi} data-row={on?.note.row}
+    {const right = $derived(played?.right.has(key.midi)), wrong = $derived(played?.wrongNow.has(key.midi))}
+    <div class={["key", key.black && "black", on?.look, right && "right", wrong && "wrong"]} data-key={key.midi} data-row={on?.note.row}
       style:left="{key.left * 100}%" style:width="{key.width * 100}%">
+      {#if right || wrong}<i>{right ? "✓" : "×"}</i>{/if}
       {#if on}<span>{breakable(noteName(on.note, style, language()))}</span>{/if}
     </div>
   {/each}
@@ -108,6 +112,10 @@
   }
   .struck { background: var(--row); border-color: var(--row); color: #fff; }
   .held { background: color-mix(in srgb, var(--row) 38%, #fff); border-color: var(--row); color: var(--text); }
+  .right { background: var(--good-light); border-color: var(--good); color: var(--good); }
+  .wrong { background: var(--wrong-light); border-color: var(--wrong); color: var(--wrong); }
+  i { position: absolute; z-index: 2; bottom: 24px; font: 700 20px/1 sans-serif; }  /* above the black keys beside it */
+  .black i { font-size: 16px; }
   span { min-width: 0; }
 
   @media (height < 500px) and (width >= 560px) {  /* beside the names */

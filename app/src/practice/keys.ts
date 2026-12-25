@@ -1,9 +1,10 @@
 // The keys of the practice screen.
+import type {PlayAlong} from "../along/along.svelte.ts";
 import type {Player} from "../player/player.svelte.ts";
 import type {Editing} from "./editing.svelte.ts";
 import type {Practice} from "./practice.svelte.ts";
 
-type Action = (p: Practice, player: Player, editing: Editing) => void;
+type Action = (p: Practice, player: Player, editing: Editing, along: PlayAlong) => void;
 
 const forward: Action = (_, player) => player.forward();
 const back: Action = (_, player) => player.back();
@@ -18,6 +19,7 @@ const SWITCHES: Partial<Record<string, Action>> = {
   m: p => { p.sound = !p.sound; },
   t: p => { p.metronome = !p.metronome; },
   p: p => { if (p.instrument.pedal) p.pedal = !p.pedal; },
+  a: (_, __, ___, along) => { along.on = !along.on; },
   e: (_, __, editing) => { editing.on = !editing.on; },
 };
 
@@ -51,9 +53,9 @@ function actionOf(e: KeyboardEvent, correcting: boolean): Action | undefined {
 export const practiceKey = (e: KeyboardEvent) => actionOf(e, false) !== undefined;
 
 /** For `keydown` and `keyup`. */
-export function onKey(e: KeyboardEvent, p: Practice, player: Player, editing: Editing): void {
+export function onKey(e: KeyboardEvent, p: Practice, player: Player, editing: Editing, along: PlayAlong): void {
   const action = actionOf(e, editing.on);
   if (!action) return;
   e.preventDefault();  // else the sheet scrolls, or a focused button is pressed: in Firefox only when the key goes up
-  if (e.type === "keydown" && (HELD.has(e.key) || !e.repeat)) action(p, player, editing);
+  if (e.type === "keydown" && (HELD.has(e.key) || !e.repeat)) action(p, player, editing, along);
 }

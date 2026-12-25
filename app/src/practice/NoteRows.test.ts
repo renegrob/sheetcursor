@@ -46,6 +46,21 @@ test("the rows are 600 pixels wide even above a narrow keyboard", async () => {
   expect(target.querySelector("[role=group]")!.getBoundingClientRect().width).toBeLessThanOrEqual(400 - 32);
 });
 
+test("wrong keys stand at the nearer hand without moving anything, and each is announced, also the same one again", async () => {
+  await page.viewport(390, 800);
+  const step = stepWith({struck: [note(0, 0, 1, "C4"), ...["F4", "G4", "C5"].map(pitch => note(0, 0, 1, pitch, "R", {alter: 1})), note(0, 0, 1, "C2", "L")]});
+  const played = (...wrong: number[]) => ({right: new Set([60]), missed: new Set<number>(), wrong, wrongNow: new Set(wrong)});
+  const show = (...wrong: number[]) => {
+    const target = mounted(NoteRows, {rows: ["R", "L"], step, style: "solfege", listening: true, played: played(...wrong)});
+    target.style.width = "390px";
+    return target;
+  };
+  const target = show(37, 70, 61);
+  expect([...target.querySelectorAll("[role=group]")].map(row => row.querySelectorAll(".wrong").length)).toEqual([1, 2]);
+  expect(target.querySelector("[role=status]")!.textContent).toMatch(/^wrong: /);
+  expect(target.getBoundingClientRect().height).toBe(show().getBoundingClientRect().height);
+});
+
 test("while correcting the notes are buttons, and one is picked", () => {
   const step = stepWith({struck: [note(0, 0, 1, "E5", "R", {id: 7}), note(0, 0, 1, "G5", "R", {id: 8})]}), picked: number[] = [];
   const buttons = [...mounted(NoteRows, {rows: ["R"], step, style: "plain", picked: step.struck[0], onpick: (note: {id: number}) => { picked.push(note.id); }}).querySelectorAll("button")];

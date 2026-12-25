@@ -37,6 +37,24 @@ export function planFrom(p: Playable, place: Place, first = false): Plan {
   return {step: step ? p.steps.indexOf(step) : null, notes, clicks, seconds, end, next: ahead};
 }
 
+/** All that sounds from a place until another one, or until the piece ends or a page is missing. At `until` itself only what leads there: if that is where it begins, it goes around the loop.
+ * A loop has no end of its own, so without `until` nothing of it is planned. */
+export function soundsUntil(p: Playable, from: Place, until: Place | null): Sound[] {
+  const sounds: Sound[] = [];
+  if (p.loop && !until) return sounds;
+  let seconds = 0, first = true;
+  for (let place: Place | null = from; place; first = false) {
+    const ahead = until && sameBar(place, until) ? until.from - place.from : NaN;  // ticks
+    if (!first && ahead === 0) break;
+    const plan = planFrom(p, place), isIn = ahead > 0 && ahead < plan.end.from - place.from, end = isIn ? duration(p, ahead) : Infinity;
+    sounds.push(...plan.notes.filter(({at}) => at < end).map(note => ({...note, at: seconds + note.at, until: seconds + note.until})));
+    if (isIn) break;
+    seconds += plan.seconds;
+    place = onward(p, plan.end);
+  }
+  return sounds;
+}
+
 /** One step struck by hand: with its grace notes, without the pedal. */
 export function strikeStep(p: Playable, index: number): Sound[] {
   const step = p.steps[index], lead = graceCount(step) * GRACE;

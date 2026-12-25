@@ -44,6 +44,9 @@ class Ear implements Output {
   volume() {}
   stretch() {}
   cut() {}
+  press() {}
+  release() {}
+  drop() {}
   silence() { this.ringing = false; }
   idle() {}
   close() {}
@@ -134,9 +137,9 @@ describe("going through the topics", () => {
 
 describe("the demonstrations", () => {
   const PIECES: [string, () => Piece | Promise<Piece>, string][] = [
-    ["Für Elise", elise, "place steps notes play tempo hands loop pedal room correcting keys add"],
-    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal room correcting keys add"],
-    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal room correcting keys add"],
+    ["Für Elise", elise, "place steps notes play tempo hands loop pedal along room correcting keys add"],
+    ["one bar for one hand", () => made(1, ["R"]), "place steps notes play tempo loop pedal along room correcting keys add"],
+    ["a slow piece with a voice", () => made(6, ["R", "L", "V"], 30), "place steps notes play tempo hands voice loop pedal along room correcting keys add"],
     ["voices alone", () => made(3, ["V"]), "place steps notes play tempo voice loop correcting keys add"],
   ];
 

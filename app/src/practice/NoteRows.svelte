@@ -1,5 +1,6 @@
 <!-- The names of the notes of a step: a row for each voice, and for each hand or the instrument. With `onpick` they are buttons, of which one is picked. -->
 <script lang="ts">
+  import type {Played} from "../along/step.ts";
   import {placesOf} from "../instruments/fingering.ts";
   import {INSTRUMENTS, sounding, type Instrument} from "../instruments/instruments.ts";
   import {midi} from "../score/read.ts";
@@ -9,6 +10,7 @@
   import Icon from "./Icon.svelte";
   import type {Line} from "./practice.svelte.ts";
   import {language, t} from "../text/i18n.svelte.ts";
+  import {spelled} from "../text/spelled.ts";
   import {fullName, type NameStyle} from "../text/names.ts";
 
   interface Props {
@@ -18,10 +20,13 @@
     instrument?: Instrument;
     lines?: Line[];  // where the sheet has several for the instrument
     onneck?: (line: number) => void;  // another one should be on the neck
+    played?: Played | null;  // on a MIDI keyboard
+    listening?: boolean;  // to that keyboard
+    fifths?: number;  // the key, for the names of wrong ones
     picked?: TimedNote | null;
     onpick?: (note: TimedNote) => void;
   }
-  const {rows, step, style, instrument = INSTRUMENTS.piano, lines = [], onneck, picked = null, onpick}: Props = $props();
+  const {rows, step, style, instrument = INSTRUMENTS.piano, lines = [], onneck, played = null, listening = false, fifths = 0, picked = null, onpick}: Props = $props();
 
   const voices = $derived(rows.filter(row => row.startsWith("V")));
   // the left hand stands on the left, as on the keyboard
@@ -43,6 +48,15 @@
   const missing = (note: TimedNote) => instrument.view === "neck" && !note.row.startsWith("V") && !placesOf(sounding(note, instrument)).length;
   const upwards = (notes: TimedNote[]) => notes.toSorted((a, b) => midi(a) - midi(b));
 
+  const isRight = (note: TimedNote, look: string) => look === "struck" && !note.row.startsWith("V") && played?.right.has(sounding(note, instrument));
+
+  /** The wrong keys, the last one first. Each belongs to the hand whose note is nearest. */
+  function wrongIn(row: Row) {
+    const notes = step?.struck.filter(note => hands.some(hand => hand === note.row)) ?? [];
+    const away = (note: TimedNote, key: number) => Math.abs(midi(note) - key);
+    return played && notes.length ? played.wrong.filter(key => notes.reduce((best, note) => away(note, key) < away(best, key) ? note : best).row === row).slice(-4).reverse() : [];
+  }
+
   function notesOf(row: Row) {
     if (!step) return [];
     return [
@@ -63,14 +77,15 @@
       {#each notesOf(row) as {note, look}}
         {const title = $derived(look === "grace" ? t("grace note") : undefined)}
         {#if onpick}<button class={["note", look]} {title} aria-pressed={note.id === picked?.id} onclick={() => onpick(note)}>{@render name(note, look)}</button>
-        {:else}<span class={["note", look]} {title}>{@render name(note, look)}</span>{/if}{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
+        {:else}<span class={["note", look, isRight(note, look) && "right"]} {title}>{@render name(note, look)}{#if isRight(note, look)}<i aria-hidden="true">✓</i>{/if}</span>{/if}{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
       {:else}
         <small>{t("rest")}</small>
-      {/each}{#if lines.length && shown.length > 1}
+      {/each}{#if wrongIn(row).length}<span class="wrongs" aria-hidden="true">{#each wrongIn(row) as key}<span class="note wrong">× {fullName(spelled(key, fifths), style, language())}</span>{/each}</span>{/if}{#if lines.length && shown.length > 1}
         {const line = $derived(lines.find(({number}) => number === numberOf(row)))}
         {#if line?.neck}<small class="neck">{t("on the neck")}</small>{:else if line}<button class="neck" aria-label={t("Show on the neck")} title={t("Show on the neck")} onclick={() => onneck?.(line.line)}><Icon name="guitar" /><span>{t("Show on the neck")}</span></button>{/if}{/if}
     </div>
   {/each}
+  {#if listening}<p class="only-heard" role="status">{#key played?.wrong.length}<span>{played?.wrong.length ? t("wrong: {note}", {note: fullName(spelled(played.wrong.at(-1)!, fifths), style, language())}) : ""}</span>{/key}</p>{/if}
 </section>
 
 <style>
@@ -102,6 +117,11 @@
     font-size: 21px;
     font-weight: 700;
   }
+  .right { position: relative; border-color: var(--good); background: var(--good-light); color: var(--good); }
+  i { position: absolute; top: -9px; right: -9px; width: 20px; border-radius: 10px; background: var(--good); color: #fff; font: 700 13px/20px sans-serif; text-align: center; }
+  .wrongs { flex: 1 1 0; display: flex; gap: 6px; min-width: 0; margin-left: -8px; overflow: hidden; }  /* what has no room is cut off, so that nothing moves */
+  .wrongs > :first-child { margin-left: 8px; }
+  .note.wrong { flex: none; border-color: var(--wrong); background: var(--wrong-light); color: var(--wrong); white-space: nowrap; }
   .neck { margin-left: auto; }
   button.neck { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font-size: 14px; }
   .held { border-style: dashed; background: none; color: var(--row); }

@@ -1,11 +1,12 @@
 import {beforeEach, expect, onTestFinished, test} from "vitest";
 import {INSTRUMENTS} from "../instruments/instruments.ts";
+import type {PlayAlong} from "../along/along.svelte.ts";
 import type {Player} from "../player/player.svelte.ts";
 import {onKey} from "./keys.ts";
 import type {Editing} from "./editing.svelte.ts";
 import type {Practice} from "./practice.svelte.ts";
 
-let did: string[], practice: Practice, player: Player, editing: Editing;
+let did: string[], practice: Practice, player: Player, editing: Editing, along: PlayAlong;
 
 beforeEach(() => {
   did = [];
@@ -13,6 +14,7 @@ beforeEach(() => {
   practice = {instrumentShown: true, instrument: INSTRUMENTS.piano, hasInstrument: true, voice: false, hasVoice: true, lines: [], metronome: false, sound: true, pedal: true,
     toggleLoop: say("loop"), nextHands: say("hands")} as unknown as Practice;
   editing = {on: false, undo: say("undo"), remove: say("remove"), stepBy: (by: number) => { did.push(by > 0 ? "higher" : "lower"); }} as unknown as Editing;
+  along = {on: false} as PlayAlong;
   player = {playing: false, play: say("play"), pause: say("pause"), forward: say("forward"), back: say("back")} as unknown as Player;
 });
 
@@ -20,7 +22,7 @@ beforeEach(() => {
 function press(key: string, html = "<p></p>", more: KeyboardEventInit = {}, type = "keydown") {
   const box = document.body.appendChild(document.createElement("div"));
   box.innerHTML = html;
-  const listen = (event: Event) => onKey(event as KeyboardEvent, practice, player, editing);
+  const listen = (event: Event) => onKey(event as KeyboardEvent, practice, player, editing, along);
   addEventListener(type, listen);
   onTestFinished(() => { box.remove(); });
   const event = new KeyboardEvent(type, {key, bubbles: true, cancelable: true, ...more});
@@ -58,6 +60,13 @@ test.each([["k", "instrumentShown"], ["v", "voice"], ["m", "sound"], ["t", "metr
   expect(switches()).toEqual({...before, [name]: !before[name]});
   press(key.toUpperCase());
   expect(switches()).toEqual(before);
+});
+
+test("A switches playing along on and off", () => {
+  press("a");
+  expect(along.on).toBe(true);
+  press("A");
+  expect(along.on).toBe(false);
 });
 
 test("on the guitar the keys for hands and pedal do nothing", () => {

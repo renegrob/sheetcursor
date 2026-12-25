@@ -4,7 +4,7 @@ import {INSTRUMENTS} from "../instruments/instruments.ts";
 import {TICKS, type Bar, type Note, type Row} from "../score/types.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
 import {joinPages} from "../timeline/timeline.ts";
-import {onward, planFrom, strikeStep, type Plan, type Playable} from "./plan.ts";
+import {onward, planFrom, soundsUntil, strikeStep, type Plan, type Playable} from "./plan.ts";
 import type {Place} from "../timeline/spots.ts";
 
 const C4 = 60, D4 = 62, E4 = 64, G4 = 67;
@@ -178,5 +178,28 @@ describe("a chord on the guitar is strummed", () => {
 
   test("a note that is there twice is one string, and a voice isn't strummed", () => {
     expect(strike([note(0, 0, 1), note(0, 0, 1), note(0, 0, 1, "G4"), note(0, 0, 1, "G4", "V1")]).map(([, at]) => at)).toEqual([0, 0, 0.02, 0]);
+  });
+});
+
+describe("what the app plays beside the user", () => {
+  const both = [note(0, 0, 1, "C4", "L"), note(0, 1, 3, "D4", "L"), grace(0, 3, "E4"), note(0, 3, 1, "G4"), note(1, 0, 4, "E4", "L")];
+  const until = (p: Playable, from: number, to: number | null) =>
+    notes(soundsUntil(p, {bar: 0, pass: 0, from: from * TICKS}, to === null ? null : {bar: Math.floor(to / 4), pass: 0, from: to * TICKS}));
+
+  test("comes at its time, and nothing of it from the next step of the user on", () => {
+    const p = piece([bar(), bar()], both);
+    expect(until(p, 0, 1)).toEqual([[C4, 0, 1]]);
+    expect(until(p, 0, 3)).toEqual([[C4, 0, 1], [D4, 1, 4], [E4, 2.92, 3]]);  // the grace note leads to it
+    expect(until(p, 2, 3)).toEqual([[E4, 0.92, 1]]);
+    expect(until(p, 3, null)).toEqual([[G4, 0, 1], [E4, 1, 5]]);
+    expect(until(piece([bar(), bar()], both, {tempo: 120}), 0, 2)).toEqual([[C4, 0, 0.5], [D4, 0.5, 2]]);
+  });
+
+  test("goes once around a loop of a single step", () => {
+    expect(until(piece([bar(), bar()], both, {loop: {from: 0, to: 0}, rows: ["L"]}), 0, 0)).toEqual([[C4, 0, 1], [D4, 1, 4]]);
+  });
+
+  test("is nothing in a loop without an end to go to", () => {
+    expect(until(piece([bar(), bar()], both, {loop: {from: 0, to: 0}, rows: ["L"]}), 4, null)).toEqual([]);
   });
 });

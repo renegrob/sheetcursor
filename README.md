@@ -35,6 +35,8 @@ tried at once.
   other ways to play are left out, and some numbers are misread, so compare them too.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads
   each file back before you save it, and says which pieces are not backed up.
+- **Playing along:** with a MIDI keyboard connected, the band waits until you have pressed the right keys. Right ones get a tick, wrong
+  ones a cross and their name. With one hand chosen, the app plays the other. Works in Chrome, Edge and Firefox, not in Safari.
 - **Downloads for other programs:** a piece as MusicXML for notation programs or as MIDI for sound programs, from its "⋯" menu, with
   the instrument, tempo and pedal you chose. The MIDI file also follows "as printed" or "with repeats". Neither has the pictures, so
   neither is a backup.
@@ -43,9 +45,9 @@ tried at once.
   is on the device.
 
 **Keys:** left and right arrow or Page Up and Page Down step, the space bar plays and pauses, `L` loop, `H` hands, `K` piano or guitar,
-`V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal, `E` correct notes. While correcting: up and down arrow for the pitch, `Delete`, `Ctrl+Z` and `Esc`.
+`V` voice, `M` sound of the notes, `T` metronome, `P` sustain pedal, `A` play along, `E` correct notes. While correcting: up and down arrow for the pitch, `Delete`, `Ctrl+Z` and `Esc`.
 
-Still to come: correcting first and second endings, clefs, keys and time signatures, playing along with a MIDI keyboard, and more
+Still to come: correcting first and second endings, clefs, keys and time signatures, playing along in tempo, and more
 instruments.
 
 ## What it needs
@@ -88,6 +90,7 @@ Automatic tests run in Chrome on Linux, and pages were read there for real. Nobo
 - updates of an installed app
 - the sound, by ear
 - the German, French and Italian texts, by native speakers
+- playing along with a real MIDI keyboard; so far only with a virtual one on Linux
 - the downloads: the MusicXML files in notation programs such as MuseScore, and the MIDI files by ear
 
 ## For developers

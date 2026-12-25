@@ -2,11 +2,13 @@
 <script lang="ts">
   import {onDestroy, onMount, tick, untrack, type Snippet} from "svelte";
   import {MediaQuery} from "svelte/reactivity";
+  import {PlayAlong} from "../along/along.svelte.ts";
   import Help from "../help/Help.svelte";
   import TourCard from "../help/Tour.svelte";
   import {Tour} from "../help/tour.svelte.ts";
   import Neck from "../instruments/Neck.svelte";
   import {ALL, columnsOf, fretsShown, placesFor} from "../instruments/neck.ts";
+  import {Midi} from "../midi/midi.svelte.ts";
   import {AudioOutput} from "../player/audio.ts";
   import {Player} from "../player/player.svelte.ts";
   import SettingsMenu from "../settings/Settings.svelte";
@@ -38,11 +40,12 @@
   }
   const {practice, settings, unchecked, doubtful = new Set(), gap, check, correct, topic = null}: Props = $props();
 
-  const player = untrack(() => new Player(practice, new AudioOutput("sounds/")));  // the screen is for one piece
+  const output = new AudioOutput("sounds/"), player = untrack(() => new Player(practice, output));  // the screen is for one piece
   const editing = untrack(() => new Editing(practice, (pages, heard) => {
     correct(pages);
     if (heard) void player.strike();
   }));
+  const midi = new Midi(), along = untrack(() => new PlayAlong(practice, midi, output, settings, page => !unchecked.has(page)));
   const tour = untrack(() => new Tour(practice, player, editing));
   $effect(() => { if (editing.on) untrack(() => player.pause()); });
   $effect(() => { if (practice.hasInstrument && !practice.instrumentShown) editing.on = false; });  // where a tap gives the pitch
@@ -51,7 +54,7 @@
     document.querySelector<HTMLElement>("[data-tour=correct]")?.focus();
   }
 
-  onDestroy(() => { tour.stop(); player.close(); });
+  onDestroy(() => { tour.stop(); along.close(); player.close(); });
 
   onMount(() => { if (topic !== null) tour.start(topic); });
 
@@ -84,7 +87,7 @@
 
   function startTour(id?: string) {
     settings.welcomed = true;
-    editing.on = false;
+    editing.on = along.on = false;
     tour.start(id);
   }
 
@@ -110,7 +113,7 @@
   }
 
   const ontap = $derived(editing.on ? (midi: number, string?: number) => editing.setPitch(midi, string) : undefined);
-  const onkey = (event: KeyboardEvent) => onKey(event, practice, player, editing);
+  const onkey = (event: KeyboardEvent) => onKey(event, practice, player, editing, along);
 </script>
 
 <svelte:window onkeydown={onkey} onkeyup={onkey} />
@@ -148,12 +151,13 @@
   <div class="notes">
     {#if doubts.length && narrow.current}<div class="to-check">{@render toCheck()}</div>{/if}
     {#if rows.length}<NoteRows {rows} step={practice.step} {style} instrument={practice.instrument} lines={practice.lines} onneck={line => practice.played = line}
+      played={along.played} listening={along.on} fifths={practice.step && practice.keyAt(practice.step.bar)}
       picked={editing.note} onpick={editing.on ? note => editing.pick(note) : undefined} />{/if}
     {#if practice.instrumentShown}
-      {#if neck}<Neck {...neck} step={practice.step} {style} {ontap} />{:else}<Keyboard {notes} step={practice.step} {style} {ontap} />{/if}
+      {#if neck}<Neck {...neck} step={practice.step} {style} {ontap} />{:else}<Keyboard {notes} step={practice.step} {style} {ontap} played={along.played} />{/if}
     {/if}
   </div>
-  {#if editing.on}<EditBar {practice} {player} {editing} {style} page={{id: page, number}} ondone={endCorrecting} />{:else}<Controls {practice} {player} />{/if}
+  {#if editing.on}<EditBar {practice} {player} {editing} {style} page={{id: page, number}} ondone={endCorrecting} />{:else}<Controls {practice} {player} {along} {midi} {settings} {style} />{/if}
 </main>
 {#if tour.topic}<TourCard {tour} topic={tour.topic} />{/if}
 

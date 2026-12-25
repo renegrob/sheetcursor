@@ -32,6 +32,8 @@
     ["M", t("Sound of the notes on or off")],
     ["T", t("Metronome on or off")],
     ["P", t("Sustain pedal on or off")],
+    ["A", t("Play along on or off")],
+    ["E", t("Correct notes")],
   ]);
 
   function open() {

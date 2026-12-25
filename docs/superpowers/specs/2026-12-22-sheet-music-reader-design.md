@@ -35,7 +35,7 @@ Nothing is uploaded. There is no account and no server.
 - Tab, chord symbols, handwritten music. (Tab below normal staves is read since the
   [plan for fret numbers](../plans/2026-12-25-fret-numbers.md).)
 - Sync between devices. Moving a piece uses an export file.
-- Checking what the user plays. It comes later, with a MIDI keyboard (see "Playing along later").
+- Checking what the user plays. It came later, with a MIDI keyboard (see "Playing along").
 - Editing layout, printing, or being a notation editor.
 
 It would be a failure if the app:
@@ -183,7 +183,7 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   Left:  G2                 Right:  G4  B4  D5
 +- keyboard, one colour per hand ------------------+
 +--------------------------------------------------+
-  |<  play  >|   bar 1   metronome  ♩ = 70 --o--   loop   voice  piano   left|both|right   pedal  sound
+  |<  play  >|   bar 1   metronome  ♩ = 70 --o--   loop   voice  piano   left|both|right   along  pedal  sound
 ```
 
 - **Show or hide:** the piano and the voice each have their own switch. There is no separate basic or advanced mode.
@@ -231,7 +231,7 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   never shows an overall accuracy, because it can't know it for this piece.
 - **Keys:** left and right arrow or `Page Up` and `Page Down` step (many page-turn pedals send these), `Space` plays and
   pauses, `E` edits, `L` switches the loop, `H` cycles both, right, left while the piano is shown, `K` shows or hides the piano, `V` the voice,
-  `M` mutes the notes, `T` switches the metronome, `P` the sustain pedal. Keys do nothing while the user types in a field.
+  `M` mutes the notes, `T` switches the metronome, `P` the sustain pedal, `A` playing along. Keys do nothing while the user types in a field.
 
 **Layout:** the clickable mock-up of 2026-12-22 is approved: sheet on top, then the note names, the keyboard and the
 controls.
@@ -349,21 +349,35 @@ Each instrument gets its own short design. Open points for then: which part of t
 sounding pitch (a B flat clarinet sounds lower than written, a guitar an octave lower); and several possible positions
 for one note on strings.
 
-### Playing along later
+### Notes that come towards you, later
 
-With a MIDI keyboard connected, the app can check what the user plays. This is its own part after the first public release, with its
-own short design. The idea so far:
+Asked for on 2026-12-25, for after playing along: a second view that can take the place of the note names. Not designed in detail yet.
 
-- **Wait for me**, the first mode: the app shows the notes of a step and goes on once they are all pressed. Right keys turn
-  green, wrong ones red.
-- **Keep the tempo**, the second: playback goes on, and what was missed or wrong is marked and can be looked through afterwards.
-- It checks only the chosen hand. The other one can be played by the app.
-- Colour is never the only sign, so right and wrong also get a mark. The green and red must differ clearly from the hands' colours.
-- A note the scanner misread would mark the user wrong. So the app says when a sheet is not checked yet, and a note can be
-  corrected from there.
-- Browsers: Chrome, Edge and Firefox offer Web MIDI on Linux, Windows and macOS after the user allows it; Safari doesn't, as
-  far as we know. To be tried before the design. Without it the option isn't shown.
-- Nothing is built for it now. The steps already say which keys belong to which moment, which is all it needs.
+- **Piano:** blocks fall onto the keys of the keyboard. Their length is how long the note lasts, their colour the hand, and thin lines
+  mark the bars. The keyboard stays as it is, so the blocks need the same key positions and nothing else.
+- **Guitar (proposal):** six lanes, one for each string, above the neck. Blocks with the fret number run along them to a line where they are
+  played. Falling onto the neck itself would not tell the string, as several notes of one fret would cover each other.
+- It moves with the music while it plays, and by steps otherwise. With "Wait for me" it stands still until the right keys are pressed.
+- It needs height, so on a phone it would have to replace the sheet or leave it one line. With reduced motion it moves by steps only.
+
+### Playing along
+
+With a MIDI keyboard connected, the app hears what the user plays. "Wait for me" is built; how it was decided is in
+`docs/superpowers/plans/2026-12-25-playing-along.md`.
+
+- **Wait for me:** the place moves on once all notes of a step sound together. A wrong key has to go up first, so pressing everything
+  doesn't help. Pauses and steps where the chosen hand has nothing are passed. The arrow keys skip a step. At the end, and before a page
+  that isn't ready, it stays and says why.
+- Only the chosen hand is checked. The app plays the other hand, which can be switched off, and a voice that is shown, from the
+  user's step to the next one. If the user is faster, what hasn't begun is dropped.
+- The user's own keys are silent in the app unless that is chosen, for keyboards without sound. The sustain pedal of the keyboard counts.
+- If that is chosen, the names of the keys pressed together stand in a small bubble above the button. It also shows whether the keyboard gets through.
+- A right key gets a tick and light green, a wrong one a cross, light red and its name. On a page that nobody has checked, the app says
+  from the start that a right key can count as wrong. Notes that are held on may be pressed again.
+- The browser is asked for access only after the button was pressed, and nothing that is played is stored or sent.
+- The button is there for the piano, from 360 pixels of width on, and where the browser has Web MIDI: Chrome, Edge and Firefox, not Safari.
+  On a phone it opens its menu, where the switch is.
+- **Keep the tempo**, to be built next: the music goes on, and what was missed or wrong is marked and can be looked through afterwards.
 
 ## Rules for turning notes into steps
 

@@ -61,11 +61,12 @@ export class Midi {
       if (this.pedal !== before) this.#tell(event);
       return;
     }
+    const isDown = () => [...this.#keys.values()].some(keys => keys.has(event.midi)), before = isDown();
     const keys = this.#keys.get(id) ?? new Set();
     this.#keys.set(id, keys);
     if (event.kind === "down") keys.add(event.midi);
     else keys.delete(event.midi);
-    if (event.kind === "down" || ![...this.#keys.values()].some(keys => keys.has(event.midi))) this.#tell(event);
+    if (isDown() !== before) this.#tell(event);  // a keyboard may send a key on two channels
   }
 
   /** Of a keyboard that has gone nothing more is heard. */

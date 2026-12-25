@@ -68,6 +68,18 @@
 </details>
 
 <details>
+  <summary>{t("How to practise with a MIDI keyboard")}</summary>
+  <ul>
+    <li>{t("Connect a keyboard or digital piano by USB, switch it on, and press the button with the round plug below the sheet, or the A key. Allow the access when the browser asks.")}</li>
+    <li>{t("The band stays until all keys of a step are down. A wrong key turns red, and has to go up before it goes on. The step buttons or the arrow keys skip a place.")}</li>
+    <li>{t("With one hand chosen, the app plays the other one with you. You can switch that off in the button's menu, and let your own keys sound in the app if your keyboard has no sound.")}</li>
+    <li>{t("The button is there while the piano is shown. On a phone it opens a menu with the switch.")}</li>
+    <li>{t("It works in Chrome, Edge and Firefox, but not in Safari, so not on an iPhone or iPad. The window has to be at least 360 pixels wide.")}</li>
+    <li>{t("What you play is neither stored nor sent.")}</li>
+  </ul>
+</details>
+
+<details>
   <summary>{t("Where your sheet music is, and how to back it up")}</summary>
   <p>{t("Your sheet music is only in this browser, on this device. If you clear the browser's data or lose the device, it is gone. In a private window it lasts only for the visit.")}</p>
   <p>{t("To back it up, choose “Export everything” in the library and keep the file in a safe place.")}</p>
@@ -97,7 +109,7 @@
     <li>{t("In tablature, fret numbers with stems are read as a line of their own. The buttons 1, 2, 3 switch each line on and off, and one of them is on the neck. Without stems, they only tell where the notes above are played. Triplets aren't recognised, and bends, slides and other ways to play are left out.")}</li>
     <li>{t("Without tablature, the places on the guitar's neck are worked out from the notes.")}</li>
   </ul>
-  <p>{t("Planned for later: playing along with a MIDI keyboard, and more instruments.")}</p>
+  <p>{t("Planned for later: playing along in tempo, and more instruments.")}</p>
 </details>
 
 <style>

@@ -57,16 +57,18 @@ test("when a keyboard goes, its keys and its pedal go up", async () => {
   expect([midi.state, midi.pedal, all()]).toEqual(["none", false, ["up 60", "pedal false"]]);
 });
 
-test("a key that is down on two keyboards is up when both let go", async () => {
+test("a key that is down on two keyboards or channels counts once, and is up when both let go", async () => {
   const computer = new Computer("One", "Two"), {midi, all} = listening();
   await midi.start();
   computer.send("One", 0x90, 60, 64);
   computer.send("Two", 0x90, 60, 64);
-  all();
+  expect(all()).toEqual(["down 60"]);
   computer.send("One", 0x80, 60, 0);
   expect(all()).toEqual([]);
   computer.unplug("Two");
   expect(all()).toEqual(["up 60"]);
+  for (const status of [0x90, 0x91, 0x80, 0x81]) computer.send("One", status, 62, 64);  // a keyboard that layers two sounds
+  expect(all()).toEqual(["down 62", "up 62"]);
 });
 
 test("after a refusal it asks again, and once closed nothing is heard", async () => {

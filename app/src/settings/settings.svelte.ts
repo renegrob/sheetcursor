@@ -36,6 +36,9 @@ export class Settings {
   #order = $state<Order>("repeats");
   #welcomed = $state(false);
   #backupSuggested = $state(0);
+  #others = $state(true);
+  #ownSound = $state(false);
+  #ownNames = $state(false);
   #pieces: Record<string, PieceSettings> = {};
 
   #seen: string | null = null;  // what was stored when it was last read
@@ -63,6 +66,9 @@ export class Settings {
       this.#order = oneOf(saved?.playingOrder, ORDERS) ?? "repeats";
       this.#welcomed = saved?.welcomed === true;
       this.#backupSuggested = Number.isFinite(saved?.backupSuggested) ? saved.backupSuggested : 0;
+      this.#others = saved?.others !== false;
+      this.#ownSound = saved?.ownSound === true;
+      this.#ownNames = saved?.ownNames === true;
       this.#pieces = Object.fromEntries(Object.entries(saved?.pieces ?? {}).map(([id, piece]) => [id, soundPiece(piece)]));
     } catch {
       // blocked or not JSON: as if nothing was saved
@@ -83,6 +89,16 @@ export class Settings {
   get backupSuggested() { return this.#backupSuggested; }
   set backupSuggested(value) { this.#change(() => { this.#backupSuggested = value; }); }
 
+  /** While the user plays along, the app plays the other hand. */
+  get others() { return this.#others; }
+  set others(value) { this.#change(() => { this.#others = value; }); }
+  /** What the user plays on a MIDI keyboard sounds in the app. */
+  get ownSound() { return this.#ownSound; }
+  set ownSound(value) { this.#change(() => { this.#ownSound = value; }); }
+  /** Whether the names of the user's own keys are shown. */
+  get ownNames() { return this.#ownNames; }
+  set ownNames(value) { this.#change(() => { this.#ownNames = value; }); }
+
   forPiece(id: string): PieceSettings {
     this.#read();
     return {...this.#pieces[id]};
@@ -102,7 +118,7 @@ export class Settings {
     this.#read();
     work();
     const all = JSON.stringify({language: this.#language, names: this.#names, playingOrder: this.#order, welcomed: this.#welcomed,
-      backupSuggested: this.#backupSuggested, pieces: this.#pieces});
+      backupSuggested: this.#backupSuggested, others: this.#others, ownSound: this.#ownSound, ownNames: this.#ownNames, pieces: this.#pieces});
     try {
       this.#storage?.setItem(KEY, all);
       this.#seen = all;

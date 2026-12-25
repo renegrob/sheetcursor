@@ -4,15 +4,15 @@ import type {Row} from "../score/types.ts";
 import type {Step} from "../timeline/steps.ts";
 import type {TimedNote} from "../timeline/timeline.ts";
 
-/** MIDI numbers. `allowed`: grace notes, which may be left out. */
+/** MIDI numbers. `allowed`: may be pressed or not: grace notes, and those that are held on. */
 export interface Asked { notes: ReadonlySet<number>; allowed: ReadonlySet<number> }
 /** MIDI numbers. `wrong`: in the order played; `wrongNow`: those that are still down. */
 export interface Played { right: ReadonlySet<number>; missed: ReadonlySet<number>; wrong: readonly number[]; wrongNow: ReadonlySet<number> }
 
 /** `mine`: the rows that the user plays. `sounds`: the key of a note. */
-export function askedOf({struck, grace}: Step, mine: Row[], sounds: (note: TimedNote) => number): Asked {
+export function askedOf({struck, held, grace}: Step, mine: Row[], sounds: (note: TimedNote) => number): Asked {
   const keys = (notes: TimedNote[]) => new Set(notes.filter(note => mine.includes(note.row)).map(sounds));
-  return {notes: keys(struck), allowed: keys(grace)};
+  return {notes: keys(struck), allowed: keys([...grace, ...held])};
 }
 
 export class StepCheck {

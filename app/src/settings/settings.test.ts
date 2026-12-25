@@ -21,6 +21,18 @@ test("settings survive a new Settings, and saving a piece keeps its other values
   expect(second.forPiece("b")).toEqual({});
 });
 
+test("what the app does while the user plays along is kept, and damaged values count as missing", () => {
+  const storage = memory(), first = new Settings(storage);
+  expect([first.others, first.ownSound, first.ownNames]).toEqual([true, false, false]);
+  first.others = false;
+  first.ownSound = true;
+  first.ownNames = true;
+  const second = new Settings(storage);
+  expect([second.others, second.ownSound, second.ownNames]).toEqual([false, true, true]);
+  const damaged = new Settings(memory(JSON.stringify({others: "no", ownSound: 1, ownNames: 1})));
+  expect([damaged.others, damaged.ownSound, damaged.ownNames]).toEqual([true, false, false]);
+});
+
 test("two tabs take over each other's changes and erase none", () => {
   const storage = memory(), here = new Settings(storage), there = new Settings(storage);
   there.savePiece("a", {tempo: 60});

@@ -1,5 +1,10 @@
 <!-- The bar with all the controls. -->
 <script lang="ts">
+  import type {PlayAlong} from "../along/along.svelte.ts";
+  import AlongButton from "../along/AlongButton.svelte";
+  import type {Midi} from "../midi/midi.svelte.ts";
+  import type {Settings} from "../settings/settings.svelte.ts";
+  import type {NameStyle} from "../text/names.ts";
   import type {Player} from "../player/player.svelte.ts";
   import {VOICINGS} from "../player/voicings.ts";
   import {TICKS} from "../score/types.ts";
@@ -11,7 +16,7 @@
   import PedalButton from "./PedalButton.svelte";
   import type {Hands, Practice} from "./practice.svelte.ts";
 
-  const {practice, player}: {practice: Practice; player: Player} = $props();
+  const {practice, player, along, midi, settings, style}: {practice: Practice; player: Player; along: PlayAlong; midi: Midi; settings: Settings; style: NameStyle} = $props();
 
   const bars = $derived(practice.timeline.bars), loop = $derived(practice.loop), place = $derived(practice.place);
 
@@ -32,6 +37,8 @@
     const {failed} = VOICINGS[practice.soundId];
     if (player.silent) return t("No sound: this browser doesn't play any here.");
     if (player.gap) return t("Page {page} isn't ready yet. Once it is, you can play on.", {page: player.gap.number});
+    const {message} = along;
+    if (message) return t(message.text, message.values);
     return player.soundMissing && failed ? t(failed) : "";
   });
 
@@ -102,6 +109,7 @@
   {/if}
 
   <span class="group">
+    {#if along.possible}<AlongButton {along} {midi} {settings} {style} fifths={practice.step ? practice.keyAt(practice.step.bar) : 0} />{/if}
     {#if practice.instrument.pedal}<PedalButton {practice} />{/if}
     <button aria-label={practice.sound ? t("Mute the notes") : t("Turn the notes on")} title={t("Sound of the notes on or off (M)")}
       onclick={() => practice.sound = !practice.sound}><Icon name={practice.sound ? "sound" : "mute"} /></button>
@@ -145,17 +153,21 @@
   .hands button[aria-pressed="true"]:focus-visible { outline-color: var(--band); }
 
   @media (width < 1600px) {  /* the voice button and the ends of the loop need room */
-    .voiced, .looping { gap: 8px 12px; }
-    .looping :global(.word) { display: none; }
+    .controls { gap: 8px 12px; }
+    :is(.voiced, .looping) :global(.word) { display: none; }
     .looping input { width: 90px; }
   }
   @media (1360px <= width < 1600px) {
-    .voiced.looping .hands button { padding: 0 8px; }
+    .hands button { padding: 0 8px; }
     .voiced input { width: 94px; }
-    .voiced.looping input { width: 54px; }
+    .looping input { width: 54px; }
+    .looping { gap: 8px 6px; }
+    .looping .hands button { padding: 0 6px; }
+    .looping select { padding: 0 2px; }
+    .voiced.looping .group { gap: 4px; }
+    .voiced.looping .unit { display: none; }
   }
   @media (width < 1360px) {
-    .controls { gap: 8px 12px; }
     .controls :global(.word) { display: none; }
   }
   @media (width < 680px), (height < 500px) {
@@ -171,8 +183,12 @@
   @media (height < 500px) and (width < 800px) {
     .unit { display: none; }
     .hands button { padding: 0 5px; }
+    .voiced.looping .hands button { font-size: 12px; }
+    .voiced.looping, .voiced.looping .group { gap: 4px; }
+    .voiced.looping :is(select, button:not(.play)) { padding: 0 2px; }
   }
   @media (width < 420px) {
+    .hands button { padding: 0 4px; font-size: 13px; }
     input { width: 66px; }
     .voiced input { width: 48px; }
     .voiced.looping .group { gap: 3px; }

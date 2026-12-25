@@ -119,21 +119,18 @@ export class Editing {
       next.start === note.end && next.row === note.row && midi(next) === midi(note) && next.graceTo === undefined && next !== note) ?? null);
   });
 
-  /** The key in force at a bar, as sharps, or flats below 0. */
-  #keyAt(bar: number): number { return this.#p.timeline.bars.slice(0, bar + 1).findLast(({printed}) => printed.key !== null)?.printed.key ?? 0; }
-
   /** `heard`: the MIDI number of what is to sound. `string`: of the neck, where it was tapped. */
   setPitch(heard: number, string?: number) {
     if (this.emptyBar !== null) return this.#addIn(this.emptyBar, heard);
     const {note} = this;
     if (!note) return;
     const written = heard + midi(note) - sounding(note, this.#p.instrument);
-    this.#setPitch(note, written === midi(note) ? note : spelled(written, this.#keyAt(note.bar)), string);
+    this.#setPitch(note, written === midi(note) ? note : spelled(written, this.#p.keyAt(note.bar)), string);
   }
 
   /** To the next line or space. */
   stepBy(by: 1 | -1) {
-    if (this.note) this.#setPitch(this.note, inKey(Math.max(0, positionOf(this.note) + by), this.#keyAt(this.note.bar)));
+    if (this.note) this.#setPitch(this.note, inKey(Math.max(0, positionOf(this.note) + by), this.#p.keyAt(this.note.bar)));
   }
 
   setAlter(alter: -1 | 0 | 1) {
@@ -206,7 +203,7 @@ export class Editing {
     if (this.emptyBar !== null) return this.#addIn(this.emptyBar);
     const note = this.#timed;
     if (!note) return;
-    const [{page, source}] = note.sources, one = this.#p.printed(page, source)!, key = this.#keyAt(note.bar);
+    const [{page, source}] = note.sources, one = this.#p.printed(page, source)!, key = this.#p.keyAt(note.bar);
     const chord = this.#p.notesOn(page).filter(other => isInVoice(one, other) && other.at === one.at).map(midi);
     let position = positionOf(one) + 2;
     while (chord.includes(midi(inKey(position, key)))) position += 2;
@@ -223,7 +220,7 @@ export class Editing {
   }
 
   #addIn(bar: number, heard?: number) {
-    const {timeline: {bars, rows, notes}, instrument, hands} = this.#p, {page, barOnPage, printed} = bars[bar], key = this.#keyAt(bar);
+    const {timeline: {bars, rows, notes}, instrument, hands} = this.#p, {page, barOnPage, printed} = bars[bar], key = this.#p.keyAt(bar);
     const has = (row: Row) => rows[page].some(staves => staves.includes(row));
     const lower = heard === undefined ? instrument.lower : midi({step: "C", alter: 0, octave: 4}) - sounding({...notes[0], step: "C", alter: 0, octave: 4, row: "R",
       clefOctave: notes.findLast(note => note.bar <= bar && !note.row.startsWith("V"))?.clefOctave}, instrument);

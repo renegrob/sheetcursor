@@ -15,6 +15,9 @@ export interface Output {
   volume(notes: boolean, clicks: boolean): void;
   stretch(from: number, factor: number): void;  // what still sounds after `from` lasts longer or shorter from there on
   cut(at: number): void;  // what still sounds then ends there
+  press(midi: number): void;  // sounds from now until it is released
+  release(midi: number): void;
+  drop(): void;  // what hasn't begun yet doesn't come
   silence(): void;
   idle(): void;  // nothing more is planned until the next ready(): once all is quiet, the sound may rest
   close(): void;
@@ -42,6 +45,7 @@ interface Voice {
 }
 
 const ATTACK = 0.005, QUIET = 0.001;
+const HELD = 30;  // seconds that a pressed key can sound at most
 const REST = 5000;  // milliseconds without a sound until the audio clock rests
 const SETTLE = 300;  // milliseconds to wait for a rest that is just beginning; less than the player's patience
 
@@ -61,6 +65,7 @@ export class Mixer {
   #sound: SoundId = "upright";
   #amplifier?: AudioNode;
   #voices = new Set<Voice>();
+  #pressed = new Map<number, Voice>();
 
   constructor(context: BaseAudioContext, sounds: Sounds) {
     this.#context = context;
@@ -95,13 +100,32 @@ export class Mixer {
     return this.#amplifier;
   }
 
-  note(midi: number, at: number, length: number) {
+  note(midi: number, at: number, length: number): Voice {
     const {loudness, least, fade} = VOICINGS[this.#sound];
     const nearest = this.#sounds[this.#sound]?.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
-    this.#play(this.#inputOf(this.#sound), at, {
+    return this.#play(this.#inputOf(this.#sound), at, {
       recording: nearest && {...nearest, rate: 2 ** ((midi - nearest.midi) / 12)},
       frequency: 440 * 2 ** ((midi - 69) / 12), length, least, loudness: nearest ? loudness : 0.25, fade,
     });
+  }
+
+  press(midi: number) {
+    this.release(midi);
+    this.#pressed.set(midi, this.note(midi, this.#context.currentTime, HELD));
+  }
+
+  release(midi: number) {
+    const voice = this.#pressed.get(midi), now = this.#context.currentTime;
+    this.#pressed.delete(midi);
+    if (voice && this.#voices.has(voice) && voice.end > now) this.#endAt(voice, now);
+  }
+
+  drop() {
+    for (const voice of this.#voices) {
+      if (voice.at <= this.#context.currentTime) continue;
+      voice.source.stop();
+      this.#voices.delete(voice);
+    }
   }
 
   click(first: boolean, at: number) {
@@ -159,7 +183,7 @@ export class Mixer {
     this.#voices.clear();
   }
 
-  #play(to: AudioNode, planned: number, {recording, frequency, length, least, loudness, fade}: Tone) {
+  #play(to: AudioNode, planned: number, {recording, frequency, length, least, loudness, fade}: Tone): Voice {
     const context = this.#context, at = Math.max(context.currentTime, planned), node = context.createGain(), {gain} = node;
     const end = at + length, release = at + Math.max(least, length);
     let source: AudioBufferSourceNode | OscillatorNode;
@@ -188,6 +212,7 @@ export class Mixer {
       simple: recording ? undefined : {at: at + ATTACK, level: loudness / 2}};
     this.#voices.add(voice);
     source.onended = () => this.#voices.delete(voice);
+    return voice;
   }
 }
 
@@ -269,6 +294,13 @@ export class AudioOutput implements Output {
     const shift = this.#measure();
     if (shift !== null) this.#mixer!.cut(at + shift);
   }
+
+  press(midi: number) {
+    if (this.#measure() !== null) this.#mixer!.press(midi);
+  }
+
+  release(midi: number) { this.#mixer?.release(midi); }
+  drop() { this.#mixer?.drop(); }
 
   silence() {
     this.#mixer?.silence();

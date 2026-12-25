@@ -250,6 +250,9 @@ export class Practice {
     return gap && this.piece.gaps?.find(({before}) => before === page + 1);
   }
 
+  /** The sharps in force at a bar, or the flats below zero. */
+  keyAt(bar: number): number { return this.timeline.bars.slice(0, bar + 1).findLast(({printed}) => printed.key !== null)?.printed.key ?? 0; }
+
   /** The notes and bars of a page as they are printed, or corrected. */
   notesOn(page: number): Note[] { return this.#pages[page].notes; }
   printed(page: number, source: number): Note | undefined { return this.notesOn(page).find(note => note.source === source); }

@@ -315,3 +315,25 @@ describe("the audio clock rests to save the battery", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("a key that the user presses", () => {
+  test("sounds until it is let go, also when it was pressed twice", async () => {
+    const sounds = await recorded("upright"), press = (mixer: Mixer) => { mixer.press(69); mixer.press(69); };
+    const on = await listen(sounds, press), off = await listen(sounds, press, mixer => mixer.release(69));
+    expect(loudest(on, 1.5, 2)).toBeGreaterThan(0.002);
+    expect(loudest(off, 0.3, 0.5)).toBeGreaterThan(0.002);
+    expect(loudest(off, 1.5, 2)).toBeLessThan(0.001);
+  });
+
+  test("ends with everything else", async () => {
+    const samples = await listen(await recorded("upright"), mixer => mixer.press(69), mixer => { mixer.silence(); mixer.release(69); });
+    expect(loudest(samples, 1.5, 2)).toBeLessThan(0.001);
+  });
+});
+
+test("what hasn't begun can be dropped, while the rest sounds on", async () => {
+  const samples = await listen(await recorded("upright"), mixer => { mixer.note(69, 0, 2); mixer.note(81, 1, 1); }, mixer => mixer.drop());
+  expect(loudest(samples, 1, 1.5)).toBeGreaterThan(0.002);
+  const kept = await listen(await recorded("upright"), mixer => { mixer.note(69, 0, 2); });
+  expect(loudest(samples, 1, 1.5)).toBeCloseTo(loudest(kept, 1, 1.5), 5);
+});

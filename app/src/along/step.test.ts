@@ -37,7 +37,7 @@ test("a key from before counts for nothing until it is pressed again", () => {
   expect(down(C)).toBe(true);
 });
 
-test("a grace note is never needed and never wrong", () => {
+test("a grace note or one that is held on is never needed and never wrong", () => {
   const {one, down} = check([C], {allowed: [D]});
   expect([down(D), one.played.wrong, down(C)]).toEqual([false, [], true]);
 });
@@ -45,7 +45,7 @@ test("a grace note is never needed and never wrong", () => {
 test("asked for is what starts in the rows of the user, each key once", () => {
   const step = stepWith({struck: [note(0, 0, 1, "C4", "R"), note(0, 0, 1, "C4", "L"), note(0, 0, 1, "E4", "L"), note(0, 0, 1, "G4", "V1")],
     held: [note(0, 0, 1, "A4", "R")], grace: [note(0, 0, 0, "D4", "R", {graceTo: 0})]});
-  expect(askedOf(step, ["R", "L"], midi)).toEqual(asked([C, E], [D]));
-  expect(askedOf(step, ["R"], midi)).toEqual(asked([C], [D]));
+  expect(askedOf(step, ["R", "L"], midi)).toEqual(asked([C, E], [D, 69]));
+  expect(askedOf(step, ["R"], midi)).toEqual(asked([C], [D, 69]));
   expect(askedOf(step, [], midi)).toEqual(asked([]));
 });

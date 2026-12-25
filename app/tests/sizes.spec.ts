@@ -344,8 +344,9 @@ for (const [width, height] of [[1440, 900], [1024, 768], [768, 1024], [390, 844]
     test(`the tour's card leaves free what it marks, ${width} x ${height}: ${language}`, async ({page}) => {
       await open(page, [width, height], {language});
       await startTour(page);
-      for (let number = 1; number <= 12; number++) {
-        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ 12$`));
+      const topics = width < 360 ? 12 : 13;  // without playing along
+      for (let number = 1; number <= topics; number++) {
+        await expect(card(page).locator("small")).toHaveText(new RegExp(`^${number} \\S+ ${topics}$`));
         for (let look = 0; look < 3; look++) {
           await page.waitForTimeout(150);  // the demonstration goes on meanwhile
           expect([number, await cardFaults(page), await faults(page)]).toEqual([number, [], []]);
