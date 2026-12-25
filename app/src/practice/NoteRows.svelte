@@ -14,10 +14,11 @@
     step: Step | undefined;
     style: NameStyle;
     instrument?: Instrument;
+    lines?: boolean;  // the voices are lines for other players
     picked?: TimedNote | null;
     onpick?: (note: TimedNote) => void;
   }
-  const {rows, step, style, instrument = INSTRUMENTS.piano, picked = null, onpick}: Props = $props();
+  const {rows, step, style, instrument = INSTRUMENTS.piano, lines = false, picked = null, onpick}: Props = $props();
 
   const voices = $derived(rows.filter(row => row.startsWith("V")));
   // the left hand stands on the left, as on the keyboard
@@ -26,6 +27,7 @@
 
   function label(row: Row) {
     if (!instrument.hands && !row.startsWith("V")) return t(instrument.row);
+    if (lines) return t("Line {number}", {number: row.slice(1)});
     if (row === "R") return t("Right");
     if (row === "L") return t("Left");
     return voices.length > 1 ? t("Voice {number}", {number: row.slice(1)}) : t("Voice");
@@ -44,7 +46,7 @@
   }
 </script>
 
-{#snippet name(note: TimedNote, look: string)}{fullName(note, style, language())}{#if look !== "struck"}
+{#snippet name(note: TimedNote, look: string)}{note.muted ? t("X, muted") : fullName(note, style, language())}{#if look !== "struck"}
   <span class="only-heard">&nbsp;{look === "held" ? t("held") : t("grace note")}</span>{/if}{/snippet}
 
 <section data-tour="notes">

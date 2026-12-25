@@ -50,7 +50,7 @@ const duration = (p: Playable, ticks: number) => ticks / TICKS * 60 / p.tempo;
 
 function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[] {
   const delays = strum(p, step);
-  return step.struck.map(note => ({at: at + (delays.get(note) ?? 0),
+  return step.struck.filter(note => !note.muted).map(note => ({at: at + (delays.get(note) ?? 0),
     until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: sounding(note, p.instrument)}));
 }
 
@@ -58,7 +58,7 @@ function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[]
  * between the beats. The last string comes within the first third of the shortest note. */
 export function strum(p: Playable, step: Step): Map<TimedNote, number> {
   if (!p.instrument.strum) return new Map();
-  const chord = step.struck.filter(note => !note.row.startsWith("V")), pitch = (note: TimedNote) => sounding(note, p.instrument);
+  const chord = step.struck.filter(note => !note.row.startsWith("V") && !note.muted), pitch = (note: TimedNote) => sounding(note, p.instrument);
   const strings = [...new Set(chord.map(pitch))].sort((a, b) => a - b);
   if (!clicksOf([p.timeline.bars[step.bar]]).some(click => click.at === step.from)) strings.reverse();
   const shortest = duration(p, Math.min(...chord.map(note => note.end - step.from)));

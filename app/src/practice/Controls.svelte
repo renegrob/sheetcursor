@@ -79,8 +79,10 @@
 
   <span class="group">
     {#if practice.hasVoice}
-      <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
-        onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
+      {const others = $derived(practice.hasOthers)}
+      <button class="switch" data-tour="voice" aria-label={others ? t("Other lines") : t("Voice")} aria-pressed={practice.voice}
+        title={others ? t("Show and play the other lines too (V)") : t("Show or hide the voice (V)")}
+        onclick={() => practice.voice = !practice.voice}><Icon name={others ? "guitar" : "voice"} /><span class="word">{others ? t("Other lines") : t("Voice")}</span></button>
     {/if}
     <InstrumentButton {practice} />
   </span>

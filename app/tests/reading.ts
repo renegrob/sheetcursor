@@ -2,7 +2,7 @@
 import type {Page} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
-import {expect} from "./app.ts";
+import {addPieces, expect} from "./app.ts";
 
 const file = (path: string) => readFile(fileURLToPath(new URL(path, import.meta.url)));
 export type Sheet = "beyer" | "mayer" | "mendelssohn";
@@ -74,3 +74,21 @@ export async function addSheets(page: Page, title: string, ...sheets: Sheet[]) {
 
 export const agree = (page: Page) => page.getByRole("dialog", {name: "Read the notes of your sheets?"}).getByRole("button", {name: "Start"}).click();
 export const reading = (page: Page) => page.getByRole("region", {name: "Reading sheet music"});
+
+/** A piece with a made-up page: notes with two lines of tablature below them, and one in its second system. */
+export async function addTabPiece(page: Page) {
+  await page.goto("./");
+  await addPieces(page, {title: "Riff", pages: [false]});
+  await page.evaluate(async base64 => {
+    const picture = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+    await new Promise<void>(done => {
+      indexedDB.open("sheetcursor").onsuccess = event => {
+        const db = (event.target as IDBOpenDBRequest).result, transaction = db.transaction("pictures", "readwrite");
+        transaction.objectStore("pictures").put({page: "Riff 1", picture, thumbnail: picture});
+        transaction.oncomplete = () => { db.close(); done(); };
+      };
+    });
+  }, (await file("pages/tab.png")).toString("base64"));
+  await storeScan(page, "Riff 1", JSON.parse((await file("pages/tab.scan.json")).toString()));
+  await page.goto("./#piece/Riff");
+}

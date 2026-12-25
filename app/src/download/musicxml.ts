@@ -206,7 +206,7 @@ function voiceOf(bar: TimedBar, chords: Chord[], voice: string, staff: string, f
       const start = now, stop = now + value.ticks;
       add({value, xml: mark => notes.map((note, i) => {
         const ties = [...(note.start < start ? ["stop"] : []), ...(note.end > stop ? ["start"] : [])];
-        return tag("note", `${i ? "<chord/>" : ""}${pitchOf(note)}${lengthOf(value, voice, ties)}${staff}${notations(ties, i ? "" : mark)}`);
+        return tag("note", `${i ? "<chord/>" : ""}${pitchOf(note)}${lengthOf(value, voice, ties)}${note.muted ? tag("notehead", "x") : ""}${staff}${notations(ties, i ? "" : mark)}`);
       }).join("")}, value.ticks);
     }
   }

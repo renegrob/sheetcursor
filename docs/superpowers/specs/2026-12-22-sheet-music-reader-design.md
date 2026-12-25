@@ -32,8 +32,8 @@ Nothing is uploaded. There is no account and no server.
 ## Not in the first version
 
 - Instruments other than piano. Piano is the first goal, others follow (see "More instruments later").
-- Tab, chord symbols, handwritten music. Where a page has tab below normal staves, the tab staves are left out and the app
-  says so.
+- Tab, chord symbols, handwritten music. (Tab below normal staves is read since the
+  [plan for fret numbers](../plans/2026-12-25-fret-numbers.md).)
 - Sync between devices. Moving a piece uses an export file.
 - Checking what the user plays. It comes later, with a MIDI keyboard (see "Playing along later").
 - Editing layout, printing, or being a notation editor.

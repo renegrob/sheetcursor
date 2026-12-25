@@ -31,13 +31,13 @@ const HANDS: Hands[] = ["both", "right", "left"];
 /** The lines of a page with their bar lines, and with the bars of the page on each: from `from` to before `to`. */
 function linesOf(layout: Layout) {
   let count = 0;
-  return layout.systems.map(({top, bottom, bars}) => ({top, bottom, from: count, to: count += bars.length - 1, edges: bars}));
+  return layout.systems.map(({top, bottom, bars, lines = []}) => ({top, bottom, lines, from: count, to: count += bars.length - 1, edges: bars}));
 }
 
 export class Practice {
   #piece = $state.raw() as Piece;
   #pages = $state.raw<PageScore[]>([]);
-  readonly #timeline: Timeline = $derived.by(() => joinPages(this.#pages, this.#piece.gaps?.map(gap => gap.before), !this.instrument.hands));
+  readonly #timeline: Timeline = $derived.by(() => joinPages(this.#pages, this.#piece.gaps?.map(gap => gap.before), {line: this.instrument.hands ? null : this.played}));
   #settings: Settings;
   #scores = new WeakMap<Page, PageScore>();  // so that only a new page is read when it joins
   #scans = new WeakMap<Layout, PageScore>();  // corrected pages as they were read
@@ -59,6 +59,15 @@ export class Practice {
   #pedalRule = $state<PedalRule>("harmony");
   #tempo = $state(100);
   #instrument = $state<InstrumentId>("piano");
+  #played = $state<number>();
+  /** The lines to choose from: 1 has the notes, those from 2 on are tablature. Empty where there is no choice. */
+  readonly choices: {line: number; tab: boolean}[] = $derived.by(() => {
+    if (this.instrument.hands) return [];
+    const all = [...(this.#hasNotes ? [{line: 1, tab: false}] : []), ...Array.from({length: this.#tabs}, (_, i) => ({line: i + 2, tab: true}))];
+    return all.length > 1 ? all : [];
+  });
+  readonly #tabs: number = $derived.by(() => Math.max(0, ...this.#pages.map(({parts, lines = parts.length}) => parts.length - lines)));
+  readonly #hasNotes: boolean = $derived.by(() => this.#pages.some(({notes, lines = Infinity}) => notes.some(({part}) => part < lines)));
   #sounds = $state.raw<PieceSettings["sounds"]>({});  // chosen for each instrument
   readonly #unit: number = $derived.by(() => tempoUnit(this.#timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS);  // in quarters
   readonly slowest: number = $derived.by(() => 30 * this.#unit);  // of the slider, in quarters
@@ -87,6 +96,7 @@ export class Practice {
 
     const saved = settings.forPiece(piece.id);
     this.#instrument = saved.instrument ?? guess(this.#pages);  // pages that join don't change it
+    this.#played = saved.line;
     this.voice = !this.hasInstrument;  // else the screen would be empty
     const fastest = 200 * this.#unit;  // as on the slider
     this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
@@ -115,8 +125,9 @@ export class Practice {
   setPages(pages: Page[], gaps: Gap[] = []) {
     const before = this.#ids, ids = pages.map(page => page.id), {step} = this;
     const page = step && before[this.timeline.bars[step.bar].page];
-    const chosen = this.#chosen ?? (step && this.spotOf(step)), loop = this.#loop;
+    const chosen = this.#chosen ?? (step && this.spotOf(step)), loop = this.#loop, tabs = this.#tabs;
     this.#join({...this.#piece, pages, gaps});
+    if (!tabs && this.#tabs && !this.#settings.forPiece(this.piece.id).instrument) this.#instrument = guess(this.#pages);  // its tablature was read just now
     this.#chosen = chosen && nearestSpot(chosen, before, ids);
     this.#loop = loop && {from: nearestSpot(loop.from, before, ids), to: nearestSpot(loop.to, before, ids)};
     // The staff that counted as a hand can turn out to be the voice. Without it, nothing of the page would be shown.
@@ -161,6 +172,11 @@ export class Practice {
     if (!this.hasInstrument) this.voice = true;  // else the screen would be empty
     this.#save({instrument});
   }
+  /** The line that the instrument plays, by its number in `choices`. One that was chosen before may still have to be read. */
+  get played(): number { return this.#played && this.#played <= this.#tabs + 1 && (this.#played > 1 || this.#hasNotes) ? this.#played : this.#hasNotes || !this.#tabs ? 1 : 2; }
+  set played(line) { this.#played = line; this.#save({line}); }
+  /** Whether the other rows are lines for other players, not a voice. */
+  get hasOthers() { return this.choices.length > 0 && this.hasVoice; }
   get soundId(): SoundId { return this.#sounds?.[this.#instrument] ?? this.instrument.sounds[0]; }
   set soundId(sound) { this.#sounds = {...this.#sounds, [this.#instrument]: sound}; this.#save({sounds: this.#sounds}); }
 
@@ -172,12 +188,13 @@ export class Practice {
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
     const {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
-    const instrument = this.#instrument, sounds = this.#sounds;
+    const instrument = this.#instrument, sounds = this.#sounds, played = this.#played;
     this.#trying = true;
     return () => {
       Object.assign(this, {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule});
       this.#instrument = instrument;
       this.#sounds = sounds;
+      this.#played = played;
       this.#chosen = chosen;
       this.#loop = loop;
       this.#triedOrder = undefined;
@@ -208,9 +225,10 @@ export class Practice {
   printed(page: number, source: number): Note | undefined { return this.notesOn(page).find(note => note.source === source); }
   printedBar(page: number, bar: number): Bar { return this.#pages[page].bars[bar]; }
 
-  /** The line a bar is on, with its page. */
+  /** The line a bar is on, with its page: of its system the part that the instrument plays, or the notes where that is missing. */
   #lineWith({page, barOnPage}: Timeline["bars"][number]) {
-    return {page, ...linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!};
+    const line = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    return {page, ...line, ...(!this.instrument.hands && line.lines[this.played - 2])};
   }
 
   /** The line of the sheet the current step is on. */
@@ -281,7 +299,7 @@ export class Practice {
 
   /** The bars of the piece on the line nearest to a point of a page's picture, from `first` to before `end`, and where their edges are. */
   #barsAt(page: number, y: number) {
-    const {bars} = this.timeline, away = (line: {top: number; bottom: number}) => Math.max(line.top - y, y - line.bottom, 0);
+    const {bars} = this.timeline, away = ({top, bottom, lines}: ReturnType<typeof linesOf>[number]) => Math.min(...[{top, bottom}, ...lines].map(line => line ? Math.max(line.top - y, y - line.bottom, 0) : 1));
     const line = linesOf(this.piece.pages[page].layout).reduce((best, next) => away(next) < away(best) ? next : best);
     const before = bars.filter(bar => bar.page < page).length, onPage = bars.filter(bar => bar.page === page).length;
     return {first: before + Math.min(line.from, onPage), end: before + Math.min(line.to, onPage), edges: line.edges};  // a line can have no bars

@@ -86,7 +86,7 @@ function struckIn(p: Playable): Map<Row, Struck[]> {
       notes.forEach((note, i) => add(row, main - (notes.length - i) * each, main - (notes.length - i - 1) * each, sounding(note, p.instrument)));
     }
     const delays = strum(p, step);
-    for (const note of struck) add(note.row, main + (delays.get(note) ?? 0) * p.tempo / 60 * TICKS, at + soundEnd(p, step, note, note.end, false) - step.from, sounding(note, p.instrument));
+    for (const note of struck) if (!note.muted) add(note.row, main + (delays.get(note) ?? 0) * p.tempo / 60 * TICKS, at + soundEnd(p, step, note, note.end, false) - step.from, sounding(note, p.instrument));
   });
   return all;
 }

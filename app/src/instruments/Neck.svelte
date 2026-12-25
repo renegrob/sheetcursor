@@ -73,14 +73,14 @@
     <i class="ring" data-place={key(place)} style:left={x(place.fret)} style:top={y(strings.indexOf(place.string))}></i>
   {/each}
   {#each dots.filter(({place}) => inSight(place)) as {note, look, place} (key(place))}
-    <span class={["dot", look]} data-row="R" data-place={key(place)} style:left={x(place.fret)} style:top={y(strings.indexOf(place.string))}>{noteName(note, style, language())}</span>
+    <span class={["dot", look]} data-row="R" data-place={key(place)} style:left={x(place.fret)} style:top={y(strings.indexOf(place.string))}>{note.muted ? "×" : noteName(note, style, language())}</span>
   {/each}
 </div>
 </SideScroll>
 <ul class="only-heard">
   {#each dots as {note, place} (key(place))}
-    {const values = $derived({note: fullName(note, style, language()), string: STRINGS.length - place.string, fret: place.fret})}
-    <li>{place.fret ? t("{note}: string {string}, fret {fret}", values) : t("{note}: string {string}, open", values)}</li>
+    {const values = $derived({note: note.muted ? t("X, muted") : fullName(note, style, language()), string: STRINGS.length - place.string, fret: place.fret})}
+    <li>{place.fret && !note.muted ? t("{note}: string {string}, fret {fret}", values) : t("{note}: string {string}, open", values)}</li>
   {/each}
 </ul>
 

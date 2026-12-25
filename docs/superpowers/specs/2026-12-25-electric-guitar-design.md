@@ -16,7 +16,7 @@ see where to press, and hear a guitar.
 - An instrument can have several sounds. Only the chosen one is downloaded; the upright piano stays built in.
 
 Not now: grand piano, harpsichord and synth (the next step, without rebuilding anything), acoustic guitar, bass, other tunings,
-capo, left-handed necks, reading the numbers of the tablature, bends and slides, showing two instruments at once.
+capo, left-handed necks, bends and slides, showing two instruments at once.
 
 It would be a failure if the piano changed for those who only play that, if the app became much bigger for them, or if the neck
 looked as if it showed the places of the printed tablature.
@@ -72,7 +72,8 @@ sustain pedal (`P`). The piano's choices come back with it. All staves that aren
 - It shows frets 0 to 12, or up to the highest one used. On a phone it shows only the frets used on the current line, at least five,
   with their numbers **(call)**; the piano also shows only the octaves of the line there.
 - A note that the neck doesn't have still sounds and keeps its name in the row, with the hint "not on the neck".
-- Help and the menu say that the places are the app's suggestion and can differ from the tablature.
+- Help and the menu say that the places are the app's suggestion and can differ from the tablature. Where fret numbers are read, the
+  places are the printed ones (added later, see the [plan](../plans/2026-12-25-fret-numbers.md)).
 
 ### Which place it suggests
 

@@ -27,8 +27,11 @@ tried at once.
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
 - **Electric guitar:** a sheet with tablature opens with a guitar's neck instead of the keyboard. A dot shows where to press each note, and
   rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch, and chords are strummed.
-  The arrow beside the instrument's button changes instrument and sound for any piece. The places are worked out from the notes, not read
-  from the tablature.
+  The arrow beside the instrument's button changes instrument and sound for any piece. Without tablature, the places are worked out
+  from the notes.
+- **Fret numbers:** tablature with stems is read as a line of its own, with its rhythm, frets and strings. The same arrow has the choice
+  "Which line do you play?", and the other lines can be shown and heard too. Numbers without stems only say where the notes above
+  them are played. Bends, slides and other ways to play are left out, and some numbers are misread, so compare them too.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads
   each file back before you save it, and says which pieces are not backed up.
 - **Downloads for other programs:** a piece as MusicXML for notation programs or as MIDI for sound programs, from its "⋯" menu, with
@@ -161,6 +164,15 @@ of the chip gave, how long a page takes, and a note while a page is read. A note
 died: the app then asks before it goes on. Only if it died does that count, and after two in a row for the same page it does
 without the chip, and then without reading, until someone chooses "Try anyway". Without the service worker, which adds the headers
 that threads need, reading works on one thread.
+
+**Reading fret numbers:** after a page is read, [tab.ts](app/src/library/tab.ts) gives its picture to a worker of its own
+([app/src/frets](app/src/frets)), also for pages that were read before. [staves.ts](app/src/frets/staves.ts) finds and straightens the
+staves with six strings, [numbers.ts](app/src/frets/numbers.ts) reads the numbers with a small network,
+[rhythm.ts](app/src/frets/rhythm.ts) the stems and beams, and [score.ts](app/src/frets/score.ts) adds the lines to the MusicXML as
+parts. Raise `VERSION` in [read.ts](app/src/frets/read.ts) when the reading changes: pages are then read again, except those with
+corrected fret numbers. The network learned only from numbers that
+[train.py](tools/frets/train.py) draws with free fonts. `python tools/frets/train.py 120` (NumPy, OpenCV and Pillow, about 5 minutes) makes its
+weights anew.
 
 **Languages:** English, German, French and Italian. The app follows the browser until one is chosen in the settings. The
 code has the English texts, inside `t("…")`, or `english("…")` if they reach `t()` through a variable. `de.ts`, `fr.ts` and

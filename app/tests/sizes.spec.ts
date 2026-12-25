@@ -2,7 +2,7 @@
 import type {Page} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 import {addPieces, expect, openExample, test, useVoicePage} from "./app.ts";
-import {doubtfulScan, rawScan, standIn, storeScan} from "./reading.ts";
+import {addTabPiece, doubtfulScan, rawScan, standIn, storeScan} from "./reading.ts";
 
 // with Chrome's own made-up camera
 test.use({contextOptions: {reducedMotion: "reduce"},
@@ -951,3 +951,23 @@ test("with the Tab key the focus can be seen on everything", async ({page}) => {
   expect(stops.size).toBeGreaterThanOrEqual(18);  // three in the top bar, 15 controls
   expect(unseen).toEqual([]);
 });
+
+for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [320, 568]]) {
+  test(`the choice of the line that is played fits: ${width} x ${height}`, async ({page}) => {
+    for (const language of LANGUAGES) {
+      await open(page, [width, height], {language});
+      if (language === LANGUAGES[0]) await addTabPiece(page);
+      else await page.goto("./#piece/Riff");
+      const others = page.locator("[data-tour=voice]"), menu = page.locator("[role=menu]:popover-open");
+      await expect(others).toBeVisible();
+      await others.click();
+      await expect(page.locator("[data-row=V3]")).toBeVisible();
+      expect(await faults(page)).toEqual([]);
+      await page.locator("[data-tour=instrument] .arrow").click();
+      await expect(menu.locator("[role=menuitemradio]")).toHaveCount(7);
+      expect(await faults(page)).toEqual([]);
+      expect(await menu.evaluate(menu => menu.scrollWidth <= menu.clientWidth)).toBe(true);
+      await page.keyboard.press("Escape");
+    }
+  });
+}

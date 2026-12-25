@@ -41,6 +41,14 @@
       <MenuChoice checked={id === instrument.id} onclick={() => choose(() => practice.setInstrument(id))}>{t(name)}</MenuChoice>
     {/each}
   </div>
+  {#if practice.choices.length}
+    <div role="group" aria-label={t("Which line do you play?")}>
+      <p aria-hidden="true">{t("Which line do you play?")}</p>
+      {#each practice.choices as {line, tab} (line)}
+        <MenuChoice checked={line === practice.played} onclick={() => choose(() => practice.played = line)}>{tab ? t("Line {number}: fret numbers", {number: line}) : t("Line {number}: notes", {number: line})}</MenuChoice>
+      {/each}
+    </div>
+  {/if}
   {#if instrument.sounds.length > 1}
     <div role="group" aria-label={t("Sound")}>
       <p aria-hidden="true">{t("Sound")}</p>
@@ -49,7 +57,7 @@
       {/each}
     </div>
   {/if}
-  {#if instrument.view === "neck"}<p class="remark">{t("The places on the neck are a suggestion and can differ from the tablature.")}</p>{/if}
+  {#if instrument.view === "neck" && practice.played === 1}<p class="remark">{t("The places on the neck are a suggestion and can differ from the tablature.")}</p>{/if}
 </Menu>
 
 <style>

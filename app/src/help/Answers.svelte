@@ -90,11 +90,12 @@
   <summary>{t("What it can't do yet")}</summary>
   <ul>
     <li>{t("Your own sheets are read with some mistakes. Compare each page with the paper, and correct what is wrong.")}</li>
-    <li>{t("Only printed music is read, not handwritten music. Tablature is left out.")}</li>
+    <li>{t("Only printed music is read, not handwritten music.")}</li>
     <li>{t("Pedal marks on your own sheets are not read. The pedal follows a rule that you can choose.")}</li>
     <li>{t("Jumps such as D.S., D.C. and coda aren't followed.")}</li>
     <li>{t("There are only two instruments so far: piano, and electric guitar in standard tuning. You choose with the arrow beside the instrument's button.")}</li>
-    <li>{t("The places on the guitar's neck are worked out from the notes. They can differ from the tablature.")}</li>
+    <li>{t("In tablature, fret numbers with stems are read as a line of their own, which you choose with that arrow too. Without stems, they only tell where the notes above are played. Bends, slides and other ways to play are left out.")}</li>
+    <li>{t("Without tablature, the places on the guitar's neck are worked out from the notes.")}</li>
   </ul>
   <p>{t("Planned for later: playing along with a MIDI keyboard, and more instruments.")}</p>
 </details>

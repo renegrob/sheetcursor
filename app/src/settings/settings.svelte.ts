@@ -9,7 +9,7 @@ const NAMES = ["auto", "plain", "german", "solfege"] as const;
 const ORDERS = ["printed", "repeats"] as const;
 const RULES = ["sheet", "harmony", "bar", "bass"] as const;
 
-export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule; instrument?: InstrumentId; sounds?: Partial<Record<InstrumentId, SoundId>> }
+export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule; instrument?: InstrumentId; sounds?: Partial<Record<InstrumentId, SoundId>>; line?: number }
 
 const oneOf = <T>(value: unknown, allowed: readonly T[]) => allowed.includes(value as T) ? value as T : undefined;
 
@@ -23,7 +23,8 @@ export function soundPiece(saved: any): PieceSettings {
     const sound = oneOf(saved?.sounds?.[id], sounds);
     return sound ? [[id, sound]] : [];
   }));
-  return {...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
+  const line = Number.isInteger(saved?.line) && saved.line >= 1 && saved.line <= 20 ? saved.line as number : undefined;
+  return {...(line && {line}), ...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
     ...(instrument && {instrument}), ...(Object.keys(sounds).length && {sounds})};
 }
 

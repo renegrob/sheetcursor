@@ -187,7 +187,7 @@ export const TOPICS: Topic[] = [
     id: "voice", target: "voice",
     title: english("Voice"),
     text: english("If the sheet has a part to sing, this button shows it in a row of its own."),
-    fits: p => p.hasVoice,
+    fits: p => p.hasVoice && !p.hasOthers,
     async show(p, _player, wait, press) {
       ready(p);
       for (const shown of [true, false]) {

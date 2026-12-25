@@ -1,6 +1,7 @@
 // A piece for the electric guitar: the neck, the choice of instrument and sound, and what is downloaded for it.
 import type {Page} from "@playwright/test";
 import {expect, openExample, test} from "./app.ts";
+import {addTabPiece} from "./reading.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", {name, exact: true});
 const choice = (page: Page, name: string) => page.getByRole("menuitemradio", {name});
@@ -85,4 +86,48 @@ test("a sound that can't be loaded is said, and simple tones stand in until it c
   await page.unroute("**/sounds/guitar/clean/64.flac");
   await button(page, "Play").click();
   await expect(status).toHaveCount(0);
+});
+
+test("a stored sheet gets its tablature by itself, and the line to play is chosen and kept", async ({page}) => {
+  await addTabPiece(page);
+  const dot = page.locator(".neck .dot"), band = page.locator(".band"), title = page.getByRole("group", {name: "Which line do you play?"});
+  await expect(button(page, "Electric guitar")).toBeVisible();
+  await openMenu(page);
+  await expect(title.getByRole("menuitemradio")).toHaveText(["Line 1: notes", "Line 2: fret numbers", "Line 3: fret numbers"]);
+  const above = (await band.boundingBox())!.y;
+  await choice(page, "Line 3: fret numbers").click();
+  await expect(dot).toHaveAttribute("data-place", "5 5");
+  await expect.poll(async () => (await band.boundingBox())!.y).toBeGreaterThan(above);
+  await page.keyboard.press("ArrowRight");
+  await expect(dot).toHaveAttribute("data-place", "5 7");
+
+  // the other lines are heard and shown only if they are wanted
+  await expect(page.getByRole("group", {name: "Line 2"})).toHaveCount(0);
+  await button(page, "Other lines").click();
+  await expect(page.getByRole("group", {name: "Line 2"})).toContainText("G2");
+  await button(page, "Other lines").click();
+
+  // a correction stays in its line
+  await page.keyboard.press("e");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("C5");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => new Promise(done => {
+    indexedDB.open("sheetcursor").onsuccess = event => {
+      const db = (event.target as IDBOpenDBRequest).result;
+      db.transaction("pages").objectStore("pages").get("Riff 1").onsuccess = ({target}) => { db.close(); done((target as IDBRequest).result.edits?.length); };
+    };
+  }))).toBe(1);
+  await page.reload();
+  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("A4");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("C5");
+  await openMenu(page);
+  await expect(choice(page, "Line 3: fret numbers")).toHaveAttribute("aria-checked", "true");
+  await choice(page, "Line 1: notes").click();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("E5");
+  await openMenu(page);
+  await choice(page, "Piano").click();
+  await expect(button(page, "Other lines").or(button(page, "Voice"))).toHaveCount(0);
 });

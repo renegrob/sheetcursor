@@ -147,7 +147,7 @@
   <Sheet {practice} {player} ongoto={goTo} onpicture={() => player.load()} marked={editing.on ? editing.emptyBar : null} {doubts} ondoubt={goToDoubt} {style} {gap} />
   <div class="notes">
     {#if doubts.length && narrow.current}<div class="to-check">{@render toCheck()}</div>{/if}
-    {#if rows.length}<NoteRows {rows} step={practice.step} {style} instrument={practice.instrument}
+    {#if rows.length}<NoteRows {rows} step={practice.step} {style} instrument={practice.instrument} lines={practice.hasOthers}
       picked={editing.note} onpick={editing.on ? note => editing.pick(note) : undefined} />{/if}
     {#if practice.instrumentShown}
       {#if neck}<Neck {...neck} step={practice.step} {style} {ontap} />{:else}<Keyboard {notes} step={practice.step} {style} {ontap} />{/if}
