@@ -62,6 +62,15 @@
     (first?.disabled ? second : first)?.focus();
   }
 
+  let turning = $state(false);
+  async function turn(id: string) {
+    const row = numberOf(id);
+    turning = true;
+    await adding.turn(id).catch(console.warn);  // such as no memory: it stays as it is
+    turning = false;
+    void refocus(list?.closest("dialog"), `li:nth-child(${row}) .turn`);
+  }
+
   function askRemove(page: NewPage) {
     if (!page.camera) return remove(page.id);  // the file is still there
     removing = page.id;
@@ -93,7 +102,10 @@
         {#if picture}
           {const says = $derived(SAYS[picture.verdict])}
           <span class={{poor: isPoor(page)}}>{t(says)}</span>
-          <button class="replace" aria-label={t("Replace page {page}", {page: i + 1})} onclick={() => replace(page)}>{t("Replace")}</button>
+          <span class="actions">
+            <button class="turn" disabled={turning} aria-label={t("Turn page {page} to the right", {page: i + 1})} onclick={() => turn(id)}>{t("Turn")}</button>
+            <button class="replace" aria-label={t("Replace page {page}", {page: i + 1})} onclick={() => replace(page)}>{t("Replace")}</button>
+          </span>
         {:else if pdf}
           <span>{pdf === true ? t("Opening the PDF…") : t("PDF: page {page} of {of}", {page: pdf.number, of: pdf.of})}</span>
         {:else}
@@ -134,7 +146,8 @@
   .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); font-size: 14px; }
   .about span { font-size: 15px; }
   .about .poor { color: var(--warning); font-weight: 700; }
-  .replace { margin-top: 6px; padding: 4px 12px; font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .actions button { padding: 4px 12px; font-size: 14px; }
   .large { display: block; margin: 0 auto; }
 
   @media (width < 560px) {

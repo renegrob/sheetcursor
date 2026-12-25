@@ -248,6 +248,8 @@ export default {
   "Opening the PDF…": "Apertura del PDF…",
   "PDF: page {page} of {of}": "PDF: pagina {page} di {of}",
   "Look at page {page} in full size": "Guarda la pagina {page} a grandezza intera",
+  "Turn": "Ruota",
+  "Turn page {page} to the right": "Ruota la pagina {page} verso destra",
   "Replace": "Sostituisci",
   "Replace page {page}": "Sostituisci la pagina {page}",
   "Remove": "Rimuovi",

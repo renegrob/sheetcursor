@@ -27,7 +27,8 @@ export interface Features { jspi: boolean; memory?: number; gpu(): Promise<boole
 export const browser: Features = {
   jspi: "Suspending" in WebAssembly,
   memory: (navigator as {deviceMemory?: number}).deviceMemory,
-  gpu: async () => !!await (navigator as {gpu?: {requestAdapter(): Promise<unknown>}}).gpu?.requestAdapter(),
+  // In Safari, as in every browser of an iPhone, the runtime for the GPU takes gigabytes to start, and the tab dies: https://bugs.webkit.org/show_bug.cgi?id=304810
+  gpu: async () => !navigator.vendor.startsWith("Apple") && !!await (navigator as {gpu?: {requestAdapter(): Promise<unknown>}}).gpu?.requestAdapter(),
   free: async () => {
     const {quota, usage = 0} = await navigator.storage.estimate();
     return quota ? quota - usage : null;

@@ -95,6 +95,12 @@ test("a bad picture says so in words, and can be looked at in full size, replace
   await expect.poll(() => view.getByRole("img").evaluate((image: HTMLImageElement) => [image.naturalWidth, image.width])).toEqual([1600, 1600]);
   await view.getByRole("button", {name: "Close this window"}).click();
 
+  const small = rows(page).nth(1).locator(".picture img"), ratio = () => small.evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight);
+  const before = await ratio();
+  await button(page, "Turn page 2 to the right").click();
+  await expect.poll(ratio).toBeCloseTo(1 / before, 1);
+  await expect(button(page, "Turn page 2 to the right")).toBeFocused();
+
   await choose(page, "Replace page 2", [await picture("better.jpg")]);
   await expect(names(page)).toHaveText(["1.jpg", "better.jpg", "3.jpg"]);
   await expect(rows(page).nth(1)).toContainText("Sharp");

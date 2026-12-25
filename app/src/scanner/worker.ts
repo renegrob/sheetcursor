@@ -6,7 +6,7 @@ import type {Answer, Mode, RawScan, Request} from "./protocol.ts";
 import {trial} from "./trial.ts";
 
 const LARGEST = 3200;  // pixels of a picture's longer side
-const GPU_BATCH = 2;  // pieces of a page at once; homr's 8 need 0.8 GB more graphics memory and are hardly faster
+const BATCH = 2;  // pieces of a page at once; homr's 8 need 0.8 GB more graphics memory, or 0.1 GB more without the GPU, and are hardly faster
 const TRIAL_PIECE = {x: 800, y: 900, size: 320};  // of the example's page; it has every kind of thing that the model tells apart
 const PACKAGES = ["numpy", "opencv-python", "pillow", "typing-extensions"];
 const DECODED = ["rhythms", "pitchs", "lifts", "articulations", "slurs", "positions"];  // in the order bridge.py expects
@@ -130,7 +130,7 @@ async function start(mode: Mode, list: ScannerFiles): Promise<(picture: Blob) =>
     return [Int32Array.from(all("")), attention.data, has("_best") ? Int32Array.from(all("_best")) : null, has("_sure") ? Float32Array.from(all("_sure")) : null];
   };
   Object.assign(self, {runModel, decodeStaff});
-  await python.runPythonAsync(`import bridge, homr.main; bridge.install_decoder()${mode === "gpu" ? `; bridge.set_batch(${GPU_BATCH})` : ""}`);
+  await python.runPythonAsync(`import bridge, homr.main; bridge.install_decoder(); bridge.set_batch(${BATCH})`);
 
   return async picture => {
     const {png, width, height} = await prepare(picture);

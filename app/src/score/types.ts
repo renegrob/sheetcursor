@@ -57,7 +57,7 @@ export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at
 export interface Layout {
   width: number;
   height: number;
-  systems: {top: number; bottom: number; bars: number[]; lines?: ({top: number; bottom: number} | null)[]}[];
+  systems: {top: number; bottom: number; bars: number[]; staves?: {top: number; bottom: number}[]; lines?: ({top: number; bottom: number} | null)[]}[];  // `staves`: from the top, if known. They can overlap
   steps?: Record<number, number>[];  // for each bar: where the notes that start at a time stand, if known better than from the XML
   tab?: true;  // the picture has tablature that isn't in the XML
   strings?: {bar: number; x: number; string: number; fret: number}[];  // where tablature says that the notes above it are played; 0 is the thickest string

@@ -85,6 +85,19 @@ test("the band stands on the note heads at every step, and the sheet scrolls alo
   expect(moments[129].some(head => Math.abs(head.x / width - x) < 0.01)).toBe(true);
 });
 
+test("the band is only on the staff of the chosen hand", async ({page}) => {
+  await openExample(page);
+  const both = await band(page);
+  await page.keyboard.press("h");
+  await expect.poll(async () => (await band(page)).bottom).toBeLessThan(both.bottom - 0.05);
+  const right = await band(page);
+  await page.keyboard.press("h");
+  await expect.poll(async () => (await band(page)).top).toBeGreaterThan(both.top + 0.05);
+  const left = await band(page);
+  expect(right.top).toBeCloseTo(both.top, 4);
+  expect(left.bottom).toBeCloseTo(both.bottom, 4);
+});
+
 test("a piece that is no music shows its reason", async ({page}) => {
   await page.route("**/page-1.musicxml", route => route.fulfill({body: "<nothing"}));
   await page.goto("./#piece/fuer-elise");

@@ -57,6 +57,20 @@ const unlined = (raw: RawScan): RawScan => ({...raw, barLines: []});
 describe.each(names)("%s", name => {
   const raw = scans[name];
 
+  test("each staff of a line has all of its heads, and together they fill the line", () => {
+    let first = 0;
+    pageOf(raw).layout.systems.forEach(({top, bottom, staves}, i) => {
+      expect(staves).toHaveLength(raw.systems[i].staves);
+      expect([staves![0].top, staves!.at(-1)!.bottom]).toEqual([top, bottom]);
+      staves!.forEach((staff, n) => {
+        for (const {y} of raw.heads.filter(head => head.staff === first + n)) expect(y / raw.height > staff.top && y / raw.height < staff.bottom).toBe(true);
+        if (n) expect(staff.top).toBeLessThanOrEqual(staves![n - 1].bottom);
+        expect((staff.bottom - staff.top) * raw.height).toBeLessThan((raw.systems[i].staves > 1 ? 0.8 : 1) * (bottom - top) * raw.height + 1);
+      });
+      first += staves!.length;
+    });
+  });
+
   test("each line has the printed bars, with their lines where they are printed", () => {
     const {systems} = pageOf(raw).layout, inside = systems.map(system => system.bars.slice(1, -1));
     expect(inside.map(line => line.length)).toEqual(PRINTED[name].map(line => line.length));

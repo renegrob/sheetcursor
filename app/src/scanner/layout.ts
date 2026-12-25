@@ -49,7 +49,8 @@ export function pageOf(scan: RawScan): {xml: string; layout: Layout} {
     const found = raw.barLines.filter(barLine => barLine.system === line).map(({x}) => x / raw.width);
     const placed = bars.map(bar => Object.values(layout.steps![bar]));
     const lines = printedLines(found, placed, left, right, unit) ?? estimatedLines(extents, left, right, unit);
-    layout.systems.push({...heightOf(system, heads, raw.height), bars: lines});
+    const height = heightOf(system, heads, raw.height);
+    layout.systems.push({...height, bars: lines, staves: stavesOf(system, heads, first, height, raw.height)});
   });
   markGuesses(parts, raw.timePrinted);
   return {xml: new XMLSerializer().serializeToString(doc), layout};
@@ -173,6 +174,18 @@ function heightOf({edge, unit}: System, heads: RawScan["heads"], height: number)
   const top = Math.min(...edge.map(([upper]) => upper[1] - AROUND * unit), ...heads.map(head => head.y - unit));
   const bottom = Math.max(...edge.map(([, lower]) => lower[1] + AROUND * unit), ...heads.map(head => head.y + unit));
   return {top: Math.max(0, top / height), bottom: Math.min(1, bottom / height)};
+}
+
+/** Where each staff is with all of its heads, also those that reach into the next one. In between, the staves meet in the middle. */
+function stavesOf({edge, unit, staves}: System, heads: RawScan["heads"], first: number, {top, bottom}: {top: number; bottom: number}, height: number) {
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  const upper = mean(edge.map(([[, y]]) => y)) + 2 * unit, lower = mean(edge.map(([, [, y]]) => y)) - 2 * unit;
+  const all = Array.from({length: staves}, (_, i) => heads.filter(head => head.staff === first + i));
+  const middles = all.map((heads, i) => heads.length ? mean(heads.map(head => head.y + (head.height - 4) * unit / 2)) : upper + (lower - upper) * i / Math.max(1, staves - 1));
+  return all.map((heads, i) => ({
+    top: i ? Math.min((middles[i - 1] + middles[i]) / 2, ...heads.map(head => head.y - unit)) / height : top,
+    bottom: i < staves - 1 ? Math.max((middles[i] + middles[i + 1]) / 2, ...heads.map(head => head.y + unit)) / height : bottom,
+  }));
 }
 
 /** MusicXML's way to say that something isn't printed. */

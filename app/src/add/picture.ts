@@ -21,25 +21,37 @@ export async function openPicture(name: string, file: Blob): Promise<Picture> {
   const bytes = new Uint8Array(await file.arrayBuffer().catch(refuse)), parts = withoutMetadata(bytes);
   const cleaned = parts && new Blob(parts, {type: file.type});
   const bitmap = await createImageBitmap(cleaned ?? new Blob([bytes], {type: file.type})).catch(refuse);
+  return pictureOf(name, bitmap, cleaned);
+}
+
+/** The same picture turned by a quarter to the right: a phone that looks straight down can't tell how it is held. It is saved anew as a JPEG. */
+export async function turned({name, picture}: Picture): Promise<Picture> {
+  return pictureOf(name, await createImageBitmap(picture), null, true);
+}
+
+/** `ready`: the file of the picture, if there is one already. Closes the bitmap. */
+async function pictureOf(name: string, bitmap: ImageBitmap, ready: Blob | null, turn = false): Promise<Picture> {
   try {
-    const page = drawn(bitmap, Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height)));
+    const page = drawn(bitmap, Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height)), turn);
     const {width, height} = page.canvas;
     const verdict = judge(measure(greyOf(page.getImageData(0, 0, width, height)), width, height));
-    const picture = cleaned ?? await page.canvas.convertToBlob({type: "image/jpeg", quality: 0.95});
-    const thumbnail = await drawn(bitmap, Math.min(1, THUMBNAIL / bitmap.width)).canvas.convertToBlob({type: "image/jpeg", quality: 0.8});
-    return {name, picture, thumbnail, verdict};
+    const picture = ready ?? await page.canvas.convertToBlob({type: "image/jpeg", quality: 0.95});
+    const small = drawn(bitmap, Math.min(1, THUMBNAIL / (turn ? bitmap.height : bitmap.width)), turn);
+    return {name, picture, thumbnail: await small.canvas.convertToBlob({type: "image/jpeg", quality: 0.8}), verdict};
   } finally {
     bitmap.close();  // it is large, and may otherwise stay for long
   }
 }
 
-function drawn(bitmap: ImageBitmap, scale: number): OffscreenCanvasRenderingContext2D {
-  const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+function drawn(bitmap: ImageBitmap, scale: number, turn: boolean): OffscreenCanvasRenderingContext2D {
+  const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = turn ? new OffscreenCanvas(height, width) : new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d", {willReadFrequently: true})!;
   context.fillStyle = "#fff";  // behind a picture that is transparent
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingQuality = "high";
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  if (turn) context.setTransform(0, 1, -1, 0, height, 0);
+  context.drawImage(bitmap, 0, 0, width, height);
   return context;
 }
 

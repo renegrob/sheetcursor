@@ -36,7 +36,7 @@ const HANDS: Hands[] = ["both", "right", "left"];
 /** The lines of a page with their bar lines, and with the bars of the page on each: from `from` to before `to`. */
 function linesOf(layout: Layout) {
   let count = 0;
-  return layout.systems.map(({top, bottom, bars, lines = []}) => ({top, bottom, lines, from: count, to: count += bars.length - 1, edges: bars}));
+  return layout.systems.map(({top, bottom, bars, staves, lines = []}) => ({top, bottom, staves, lines, from: count, to: count += bars.length - 1, edges: bars}));
 }
 
 export class Practice {
@@ -268,10 +268,10 @@ export class Practice {
     return {page, ...line, ...(!this.instrument.hands && line.lines[this.played - 2])};
   }
 
-  /** The line of the sheet with the current place, from the first band to the last. */
+  /** The line of the sheet with the current place. Where lines are switched on and off, from the first band to the last. */
   get line(): {page: number; top: number; bottom: number} | null {
     const {bands} = this;
-    return this.here && bands.length ? {...this.lineOf(this.here.bar), top: bands[0].top, bottom: bands.at(-1)!.bottom} : null;
+    return !this.here ? null : !this.lines.length ? this.lineOf(this.here.bar) : {...this.lineOf(this.here.bar), top: bands[0].top, bottom: bands.at(-1)!.bottom};
   }
 
   /** Where each of `lines` stands at the current place. One that isn't there is left out. Staves of notes share the space above
@@ -286,16 +286,24 @@ export class Practice {
     });
   }
 
-  /** Where the band is: on each line that is on, in one piece where they follow each other. */
+  /** Each staff at the current place, and whether its row is shown. Empty if nobody knows where they are. */
+  get #staffPlaces(): {on: boolean; top: number; bottom: number}[] {
+    const {page, barOnPage} = this.timeline.bars[this.here!.bar], rows = this.timeline.rows[page].flat();
+    const {staves} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    return staves?.length === rows.length ? staves.map((staff, i) => ({...staff, on: this.rows.includes(rows[i])})) : [];
+  }
+
+  /** Where the band is: on each line or staff that is on, in one piece where they follow each other. */
   get bands(): {top: number; bottom: number}[] {
+    if (!this.here) return [];
     const bands: {top: number; bottom: number}[] = [];
     let before = false;
-    for (const {on, top, bottom} of this.linePlaces) {
+    for (const {on, top, bottom} of this.lines.length ? this.linePlaces : this.#staffPlaces) {
       if (on && before) bands.at(-1)!.bottom = bottom;
       else if (on) bands.push({top, bottom});
       before = on;
     }
-    return bands.length || !this.here ? bands : [this.lineOf(this.here.bar)];
+    return bands.length ? bands : [this.lineOf(this.here.bar)];
   }
 
   /** The notes that sound on that line. */

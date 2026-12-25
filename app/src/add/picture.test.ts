@@ -1,5 +1,5 @@
 import {expect, test} from "vitest";
-import {openPicture, PictureError} from "./picture.ts";
+import {openPicture, PictureError, turned} from "./picture.ts";
 
 /** A JPEG file that is red at the top and blue below. */
 async function twoColours(width: number, height: number): Promise<Blob> {
@@ -22,14 +22,14 @@ async function shown(picture: Blob) {
   const context = new OffscreenCanvas(width, height).getContext("2d")!;
   context.drawImage(bitmap, 0, 0);
   const at = (x: number, y: number) => context.getImageData(Math.floor(x * width), Math.floor(y * height), 1, 1).data[0] > 128 ? "red" : "blue";
-  return {width, height, left: at(0.1, 0.5), right: at(0.9, 0.5)};
+  return {width, height, left: at(0.1, 0.5), right: at(0.9, 0.5), top: at(0.5, 0.1), bottom: at(0.5, 0.9)};
 }
 
 test("a photo from a camera held on its side is upright, also in the list", async () => {
   const {name, picture, thumbnail} = await openPicture("side", onItsSide(await twoColours(1200, 900)));
   expect(name).toBe("side");
-  expect(await shown(picture)).toEqual({width: 900, height: 1200, left: "blue", right: "red"});
-  expect(await shown(thumbnail)).toEqual({width: 320, height: 427, left: "blue", right: "red"});
+  expect(await shown(picture)).toMatchObject({width: 900, height: 1200, left: "blue", right: "red"});
+  expect(await shown(thumbnail)).toMatchObject({width: 320, height: 427, left: "blue", right: "red"});
 });
 
 test("a small picture isn't blown up for the list", async () => {
@@ -38,4 +38,11 @@ test("a small picture isn't blown up for the list", async () => {
 
 test("a file that the browser can't show as a picture is refused", async () => {
   await expect(openPicture("photo", new Blob(["ftypheic"], {type: "image/heic"}))).rejects.toThrow(PictureError);
+});
+
+test("a picture is turned by a quarter to the right, also one with a note how the camera was held", async () => {
+  const {name, picture, thumbnail} = await turned(await openPicture("lying", onItsSide(await twoColours(900, 1200))));
+  expect(name).toBe("lying");
+  expect(await shown(picture)).toMatchObject({width: 900, height: 1200, top: "blue", bottom: "red"});  // red was on the right
+  expect(await shown(thumbnail)).toMatchObject({width: 320, height: 427, top: "blue", bottom: "red"});
 });

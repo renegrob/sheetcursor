@@ -1,5 +1,5 @@
 import {beforeEach, expect, test, vi} from "vitest";
-import {checkDevice, type Features} from "./device.ts";
+import {browser, checkDevice, type Features} from "./device.ts";
 import {Remembered} from "./remembered.ts";
 
 const able: Features = {jspi: true, memory: 8, gpu: async () => true, free: async () => 5e9, keeps: async () => true};
@@ -21,6 +21,14 @@ test.each<[string, Partial<Features>, object]>([
   ["little memory: not at all", {memory: 2}, {level: "practice", reason: "memory"}],
   ["memory that the browser doesn't tell: tried", {memory: undefined}, {level: "full"}],
 ])("%s", async (_, features, expected) => expect(await check(features)).toMatchObject(expected));
+
+test("Safari and all browsers of an iPhone read without the GPU: there its files take too much memory to start", async () => {
+  vi.stubGlobal("navigator", {vendor: "Google Inc.", gpu: {requestAdapter: async () => ({})}});
+  expect(await browser.gpu()).toBe(true);
+  vi.stubGlobal("navigator", {vendor: "Apple Computer, Inc.", gpu: {requestAdapter: async () => ({})}});
+  expect(await browser.gpu()).toBe(false);
+  vi.unstubAllGlobals();
+});
 
 test("once the files are there, no storage is needed", async () => {
   size.mockResolvedValueOnce(0);

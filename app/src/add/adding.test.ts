@@ -43,6 +43,22 @@ test("a new picture takes the place of the old one, which stays if the new one c
   expect([names(adding), adding.problems]).toEqual([["1.jpg", "new.jpg", "3.jpg"], []]);
 });
 
+test("a page is turned by a quarter, and one that is removed meanwhile stays away", async () => {
+  const adding = new Adding(), size = async () => { const {width, height} = await createImageBitmap(adding.pages[0].picture!.picture); return [width, height]; };
+  await adding.add([picture("1.jpg"), picture("2.jpg")]);
+  const [first, second] = adding.pages;
+  await adding.turn(first.id);
+  expect([await size(), names(adding)]).toEqual([[80, 60], ["1.jpg", "2.jpg"]]);
+  expect(adding.pages[0].id).not.toBe(first.id);  // a draft stores the picture of each page once
+  const {id} = adding.pages[0];
+  await Promise.all([adding.turn(id), adding.turn(id)]);
+  expect(await size()).toEqual([60, 80]);
+  const turning = adding.turn(second.id);
+  adding.remove(second.id);
+  await turning;
+  expect(names(adding)).toEqual(["1.jpg"]);
+});
+
 test("PDFs that can't be opened are named with the reason, and the other files are added", async () => {
   const adding = new Adding();
   const locked = new File([makePdf([{}], {locked: true})], "a.pdf"), damaged = new File(["%PDF-1.4 broken"], "b.pdf");

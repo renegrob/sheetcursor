@@ -75,7 +75,8 @@ Browser support, looked up on 2026-12-22:
 
 - **JSPI** (needed for any scanning): Chrome 137, Firefox 153, Safari 27, or newer.
 - **WebGPU through ONNX Runtime Web:** its support table lists Chrome and Edge on Windows, macOS and Android, but not
-  Safari or Firefox. Those are expected to scan slowly, without the GPU.
+  Safari or Firefox. Those are expected to scan slowly, without the GPU. In Safari and on iPhones the app doesn't even try it,
+  since the tab dies ([findings](../../step-0-findings.md#safari-on-an-iphone-2026-12-25)).
 - **Chrome on Linux:** browser data lists WebGPU for newer Intel graphics only. The GPU times above came from a Chrome
   started with a special setting. An everyday Chrome 159 on the same computer (AMD graphics) offered no GPU.
 

@@ -325,6 +325,26 @@ syncopation. Compared by eye with the enlarged picture: 334 of 338 notes are rig
 - All three measures add up, so "check this measure" can't find them. Chords with neighbouring notes are a candidate for the
   "check this note" mark, like very low and very high notes.
 
+### Without the graphics chip (2026-12-25)
+
+The highest memory of the tab in Chrome on the test computer, with four runs side by side, so the times are rough. The notes were the same every time.
+
+| Batch | Once ready | Fährmann | Mendelssohn |
+|---|---|---|---|
+| 8 | 1,125 MB | 1,383 MB, 37 s | 1,361 MB, 45 s |
+| 2 | 1,127 MB | 1,265 MB, 46 s | 1,223 MB, 52 s |
+| 1 | 1,132 MB | 1,207 MB, 40 s | 1,249 MB, 47 s |
+
+So batches of 2 are now used here too.
+
+## Safari on an iPhone (2026-12-25)
+
+- On an iPhone 13 Pro, reading was cut off twice, the second time with Safari's own message that a problem occurred repeatedly.
+- The likely cause, not confirmed on the phone: Safari 26 takes gigabytes to compile the build of ONNX Runtime Web for WebGPU
+  ([WebKit 304810](https://bugs.webkit.org/show_bug.cgi?id=304810), [ONNX Runtime 26827](https://github.com/microsoft/onnxruntime/issues/26827)).
+  People there report that the build without the GPU is stable. So the app doesn't use the GPU in Safari or any browser of an iPhone.
+- Still open: whether the 1.2 GB that are left are little enough.
+
 ## Scans on a phone (2026-12-22)
 
 An Android phone with Chrome 159, on the published page (version 5950f9a08bb3). The figures are from the page's own report.

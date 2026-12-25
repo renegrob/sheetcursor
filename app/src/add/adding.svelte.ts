@@ -1,7 +1,7 @@
 // The pages that are about to become a piece: opened one after the other, judged, and put in order.
 import {moveBehind} from "../dragging.svelte.ts";
 import {isPdf, LoadingError, PdfError, pdfPages} from "./pdf.ts";
-import {openPicture, type Picture} from "./picture.ts";
+import {openPicture, turned, type Picture} from "./picture.ts";
 
 export interface NewPage {
   id: string;
@@ -63,6 +63,14 @@ export class Adding {
   moveBehind(id: string, before: string[]) {
     const pages = new Map(this.pages.map(page => [page.id, page]));
     this.pages = moveBehind([...pages.keys()], id, before).map(id => pages.get(id)!);
+  }
+
+  /** Turns the picture by a quarter to the right. It is then a new page, since a draft stores the picture of each page only once. */
+  async turn(id: string) {
+    const picture = await turned(this.#find(id)!.picture!), page = this.#find(id);
+    if (!page) return;  // removed meanwhile, or turned already
+    this.#change(id, {id: crypto.randomUUID(), picture, thumbnail: URL.createObjectURL(picture.thumbnail)});
+    URL.revokeObjectURL(page.thumbnail);
   }
 
   /** A file that is still being opened stops after the page at hand. */

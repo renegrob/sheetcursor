@@ -15,7 +15,7 @@ tried at once.
 - **Library:** keeps your pieces, with names and tags. Pages can be put in order, deleted, moved to another piece and marked
   as checked.
 - **Adding sheets:** photos from the camera, pictures and PDFs. It says at once which pictures are blurred, too small or too dark,
-  and you put the pages in order before you add them. If the tab is closed before that, they wait for your next visit.
+  and you can turn the pages and put them in order before you add them. If the tab is closed before that, they wait for your next visit.
 - **Reading the notes:** one page after the other in the background. You can practise the pages that are ready, and the others
   appear below them by themselves. A page can be read again, and the reading before that is kept. Some notes are misread, so
   compare each page with the paper.
@@ -23,7 +23,7 @@ tried at once.
   keys. Length, time and hand can be changed too, notes tied, added and deleted, and repeats set with how often they are played. Each
   change can be undone, and a page can go back to how it was read. A "!" marks places where a mistake is likely; it finds only some of them.
 - **Practising:** a band marks your place on the sheet, with the note names of each hand and the keys on a keyboard. Step from note to
-  note, or tap the sheet to jump there. While it plays, the band also stands on the rests. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
+  note, or tap the sheet to jump there. With one hand chosen, the band is only on its staff. While it plays, the band also stands on the rests. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
 - **Electric guitar:** a sheet with tablature opens with a guitar's neck instead of the keyboard. A dot shows where to press each note, and
   rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch, and chords are strummed.
@@ -57,7 +57,7 @@ the keyboard shows the octaves it needs.
 
 - a browser with JSPI: Chrome or Edge from version 137. Firefox from 153 and Safari from 27 should have it too, but weren't tried
 - about 330 MB of free storage. The scanner is downloaded once, and only after the app has told you the size and you agreed: about
-  219 MB, or 233 MB on a device whose graphics chip can help
+  219 MB, or 233 MB on a device whose graphics chip can help (in Safari and on iPhones the app doesn't use it, as the tab would run out of memory)
 - a device with 4 GB of memory or more
 
 In our tests a printed page took 20 to 35 seconds on a fast desktop computer. On one Android phone it took about 1 minute, and a

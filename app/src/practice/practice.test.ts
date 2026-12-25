@@ -465,3 +465,20 @@ describe("the instrument", () => {
     expect(p.soundId).toBe("clean");
   });
 });
+
+test("the band is on the staff of the chosen hand, or on both", () => {
+  const made = piece([usual, usual, usual, usual]), staves = [{top: 0.1, bottom: 0.22}, {top: 0.19, bottom: 0.3}];
+  made.pages[0].layout.systems[0].staves = staves;
+  const p = practice(made), bands = () => p.bands.map(({top, bottom}) => [top, bottom]);
+  expect(bands()).toEqual([[0.1, 0.3]]);
+  p.hands = "right";
+  expect(bands()).toEqual([[0.1, 0.22]]);
+  p.hands = "left";
+  expect(bands()).toEqual([[0.19, 0.3]]);
+  expect(p.line).toMatchObject({top: 0.1, bottom: 0.3});  // the sheet doesn't jump
+  p.instrumentShown = false;
+  expect(bands()).toEqual([[0.1, 0.3]]);
+  p.instrumentShown = true;
+  p.select(p.steps.findIndex(step => step.bar === 2));  // nobody knows where the staves of this line are
+  expect(bands()).toEqual([[0.4, 0.6]]);
+});
