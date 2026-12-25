@@ -193,3 +193,22 @@ test("the licence texts are loaded only when they are asked for, and if that fai
   await expect((await openAbout(page)).getByRole("alert")).toContainText("could not be loaded");
   expect(asked).toBeGreaterThan(0);
 });
+
+test("the app tells its version, and whether a newer one is online", async ({page}) => {
+  const about = page.getByRole("dialog", {name: "About SheetCursor"}), {version} = await (await page.request.get("./version.json")).json();
+  expect(version).toMatch(/^20\d\d-\d\d-\d\d \d\d:\d\d$/);
+  await openAbout(page);
+  await expect(about).toContainText(`Version ${version}`);
+  await expect(about).toContainText("This is the latest version.");
+
+  await page.route("**/version.json", route => route.fulfill({json: {version: "2999-01-01 12:00"}}));
+  await openAbout(page);
+  await expect(about).toContainText(`Version ${version}`);
+  await expect(about).toContainText("Version 2999-01-01 12:00 is online.");
+  await expect(about).not.toContainText("This is the latest version.");
+
+  await page.route("**/version.json", route => route.abort());
+  await openAbout(page);
+  await expect(about).toContainText(`Version ${version}`);
+  await expect(about).toContainText("Without a connection the app can't tell whether there is a newer one.");
+});

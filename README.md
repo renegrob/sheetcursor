@@ -214,7 +214,8 @@ typeset by Stelios Samelis and placed in the public domain.
 ## Licence and credits
 
 © 2026 the SheetCursor contributors. SheetCursor is free software under [AGPL-3.0](LICENSE), without any
-warranty. The app shows these credits and all licence texts under Settings > About and licences.
+warranty. The app shows these credits and all licence texts under Settings > About and licences. There it also tells its version,
+which is the time of the last commit in UTC, and whether the site has a newer one ([version.ts](app/scripts/version.ts)).
 
 ### The app's credits
 

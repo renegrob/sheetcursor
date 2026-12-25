@@ -5,11 +5,13 @@
   import Credits from "./Credits.svelte";
   import {parts, SOURCE} from "./credits.ts";
   import {HOMR_NOTICE, WEIGHTS_NOTICE} from "./scanner-credits.ts";
+  import Version from "./Version.svelte";
 
   let credits: Dialog;
 </script>
 
 <p>{t("Reads your sheet music, shows which notes and keys to play, and helps you practise. Nothing you do here is sent anywhere.")}</p>
+<Version />
 
 <h3>{t("Licence")}</h3>
 <p lang="en">© 2026 the SheetCursor contributors</p>

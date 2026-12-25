@@ -3,6 +3,7 @@ import {readdirSync, readFileSync} from "node:fs";
 import {join, relative, resolve, sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {build, type Plugin} from "vite";
+import {VERSION_FILE} from "./version.ts";
 
 const SOURCE = fileURLToPath(new URL("../src/sw.ts", import.meta.url));
 const RETIRED = "scan-test/";  // leads from the old scan test page to the app; nobody needs it offline
@@ -14,7 +15,7 @@ const sha256 = (content: string | Buffer) => createHash("sha256").update(content
 function contentOf(folder: string) {
   const paths = readdirSync(folder, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile())
     .map(entry => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter(path => path !== NAME && !path.startsWith(RETIRED)).sort();
+    .filter(path => path !== NAME && path !== VERSION_FILE && !path.startsWith(RETIRED)).sort();
   const files = Object.fromEntries(paths.map(path => [path, sha256(readFileSync(join(folder, path)))]));
   return {version: sha256(JSON.stringify(files)).slice(0, 12), files};
 }

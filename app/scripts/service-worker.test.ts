@@ -30,6 +30,7 @@ test("the service worker lists every file of the site but itself and what replac
   const folder = await site();
   await mkdir(join(folder, "scan-test"));
   await writeFile(join(folder, "scan-test/leave.html"), "");
+  await writeFile(join(folder, "version.json"), "");
   await writeServiceWorker(folder);
   await writeServiceWorker(folder);
   const code = await readFile(join(folder, "sw.js"), "utf8");
