@@ -24,18 +24,54 @@ function pageWith(tabs: Tab[], notes = true): {before: Page; after: Page} {
 }
 const {before, after} = pageWith([low, high]);
 const open = (page: Page, settings = new Settings(none)) => new Practice({id: "song", title: "Song", tempo: 90, pages: [page]}, settings);
+/** Only this line is on, as after a tap on it and one on each of the others. */
+function only(p: Practice, line: number) {
+  if (!p.lines.find(one => one.line === line)!.on) p.toggleLine(line);
+  for (const one of p.lines) if (one.on && one.line !== line) p.toggleLine(one.line);
+}
+const states = (p: Practice) => p.lines.map(({on, neck}) => neck ? "neck" : on ? "on" : "off").join(" ");
 const names = (p: Practice) => p.step!.struck.map(note => midi(note));
 
 test("the guitar plays the notes until another line is chosen, and that is kept", () => {
   const settings = new Settings(none), p = open(after, settings);
-  expect([p.instrument.id, p.played, p.choices, names(p), p.voice, p.hasOthers]).toEqual(["guitar", 1, [{line: 1, number: 1, tab: false}, {line: 2, number: 2, tab: true}, {line: 3, number: 3, tab: true}], [76], false, true]);
+  expect([p.instrument.id, p.played, p.choices, names(p), states(p)]).toEqual(["guitar", 1, [{line: 1, number: 1, tab: false}, {line: 2, number: 2, tab: true}, {line: 3, number: 3, tab: true}], [76], "neck off off"]);
   const {top} = p.line!;
   p.select(2);
-  p.played = 3;
+  only(p, 3);
   expect([names(p), p.step!.from, p.step!.struck[0].string]).toEqual([[69], 2 * 10080, 5]);
   expect(p.line!.top).toBeGreaterThan(top);
   expect(p.boxOf(0)).toMatchObject({top: p.line!.top, bottom: p.line!.bottom});
   expect(open(after, settings).played).toBe(3);
+});
+
+test("each line is switched on and off by itself, and one always stays on", () => {
+  const settings = new Settings(none), p = open(after, settings);
+  p.toggleLine(3);
+  expect([states(p), p.rows, names(p).sort()]).toEqual(["neck off on", ["R", "V3"], [69, 76]]);
+  p.toggleLine(1);
+  expect([states(p), p.rows, names(p)]).toEqual(["off off neck", ["R"], [69]]);
+  p.toggleLine(3);
+  expect(states(p)).toBe("off off neck");
+  p.toggleLine(2);
+  p.played = 2;
+  expect([states(p), states(open(after, settings))]).toEqual(["off neck on", "off neck on"]);
+  const back = p.tryOut();
+  p.toggleLine(1);
+  back();
+  expect(states(p)).toBe("off neck on");
+});
+
+test("the band is on every line that is on, and in one piece where they follow each other", () => {
+  const p = open(after), {top, lines: [second, third]} = after.layout.systems[0] as unknown as {top: number; lines: {top: number; bottom: number}[]};
+  const bands = () => p.bands.map(({top, bottom}) => [top, bottom]);
+  expect(bands()).toEqual([[top, second.top]]);
+  p.toggleLine(3);
+  expect(bands()).toEqual([[top, second.top], [third.top, third.bottom]]);
+  expect(p.line).toEqual({page: 0, top, bottom: third.bottom});
+  p.toggleLine(2);
+  expect(bands()).toEqual([[top, third.bottom]]);
+  p.toggleLine(1);
+  expect(bands()).toEqual([[second.top, third.bottom]]);
 });
 
 test("a tap on any line of a system goes to a step there", () => {
@@ -52,7 +88,7 @@ test("lines that are read while the piece is open join without a jump, and a cho
   expect(p.choices).toEqual([]);
   p.setPages([after]);
   expect([p.step!.from, p.played, p.choices.length]).toEqual([from, 1, 3]);
-  p.played = 2;
+  only(p, 2);
   const again = open(before, settings);
   expect(again.played).toBe(1);
   again.setPages([after]);
@@ -81,19 +117,21 @@ test("a staff in which nothing was read is no line, and one that is sung counts 
     ({...after, xml: after.xml.replace('<part id="tab1">', `${part("P2", music)}<part id="tab1">`)});
   const p = open(more(rest));
   expect([p.hasInstrument, names(p), p.choices.map(({number}) => number)]).toEqual([true, [76], [1, 2, 3]]);
-  p.voice = true;
+  p.toggleLine(2);
+  p.toggleLine(3);
   expect(p.rows).toEqual(["R", "V2", "V3"]);
   const sung = open(more(note));
   expect([names(sung), sung.choices]).toEqual([[72], [{line: 0, number: 1, tab: false}, {line: 1, number: 2, tab: false}, {line: 2, number: 3, tab: true}, {line: 3, number: 4, tab: true}]]);
-  sung.played = 0;
+  only(sung, 0);
   expect([names(sung), sung.played]).toEqual([[76], 0]);
 });
 
 test("the guitar's own notes sound as low when another line is played", () => {
   const p = open(after), heard = () => planFrom(p, p.step!).notes.map(({midi}) => midi).sort();
   expect(heard()).toEqual([64]);
-  p.played = 2;
-  p.voice = true;
+  only(p, 2);
+  p.toggleLine(1);
+  p.toggleLine(3);
   expect(heard()).toEqual([43, 64, 69]);
 });
 
@@ -106,7 +144,7 @@ function correcting(page: Page) {
 
 test("a number read as X sounds again once it is corrected", () => {
   const {p, e} = correcting(after);
-  p.played = 3;
+  only(p, 3);
   p.select(3);
   e.setPitch(57, 3);
   const {bar, pass, from, struck: [note]} = p.step!;
@@ -133,12 +171,12 @@ test("the piano has neither the lines nor their choice", () => {
 
 test("an X is shown but makes no sound, here and in the downloads", () => {
   const p = open(after);
-  p.played = 3;
+  only(p, 3);
   p.select(3);
   const {bar, pass, from, struck} = p.step!;
   expect([struck.length, struck[0].muted, planFrom(p, {bar, pass, from}).notes]).toEqual([1, true, []]);
-  const about = {title: "Song", tempo: 90, instrument: p.instrument}, only = {...p.timeline, notes: p.timeline.notes.filter(note => note.row === "R"), rows: [[["R" as const]]]};
-  const keys = [...midiFile(about, only, [], "printed")].flatMap((byte, i, all) => byte === 0x90 && all[i + 2] === 80 ? [all[i + 1]] : []);
+  const about = {title: "Song", tempo: 90, instrument: p.instrument}, own = {...p.timeline, notes: p.timeline.notes.filter(note => note.row === "R"), rows: [[["R" as const]]]};
+  const keys = [...midiFile(about, own, [], "printed")].flatMap((byte, i, all) => byte === 0x90 && all[i + 2] === 80 ? [all[i + 1]] : []);
   expect(keys).toEqual([69, 69, 69]);
-  expect(musicXml(about, only, []).match(/<notehead>x<\/notehead>/g)?.length).toBe(1);
+  expect(musicXml(about, own, []).match(/<notehead>x<\/notehead>/g)?.length).toBe(1);
 });

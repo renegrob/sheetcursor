@@ -6,6 +6,8 @@
   import type {Row} from "../score/types.ts";
   import type {Step} from "../timeline/steps.ts";
   import type {TimedNote} from "../timeline/timeline.ts";
+  import Icon from "./Icon.svelte";
+  import type {Line} from "./practice.svelte.ts";
   import {language, t} from "../text/i18n.svelte.ts";
   import {fullName, type NameStyle} from "../text/names.ts";
 
@@ -14,20 +16,25 @@
     step: Step | undefined;
     style: NameStyle;
     instrument?: Instrument;
-    lines?: boolean;  // the voices are lines for other players
+    lines?: Line[];  // where the sheet has several for the instrument
+    onneck?: (line: number) => void;  // another one should be on the neck
     picked?: TimedNote | null;
     onpick?: (note: TimedNote) => void;
   }
-  const {rows, step, style, instrument = INSTRUMENTS.piano, lines = false, picked = null, onpick}: Props = $props();
+  const {rows, step, style, instrument = INSTRUMENTS.piano, lines = [], onneck, picked = null, onpick}: Props = $props();
 
   const voices = $derived(rows.filter(row => row.startsWith("V")));
   // the left hand stands on the left, as on the keyboard
   const hands = $derived((["L", "R"] as const).filter(hand => rows.includes(hand)));
-  const shown: Row[] = $derived([...voices, ...(instrument.hands ? hands : hands.slice(-1))]);
+  const numberOf = (row: Row) => row.startsWith("V") ? Number(row.slice(1)) : lines.find(({neck}) => neck)!.number;
+  const shown: Row[] = $derived.by(() => {
+    const all = [...voices, ...(instrument.hands ? hands : hands.slice(-1))];
+    return lines.length ? all.sort((a, b) => numberOf(a) - numberOf(b)) : all;
+  });
 
   function label(row: Row) {
+    if (lines.length) return t("Line {number}", {number: numberOf(row)});
     if (!instrument.hands && !row.startsWith("V")) return t(instrument.row);
-    if (lines) return t("Line {number}", {number: row.slice(1)});
     if (row === "R") return t("Right");
     if (row === "L") return t("Left");
     return voices.length > 1 ? t("Voice {number}", {number: row.slice(1)}) : t("Voice");
@@ -59,7 +66,9 @@
         {:else}<span class={["note", look]} {title}>{@render name(note, look)}</span>{/if}{#if missing(note)}<small>{t("not on the neck")}</small>{/if}
       {:else}
         <small>{t("rest")}</small>
-      {/each}
+      {/each}{#if lines.length && shown.length > 1}
+        {const line = $derived(lines.find(({number}) => number === numberOf(row)))}
+        {#if line?.neck}<small class="neck">{t("on the neck")}</small>{:else if line}<button class="neck" aria-label={t("Show on the neck")} title={t("Show on the neck")} onclick={() => onneck?.(line.line)}><Icon name="guitar" /><span>{t("Show on the neck")}</span></button>{/if}{/if}
     </div>
   {/each}
 </section>
@@ -93,6 +102,8 @@
     font-size: 21px;
     font-weight: 700;
   }
+  .neck { margin-left: auto; }
+  button.neck { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font-size: 14px; }
   .held { border-style: dashed; background: none; color: var(--row); }
   .note[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
   .grace { min-width: 34px; min-height: 32px; padding: 0 7px; font-size: 15px; }
@@ -102,17 +113,21 @@
     .row { min-height: 42px; gap: 6px; }
     .note { min-width: 40px; min-height: 36px; padding: 0 8px; font-size: 18px; }
     .grace { min-width: 30px; min-height: 28px; font-size: 14px; }
+    button.neck { padding: 0 8px; }
+    button.neck span { display: none; }
     .row[data-row] { grid-column: 1; }
     .row[data-row="L"] { order: 1; }  /* below the right hand, as on the sheet */
   }
   @media (height < 600px) and (width < 560px) {
     section { padding-block: 2px; }
     .row { min-height: 32px; gap: 5px; }
+    button.neck { min-height: 30px; }
     .note { min-width: 38px; min-height: 30px; padding: 0 5px; font-size: 16px; }  /* four beside each other */
   }
   @media (height < 500px) and (width >= 560px) {  /* beside the keyboard */
     section { flex: 1 0 34%; align-content: center; padding-block: 0; border-top: 0; }
     .row { min-height: 30px; }
+    button.neck { min-height: 28px; }
     .note { min-width: 34px; min-height: 28px; padding: 0 6px; font-size: 17px; }
   }
 </style>

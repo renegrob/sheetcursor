@@ -58,6 +58,11 @@ that are printed in the sheet aren't read, since homr doesn't report them.
 What belongs to the piano goes when the guitar is chosen: the rows and colours for left and right, the choice of hands (`H`) and the
 sustain pedal (`P`). The piano's choices come back with it. All staves that aren't the voice make one row, "Guitar".
 
+Where tablature has lines of its own (added later), each line has a button with its number in the bar (`1` to `9`), as the hands have for the
+piano. Lines that are on are heard, have a row with their notes, and the band stands on each of them, in one piece where they follow each
+other. The neck shows one of them: "Show on the neck" in another row changes that, and if that line is switched off, the first of the others
+takes its place. One line always stays on. Small numbers at the left edge of the page, beside the current system, say which is which. All is kept for each piece.
+
 ### The neck
 
     fret             1    3    5    7    9    12   15

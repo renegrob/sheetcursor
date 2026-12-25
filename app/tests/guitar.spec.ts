@@ -90,27 +90,35 @@ test("a sound that can't be loaded is said, and simple tones stand in until it c
 
 test("a stored sheet gets its tablature by itself, and the line to play is chosen and kept", async ({page}) => {
   await addTabPiece(page);
-  const dot = page.locator(".neck .dot"), band = page.locator(".band"), title = page.getByRole("group", {name: "Which line do you play?"});
+  const dot = page.locator(".neck .dot"), band = page.locator(".band"), group = (name: string) => page.getByRole("group", {name, exact: true}), line = (name: string) => group("Lines").getByRole("button", {name});
   await expect(button(page, "Electric guitar")).toBeVisible();
-  await openMenu(page);
-  await expect(title.getByRole("menuitemradio")).toHaveText(["Line 1: notes", "Line 2: fret numbers", "Line 3: fret numbers"]);
+  await expect(group("Lines").getByRole("button")).toHaveText(["1", "2", "3"]);
+  await expect(line("Line 1: notes")).toHaveAttribute("aria-pressed", "true");
   const above = (await band.boundingBox())!.y;
-  await choice(page, "Line 3: fret numbers").click();
+
+  // each one is heard and shown by itself, with the band on it, also where the one between them is off
+  await line("Line 3: fret numbers").click();
+  await expect(group("Line 3")).toContainText("A4");
+  await expect(band).toHaveCount(2);
+  await expect(page.locator(".row-number")).toHaveText(["1", "2", "3"]);
+  await page.keyboard.press("1");
+  await expect(line("Line 1: notes")).toHaveAttribute("aria-pressed", "false");
+  await expect(band).toHaveCount(1);
   await expect(dot).toHaveAttribute("data-place", "5 5");
   await expect.poll(async () => (await band.boundingBox())!.y).toBeGreaterThan(above);
   await page.keyboard.press("ArrowRight");
   await expect(dot).toHaveAttribute("data-place", "5 7");
-
-  // the other lines are heard and shown only if they are wanted
-  await expect(page.getByRole("group", {name: "Line 2"})).toHaveCount(0);
-  await button(page, "Other lines").click();
-  await expect(page.getByRole("group", {name: "Line 2"})).toContainText("G2");
-  await button(page, "Other lines").click();
+  await line("Line 2: fret numbers").click();
+  await expect(group("Line 2")).toContainText("G2");
+  await group("Line 2").getByRole("button", {name: "Show on the neck"}).click();
+  await expect(dot).toHaveAttribute("data-place", "0 3");
+  await group("Line 3").getByRole("button", {name: "Show on the neck"}).click();
+  await line("Line 2: fret numbers").click();
 
   // a correction stays in its line
   await page.keyboard.press("e");
   await page.keyboard.press("ArrowUp");
-  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("C5");
+  await expect(page.getByRole("group", {name: "Line 3"})).toContainText("C5");
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(() => new Promise(done => {
     indexedDB.open("sheetcursor").onsuccess = event => {
@@ -119,15 +127,14 @@ test("a stored sheet gets its tablature by itself, and the line to play is chose
     };
   }))).toBe(1);
   await page.reload();
-  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("A4");
+  await expect(page.getByRole("group", {name: "Line 3"})).toContainText("A4");
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("C5");
-  await openMenu(page);
-  await expect(choice(page, "Line 3: fret numbers")).toHaveAttribute("aria-checked", "true");
-  await choice(page, "Line 1: notes").click();
-  await page.keyboard.press("Home");
-  await expect(page.getByRole("group", {name: "Guitar"})).toContainText("E5");
+  await expect(page.getByRole("group", {name: "Line 3"})).toContainText("C5");
+  await line("Line 1: notes").click();
+  await line("Line 3: fret numbers").click();
+  await expect(group("Line 3")).toHaveCount(0);
+  await expect(group("Line 1")).toBeVisible();
   await openMenu(page);
   await choice(page, "Piano").click();
-  await expect(button(page, "Other lines").or(button(page, "Voice"))).toHaveCount(0);
+  await expect(page.getByRole("group", {name: "Lines"}).or(button(page, "Voice"))).toHaveCount(0);
 });

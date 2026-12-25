@@ -9,7 +9,7 @@ const NAMES = ["auto", "plain", "german", "solfege"] as const;
 const ORDERS = ["printed", "repeats"] as const;
 const RULES = ["sheet", "harmony", "bar", "bass"] as const;
 
-export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule; instrument?: InstrumentId; sounds?: Partial<Record<InstrumentId, SoundId>>; line?: number }
+export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule; instrument?: InstrumentId; sounds?: Partial<Record<InstrumentId, SoundId>>; line?: number; lines?: number[] }
 
 const oneOf = <T>(value: unknown, allowed: readonly T[]) => allowed.includes(value as T) ? value as T : undefined;
 
@@ -23,8 +23,9 @@ export function soundPiece(saved: any): PieceSettings {
     const sound = oneOf(saved?.sounds?.[id], sounds);
     return sound ? [[id, sound]] : [];
   }));
-  const line = Number.isInteger(saved?.line) && Math.abs(saved.line) <= 20 ? saved.line as number : undefined;
-  return {...(line !== undefined && {line}), ...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
+  const isLine = (line: any) => Number.isInteger(line) && Math.abs(line) <= 20;
+  const line = isLine(saved?.line) ? saved.line as number : undefined, lines = Array.isArray(saved?.lines) && saved.lines.every(isLine) ? saved.lines as number[] : undefined;
+  return {...(line !== undefined && {line}), ...(lines && {lines}), ...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
     ...(instrument && {instrument}), ...(Object.keys(sounds).length && {sounds})};
 }
 

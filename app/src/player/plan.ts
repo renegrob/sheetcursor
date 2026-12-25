@@ -58,11 +58,16 @@ function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[]
     until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: sounding(note, p.instrument)}));
 }
 
-/** How many seconds later than the step each note of a strummed chord sounds: from the low string to the high one on the beat, back up
+/** How many seconds later than the step each note of a strummed chord sounds, those of each guitar by themselves: from the low string to the high one on the beat, back up
  * between the beats. The last string comes within the first third of the shortest note. */
 export function strum(p: Playable, step: Step): Map<TimedNote, number> {
   if (!p.instrument.strum) return new Map();
-  const chord = step.struck.filter(note => !note.row.startsWith("V") && !note.muted), pitch = (note: TimedNote) => sounding(note, p.instrument);
+  const isPlayed = (note: TimedNote) => !note.row.startsWith("V") || note.lowered || note.string !== undefined;
+  return new Map([...Map.groupBy(step.struck.filter(note => isPlayed(note) && !note.muted), note => note.row.startsWith("V") ? note.row : "").values()].flatMap(chord => [...strumOf(p, step, chord)]));
+}
+
+function strumOf(p: Playable, step: Step, chord: TimedNote[]): Map<TimedNote, number> {
+  const pitch = (note: TimedNote) => sounding(note, p.instrument);
   const strings = [...new Set(chord.map(pitch))].sort((a, b) => a - b);
   if (!clicksOf([p.timeline.bars[step.bar]]).some(click => click.at === step.from)) strings.reverse();
   const shortest = duration(p, Math.min(...chord.map(note => note.end - step.from)));

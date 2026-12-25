@@ -78,11 +78,17 @@
   </span>
 
   <span class="group">
-    {#if practice.hasVoice}
-      {const others = $derived(practice.hasOthers)}
-      <button class="switch" data-tour="voice" aria-label={others ? t("Other lines") : t("Voice")} aria-pressed={practice.voice}
-        title={others ? t("Show and play the other lines too (V)") : t("Show or hide the voice (V)")}
-        onclick={() => practice.voice = !practice.voice}><Icon name={others ? "guitar" : "voice"} /><span class="word">{others ? t("Other lines") : t("Voice")}</span></button>
+    {#if practice.lines.length}
+      <span class="group lines" role="group" aria-label={t("Lines")}>
+        <span class="word" aria-hidden="true">{t("Lines")}</span>
+        {#each practice.lines as {line, number, tab, on} (line)}
+          <button aria-label={tab ? t("Line {number}: fret numbers", {number}) : t("Line {number}: notes", {number})} aria-pressed={on}
+            title={t("Show and play line {number} or not ({number})", {number})} onclick={() => practice.toggleLine(line)}>{number}</button>
+        {/each}
+      </span>
+    {:else if practice.hasVoice}
+      <button class="switch" data-tour="voice" aria-label={t("Voice")} aria-pressed={practice.voice} title={t("Show or hide the voice (V)")}
+        onclick={() => practice.voice = !practice.voice}><Icon name="voice" /><span class="word">{t("Voice")}</span></button>
     {/if}
     <InstrumentButton {practice} />
   </span>
@@ -126,6 +132,10 @@
   .play { min-width: 64px; border-color: var(--text); border-radius: 24px; background: var(--text); color: #fff; }
   .switch[aria-pressed="false"] { border-style: dashed; background: none; color: var(--quiet); }
   .switch[aria-pressed="true"] { background: var(--surface); color: var(--text); }
+  .lines { gap: 4px; }
+  .lines .word { margin-right: 4px; }
+  .lines button { min-width: 44px; padding: 0; font-weight: 700; }
+  .lines button[aria-pressed="false"] { border-style: dashed; background: none; color: var(--quiet); }
   select { min-width: 0; padding: 0 8px; }
 
   .hands { display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }

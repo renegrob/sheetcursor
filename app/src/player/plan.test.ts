@@ -171,6 +171,11 @@ describe("a chord on the guitar is strummed", () => {
     expect(strike(chord(0, 0.06)).map(([, at]) => at)).toEqual([0, 0.02, 0.01]);
   });
 
+  test("another line for a guitar is strummed by itself", () => {
+    const other = [note(0, 0, 1, "E3", "V1", {string: 0}), note(0, 0, 1, "B3", "V1", {string: 1})];
+    expect(strike([note(0, 0, 1, "C4"), ...other]).map(([, at]) => at).sort()).toEqual([0, 0, 0.02]);
+  });
+
   test("a note that is there twice is one string, and a voice isn't strummed", () => {
     expect(strike([note(0, 0, 1), note(0, 0, 1), note(0, 0, 1, "G4"), note(0, 0, 1, "G4", "V1")]).map(([, at]) => at)).toEqual([0, 0, 0.02, 0]);
   });

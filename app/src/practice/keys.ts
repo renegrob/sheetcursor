@@ -14,12 +14,18 @@ const SWITCHES: Partial<Record<string, Action>> = {
   l: p => p.toggleLoop(),
   h: p => { if (p.instrumentShown && p.instrument.hands) p.nextHands(); },
   k: p => { if (p.hasInstrument) p.instrumentShown = !p.instrumentShown; },
-  v: p => { if (p.hasVoice) p.voice = !p.voice; },
+  v: p => { if (p.hasVoice && !p.lines.length) p.voice = !p.voice; },
   m: p => { p.sound = !p.sound; },
   t: p => { p.metronome = !p.metronome; },
   p: p => { if (p.instrument.pedal) p.pedal = !p.pedal; },
   e: (_, __, editing) => { editing.on = !editing.on; },
 };
+
+/** 1 to 9 for the lines of a sheet with tablature. */
+const lineSwitch = (key: string): Action | undefined => /^[1-9]$/.test(key) ? p => {
+  const line = p.lines.find(({number}) => number === Number(key));
+  if (line) p.toggleLine(line.line);
+} : undefined;
 
 const CORRECTING: Partial<Record<string, Action>> = {
   ArrowUp: (_, __, editing) => editing.stepBy(1),
@@ -37,7 +43,7 @@ function actionOf(e: KeyboardEvent, correcting: boolean): Action | undefined {
   const at = e.target instanceof HTMLElement ? e.target : null;
   if (at?.isContentEditable || at?.matches("input:not([type=range]), textarea")) return;
   if (isUndo) return undo;
-  const step = STEPS[e.key], action = step ?? (correcting ? CORRECTING[e.key] : undefined) ?? SWITCHES[e.key.toLowerCase()];
+  const step = STEPS[e.key], action = step ?? (correcting ? CORRECTING[e.key] : undefined) ?? SWITCHES[e.key.toLowerCase()] ?? lineSwitch(e.key);
   if (step ? at?.matches("input, select") : e.key === " " && at?.matches("select")) return;  // a slider or list uses these keys itself
   return action;
 }

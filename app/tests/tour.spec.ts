@@ -317,7 +317,7 @@ test("Help lists the topics, folds open what it explains, and starts the tour", 
     await fold.getByText(question).click();
     for (const answer of answers) await expect(fold.getByText(answer).first()).toBeVisible();
   }
-  await expect(help.getByRole("rowheader")).toHaveText(["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "M", "T", "P"]);
+  await expect(help.getByRole("rowheader")).toHaveText(["Right arrow or Page Down", "Left arrow or Page Up", "Space bar", "L", "H", "K", "V", "1 – 9", "M", "T", "P"]);
   await help.getByRole("button", {name: "Practise a passage"}).click();
   await expect(help).toBeHidden();
   await expect(title(page)).toHaveText("Practise a passage");

@@ -10,7 +10,7 @@ let did: string[], practice: Practice, player: Player, editing: Editing;
 beforeEach(() => {
   did = [];
   const say = (what: string) => () => { did.push(what); };
-  practice = {instrumentShown: true, instrument: INSTRUMENTS.piano, hasInstrument: true, voice: false, hasVoice: true, metronome: false, sound: true, pedal: true,
+  practice = {instrumentShown: true, instrument: INSTRUMENTS.piano, hasInstrument: true, voice: false, hasVoice: true, lines: [], metronome: false, sound: true, pedal: true,
     toggleLoop: say("loop"), nextHands: say("hands")} as unknown as Practice;
   editing = {on: false, undo: say("undo"), remove: say("remove"), stepBy: (by: number) => { did.push(by > 0 ? "higher" : "lower"); }} as unknown as Editing;
   player = {playing: false, play: say("play"), pause: say("pause"), forward: say("forward"), back: say("back")} as unknown as Player;
@@ -34,6 +34,12 @@ const switches = () => {
   const {instrumentShown, voice, metronome, sound, pedal} = practice;
   return {instrumentShown, voice, metronome, sound, pedal};
 };
+
+test("a number switches the line that has it, and the voice's key then does nothing", () => {
+  Object.assign(practice, {lines: [{line: 0, number: 1}, {line: 1, number: 2}], toggleLine: (line: number) => { did.push(`line ${line}`); }});
+  for (const key of ["2", "1", "3", "v"]) press(key);
+  expect([did, practice.voice]).toEqual([["line 1", "line 0"], false]);
+});
 
 test("keys that step, play, loop and change hands", () => {
   for (const key of ["ArrowRight", "PageDown", "ArrowLeft", "PageUp", " ", "l", "h"]) expect(press(key)).toBe(true);

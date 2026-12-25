@@ -11,6 +11,10 @@ import {nearestSpot, placeOf, spotOf, type Place, type Spot} from "../timeline/s
 import {samePlace, stepsOf, type Order, type Step} from "../timeline/steps.ts";
 import {areSingle, joinPages, stavesOf, type TimedNote, type Timeline} from "../timeline/timeline.ts";
 
+/** `line`: 1 has the notes, those above it 0 and below, and those from 2 on are tablature. `number`: counted on the page. */
+interface Choice { line: number; number: number; tab: boolean }
+export interface Line extends Choice { on: boolean; neck: boolean }
+
 export interface Piece {
   id: string;
   title: string;
@@ -61,8 +65,9 @@ export class Practice {
   #tempo = $state(100);
   #instrument = $state<InstrumentId>("piano");
   #played = $state<number>();
-  /** The lines to choose from: 1 has the notes, those above it 0 and below, and those from 2 on are tablature. `number`: counted on the page. Empty where there is no choice. */
-  readonly choices: {line: number; number: number; tab: boolean}[] = $derived.by(() => {
+  #on = $state.raw<number[]>([]);  // the lines that are shown and heard, also without the one on the neck
+  /** The lines to choose from, empty where there is no choice. */
+  readonly choices: Choice[] = $derived.by(() => {
     if (this.instrument.hands) return [];
     const staves = stavesOf(this.#pages), notes = !this.#hasNotes ? 0 : areSingle(this.#pages) ? staves : 1;
     const all = Array.from({length: notes + this.#tabs}, (_, i) => ({line: i + 2 - notes, number: i + 1 + staves - notes, tab: i >= notes}));
@@ -81,7 +86,7 @@ export class Practice {
   #pause = $state.raw<Spot | null>(null);  // the one that the player has reached
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
-    if (row.startsWith("V")) return this.voice;
+    if (row.startsWith("V")) return this.lines.length ? !!this.#lineOfVoice(row)?.on : this.voice;
     return !this.instrumentShown || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
   readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop || this.correcting && !this.playing ? "printed" : this.order, this.rows));
@@ -102,6 +107,7 @@ export class Practice {
     const saved = settings.forPiece(piece.id);
     this.#instrument = saved.instrument ?? guess(this.#pages);  // pages that join don't change it
     this.#played = saved.line;
+    this.#on = saved.lines ?? [];
     this.voice = !this.hasInstrument;  // else the screen would be empty
     const fastest = 200 * this.#unit;  // as on the slider
     this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
@@ -179,9 +185,26 @@ export class Practice {
   }
   /** The line that the instrument plays, by its number in `choices`. One that was chosen before may still have to be read. */
   get played(): number { return this.choices.find(({line}) => line === this.#played)?.line ?? (this.#hasNotes || !this.#tabs ? 1 : 2); }
-  set played(line) { this.#played = line; this.#save({line}); }
-  /** Whether the other rows are lines for other players, not a voice. */
-  get hasOthers() { return this.choices.length > 0 && this.hasVoice; }
+  /** It is then on too, and so are those that were. */
+  set played(line) { this.#setLines(line, [...this.#linesOn(), line]); }
+  /** The choices, with those that are shown and heard. One of these is on the neck. */
+  readonly lines: Line[] = $derived.by(() => this.choices.map(choice => {
+    const neck = choice.line === this.played;
+    return {...choice, neck, on: neck || this.#on.includes(choice.line)};
+  }));
+  /** Switches a line on or off. The last one stays on, and if the one on the neck goes, another one takes its place. */
+  toggleLine(line: number) {
+    const on = this.#linesOn(), left = on.filter(other => other !== line);
+    if (left.length) this.#setLines(line === this.played ? left[0] : this.played, left.length < on.length ? left : [...on, line]);
+  }
+  #linesOn() { return this.lines.filter(({on}) => on).map(({line}) => line); }
+  #setLines(line: number, on: number[]) {
+    this.#played = line;
+    this.#on = [...new Set(on)].sort((a, b) => a - b);
+    this.#save({line, lines: this.#on});
+  }
+  /** The line of a voice. Where the instrument can't play each staff by itself, those above belong to the first line. */
+  #lineOfVoice(row: Row) { return this.lines.find(({number}) => number >= Number(row.slice(1))); }
   get soundId(): SoundId { return this.#sounds?.[this.#instrument] ?? this.instrument.sounds[0]; }
   set soundId(sound) { this.#sounds = {...this.#sounds, [this.#instrument]: sound}; this.#save({sounds: this.#sounds}); }
 
@@ -193,13 +216,14 @@ export class Practice {
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
     const {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
-    const instrument = this.#instrument, sounds = this.#sounds, played = this.#played;
+    const instrument = this.#instrument, sounds = this.#sounds, played = this.#played, on = this.#on;
     this.#trying = true;
     return () => {
       Object.assign(this, {hands, instrumentShown, voice, tempo, sound, metronome, pedal, pedalRule});
       this.#instrument = instrument;
       this.#sounds = sounds;
       this.#played = played;
+      this.#on = on;
       this.#chosen = chosen;
       this.#loop = loop;
       this.#triedOrder = undefined;
@@ -244,9 +268,34 @@ export class Practice {
     return {page, ...line, ...(!this.instrument.hands && line.lines[this.played - 2])};
   }
 
-  /** The line of the sheet with the current place. */
+  /** The line of the sheet with the current place, from the first band to the last. */
   get line(): {page: number; top: number; bottom: number} | null {
-    return this.here ? this.lineOf(this.here.bar) : null;
+    const {bands} = this;
+    return this.here && bands.length ? {...this.lineOf(this.here.bar), top: bands[0].top, bottom: bands.at(-1)!.bottom} : null;
+  }
+
+  /** Where each of `lines` stands at the current place. One that isn't there is left out. Staves of notes share the space above
+   * the first line of tablature, also with one below them that only tells their places. */
+  get linePlaces(): (Line & {top: number; bottom: number})[] {
+    if (!this.here) return [];
+    const {page, barOnPage} = this.timeline.bars[this.here.bar], {top, bottom, lines} = linesOf(this.piece.pages[page].layout).find(line => barOnPage < line.to)!;
+    const staves = this.lines.filter(({tab}) => !tab).length, end = Math.min(bottom, ...lines.flatMap(line => line ? [line.top] : [])), each = (end - top) / staves;
+    return this.lines.flatMap((line, i) => {
+      const place = line.tab ? lines[line.line - 2] : {top: top + i * each, bottom: i === staves - 1 ? end : top + (i + 1) * each};
+      return place ? [{...line, top: place.top, bottom: place.bottom}] : [];
+    });
+  }
+
+  /** Where the band is: on each line that is on, in one piece where they follow each other. */
+  get bands(): {top: number; bottom: number}[] {
+    const bands: {top: number; bottom: number}[] = [];
+    let before = false;
+    for (const {on, top, bottom} of this.linePlaces) {
+      if (on && before) bands.at(-1)!.bottom = bottom;
+      else if (on) bands.push({top, bottom});
+      before = on;
+    }
+    return bands.length || !this.here ? bands : [this.lineOf(this.here.bar)];
   }
 
   /** The notes that sound on that line. */
@@ -348,7 +397,9 @@ export class Practice {
   /** To where a note starts, the first time through a repeat if it isn't here. Its row is shown if it wasn't. */
   goToNote({id, row}: TimedNote) {
     if (!this.rows.includes(row)) {
-      if (row.startsWith("V")) this.voice = true;
+      const line = row.startsWith("V") && this.#lineOfVoice(row);
+      if (line) this.toggleLine(line.line);
+      else if (row.startsWith("V")) this.voice = true;
       else [this.hands, this.instrumentShown] = ["both", true];
     }
     const {steps, step} = this, starts = ({struck, grace}: Step) => [...struck, ...grace].some(note => note.id === id);

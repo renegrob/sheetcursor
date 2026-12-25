@@ -28,6 +28,7 @@
     ["H", t("Both hands, right or left")],
     ["K", t("Show or hide the instrument")],
     ["V", t("Show or hide the voice")],
+    ["1 – 9", t("Show or hide a line of tablature")],
     ["M", t("Sound of the notes on or off")],
     ["T", t("Metronome on or off")],
     ["P", t("Sustain pedal on or off")],

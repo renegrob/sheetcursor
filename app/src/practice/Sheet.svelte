@@ -221,7 +221,12 @@
             {const {top, bottom, left, right} = $derived(practice.boxOf(marked))}
             <div class="marked" style:left="{left * 100}%" style:width="{(right - left) * 100}%" style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
           {:else if step && line?.page === index}
-            <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{line.top * 100}%" style:height="{(line.bottom - line.top) * 100}%"></div>
+            {#each practice.bands as {top, bottom}}
+              <div class="band" data-tour="place" style:left="{step.x * 100}%" style:top="{top * 100}%" style:height="{(bottom - top) * 100}%"></div>
+            {/each}
+            {#each practice.linePlaces as {number, on, top, bottom} (number)}
+              <span class={["row-number", on && "on"]} aria-hidden="true" style:top="{(top + bottom) * 50}%">{number}</span>
+            {/each}
           {/if}
         </div>
         {#if failed[id]}<p role="alert">{t("Page {page} can't be shown: its picture could not be loaded.", {page: number})}</p>{/if}
@@ -270,6 +275,9 @@
   .doubt::before { content: ""; position: absolute; inset: -8px; }  /* for a finger */
   .doubt.of-note { translate: calc(-100% - 8px); }
   .doubt.low { margin-top: -24px; }
+  .row-number { position: absolute; left: 4px; padding: 0 6px; border: 1px solid var(--text); border-radius: 6px; translate: 0 -50%; background: var(--surface); color: var(--quiet); font-size: 13px; line-height: 20px; pointer-events: none; }
+  .row-number:not(.on) { border-color: var(--line); }
+  .row-number.on { background: var(--text); color: #fff; font-weight: 700; }
   .band {
     position: absolute;
     width: 3.6%;

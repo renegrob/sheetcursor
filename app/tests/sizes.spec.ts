@@ -958,16 +958,18 @@ for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [320, 568]])
       await open(page, [width, height], {language});
       if (language === LANGUAGES[0]) await addTabPiece(page);
       else await page.goto("./#piece/Riff");
-      const others = page.locator("[data-tour=voice]"), menu = page.locator("[role=menu]:popover-open");
-      await expect(others).toBeVisible();
-      await others.click();
+      const others = page.locator(".lines button"), menu = page.locator("[role=menu]:popover-open");
+      await expect(others).toHaveCount(3);
+      await others.nth(1).click();
+      await others.nth(2).click();
       await expect(page.locator("[data-row=V3]")).toBeVisible();
       expect(await faults(page)).toEqual([]);
       await page.locator("[data-tour=instrument] .arrow").click();
-      await expect(menu.locator("[role=menuitemradio]")).toHaveCount(7);
+      await expect(menu.locator("[role=menuitemradio]")).toHaveCount(4);
       expect(await faults(page)).toEqual([]);
       expect(await menu.evaluate(menu => menu.scrollWidth <= menu.clientWidth)).toBe(true);
       await page.keyboard.press("Escape");
+      for (const at of [1, 2]) await others.nth(at).click();
     }
   });
 }

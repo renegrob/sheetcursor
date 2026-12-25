@@ -29,8 +29,8 @@ tried at once.
   rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch, and chords are strummed.
   The arrow beside the instrument's button changes instrument and sound for any piece. Without tablature, the places are worked out
   from the notes.
-- **Fret numbers:** tablature with stems is read as a line of its own, with its rhythm, frets and strings. The same arrow has the choice
-  "Which line do you play?", and the other lines can be shown and heard too. Numbers without stems only say where the notes above
+- **Fret numbers:** tablature with stems is read as a line of its own, with its rhythm, frets and strings. The buttons
+  1, 2, 3 switch each line on and off, the band stands on all that are on, and one of them is on the neck. Numbers without stems only say where the notes above
   them are played. Triplets aren't recognised, bends, slides and
   other ways to play are left out, and some numbers are misread, so compare them too.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads

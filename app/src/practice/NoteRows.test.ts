@@ -2,6 +2,7 @@ import {expect, test} from "vitest";
 import {page} from "vitest/browser";
 import {mounted, stepWith} from "../../tests/mounted.ts";
 import {note} from "../../tests/pieces.ts";
+import {INSTRUMENTS} from "../instruments/instruments.ts";
 import type {Row} from "../score/types.ts";
 import type {Step} from "../timeline/steps.ts";
 import NoteRows from "./NoteRows.svelte";
@@ -51,4 +52,14 @@ test("while correcting the notes are buttons, and one is picked", () => {
   expect(buttons.map(button => [button.textContent.trim(), button.ariaPressed])).toEqual([["E5", "true"], ["G5", "false"]]);
   buttons[1].click();
   expect(picked).toEqual([8]);
+});
+
+test("lines stand as on the sheet, and another one that is on can go to the neck", () => {
+  const lines = [{line: 1, number: 1, tab: false, on: true, neck: false}, {line: 2, number: 2, tab: true, on: true, neck: true}, {line: 3, number: 3, tab: true, on: true, neck: false}], asked: number[] = [];
+  const step = stepWith({struck: [note(0, 0, 1, "C4"), note(0, 0, 1, "E4", "V1"), note(0, 0, 1, "G4", "V3")]});
+  const target = mounted(NoteRows, {rows: ["R", "V1", "V3"], step, style: "plain", instrument: INSTRUMENTS.guitar, lines, onneck: (line: number) => asked.push(line)});
+  expect([...target.querySelectorAll("[role=group]")].map(row => [...row.children].map(child => child.textContent.trim())))
+    .toEqual([["Line 1", "E4", "Show on the neck"], ["Line 2", "C4", "on the neck"], ["Line 3", "G4", "Show on the neck"]]);
+  target.querySelectorAll<HTMLButtonElement>("button")[1].click();
+  expect(asked).toEqual([3]);
 });
