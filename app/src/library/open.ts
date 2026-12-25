@@ -1,5 +1,6 @@
 // A stored piece as the practice screen needs it.
 import type {Gap, Page, Piece} from "../practice/practice.svelte.ts";
+import {withTab} from "../frets/score.ts";
 import type {Edit} from "../score/correct.ts";
 import {pageOf} from "../scanner/layout.ts";
 import type {Library} from "./library.svelte.ts";
@@ -11,7 +12,7 @@ type Notes = Pick<Page, "xml" | "layout">;
 /** Nothing where there are none, as in a page that was never corrected. */
 const corrections = (edits?: Edit[]) => ({...(edits?.length && {edits})});
 
-const notesIn = ({scan, example}: PageRecord): Notes => scan ? pageOf(scan.raw) : example!;
+const notesIn = ({scan, example}: PageRecord): Notes => scan ? withTab(pageOf(scan.raw), scan.tab) : example!;
 
 async function recordsOf(library: Library, id: string): Promise<{about: About; all: PageRecord[]}> {
   const record = library.pieces.find(piece => piece.id === id);
@@ -27,13 +28,17 @@ export async function notesOf(library: Library, id: string): Promise<{about: Abo
 }
 
 /** When the notes of a page that was opened were read. */
-const readAt = new WeakMap<Page, number | null>();
-export const readingOf = (page: Page) => readAt.get(page) ?? null;
+const readings = new WeakMap<Page, Reading>();
+export const readingOf = (page: Page) => readings.get(page)?.at ?? null;
+
+/** `tab`: the version that read its tablature. */
+interface Reading { at: number | null; tab?: number }
+const ofRecord = ({scan}: PageRecord): Reading => ({at: scan?.at ?? null, tab: scan?.tab?.version});
 
 /** The page with other corrections, as openPiece() gives it once they are stored. */
 export function withEdits(page: Page, edits: Edit[]): Page {
   const {edits: _, ...rest} = page, next = {...rest, ...corrections(edits)};
-  readAt.set(next, readingOf(page));
+  readings.set(next, readings.get(page)!);
   return next;
 }
 
@@ -46,14 +51,15 @@ export async function openPiece(library: Library, id: string, before?: Piece): P
   const old = new Map(before?.pages.map(page => [page.id, page]));
   const notes = records.map(record => {
     const page = old.get(record.id);
-    return page && readAt.get(page) === (record.scan?.at ?? null) ? null : notesIn(record);
+    const {at, tab} = ofRecord(record), known = page && readings.get(page);
+    return known && known.at === at && known.tab === tab ? null : notesIn(record);
   });
   const pictures = await Promise.all(records.map(({id}) => old.has(id) ? null : library.picture(id)));  // all, before the first address needs a release
   const pages = records.map((record, i): Page => {
     const page = old.get(record.id), number = all.indexOf(record) + 1;
     if (page && !notes[i] && page.number === number && JSON.stringify(page.edits ?? []) === JSON.stringify(record.edits ?? [])) return page;
     const next = {id: record.id, number, picture: page?.picture ?? URL.createObjectURL(pictures[i]!), ...(notes[i] ?? {xml: page!.xml, layout: page!.layout}), ...corrections(record.edits)};
-    readAt.set(next, record.scan?.at ?? null);
+    readings.set(next, ofRecord(record));
     return next;
   });
   for (const {id, picture} of before?.pages ?? []) if (!pages.some(page => page.id === id)) URL.revokeObjectURL(picture);

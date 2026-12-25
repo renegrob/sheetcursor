@@ -12,6 +12,7 @@
   import {t} from "../text/i18n.svelte.ts";
   import Gap from "./Gap.svelte";
   import type {Library} from "./library.svelte.ts";
+  import {readTabs} from "./tab.ts";
   import {closePiece, openPiece, readingOf, withEdits} from "./open.ts";
   import Problem from "./Problem.svelte";
   import {reasonFor} from "./problem.ts";
@@ -42,7 +43,7 @@
   let last: Promise<void> = Promise.resolve();
   $effect(() => {
     void library.pieces;  // new after every change, also when a page was read
-    untrack(() => { last = last.then(look); });
+    untrack(() => { last = last.then(look).then(() => void readTabs(library, id).catch(console.error)); });  // the piece can be used meanwhile
   });
 
   /** Opens the piece, or takes over what has changed since. One that is gone meanwhile stays as it is. */

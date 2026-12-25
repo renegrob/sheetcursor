@@ -15,12 +15,14 @@ export interface Timeline { bars: TimedBar[]; notes: TimedNote[]; pedal: [number
 interface Mark { time: number; down: boolean }
 
 /** `gaps`: the indexes of the pages before which another one is missing, or how many pages there are for one at the end.
- * `lowest`: of single staves the lowest is the instrument's, also without tablature. */
-export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = false): Timeline {
+ * `line`: the one that the instrument plays, 1 for the notes and from 2 on for tablature. Then of single staves the lowest is the instrument's. Without
+ * it, tablature is left out. */
+export function joinPages(scores: PageScore[], gaps: number[] = [], {line = null}: {line?: number | null} = {}): Timeline {
+  const pages = line === null ? scores.map(withoutLines) : scores;
   const bars: TimedBar[] = [], notes: TimedNote[] = [], marks: Mark[] = [];
   const tied = new Map<string, TimedNote[]>();  // by row and pitch: the notes that are tied on; voices may share a pitch
   let inForce: Meter | null = null, start = 0, number = 1;
-  const rows = rowsOf(pages, lowest);
+  const rows = rowsOf(pages, line);
   pages.forEach((page, p) => {
     if (gaps.includes(p)) markGap();
     const first = bars.length;
@@ -28,13 +30,14 @@ export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = fals
       if (bar.meter && !(bar.meter.guessed && inForce)) inForce = bar.meter;
       const meter: Meter = inForce ?? {beats: 4, beatType: 4};
       // a short first bar is an upbeat: number 0, so that the numbers match the printed ones
-      const full = meter.beats * 4 * TICKS / meter.beatType, length = bar.length || full;
+      const full = meter.beats * 4 * TICKS / meter.beatType, printed = page.lines === undefined ? bar : ofLine(bar, line!, page.lines, full);
+      const length = printed.length || full;
       if (!bars.length && length < full) number = 0;
-      bars.push({start, length, number: number++, page: p, barOnPage, meter, printed: bar});
+      bars.push({start, length, number: number++, page: p, barOnPage, meter, printed});
       start += length;
     });
     const clefs = page.bars.flatMap(({clefs}, bar) => clefs.map(clef => ({...clef, bar}))).sort((a, b) => a.bar - b.bar || a.at - b.at);
-    for (const note of page.notes) {
+    for (const note of page.lines === undefined ? page.notes : page.notes.flatMap(note => within(note, bars[first + note.bar].length))) {
       const row = rows[p][note.part][note.staff - 1];
       join(note, p, note.hand && !row.startsWith("V") ? note.hand : row, first + note.bar, clefOctave(clefs, note));
     }
@@ -73,13 +76,46 @@ export function joinPages(pages: PageScore[], gaps: number[] = [], lowest = fals
   }
 }
 
+/** The page without its lines of tablature. */
+function withoutLines({lines, ...page}: PageScore): PageScore {
+  if (lines === undefined) return page;
+  const isLeft = ({part}: {part: number}) => part < lines;
+  return {...page, notes: page.notes.filter(isLeft), parts: page.parts.slice(0, lines), bars: page.bars.map(bar => {
+    const ends = bar.ends.filter(isLeft);
+    return {...bar, ends, length: longest(ends), clefs: bar.clefs.filter(isLeft)};
+  })};
+}
+
+const longest = (ends: Bar["ends"]) => Math.max(0, ...ends.map(({end}) => end));
+
+/** The bar as it is for one line: only its own lengths count, unless others fill the bar and they don't. `lines`: the first part with tablature. */
+function ofLine(bar: Bar, line: number, lines: number, full: number): Bar {
+  const isOwn = ({part}: {part: number}) => line === 1 ? part < lines : part === lines + line - 2;
+  const ends = bar.ends.filter(isOwn), own = longest(ends), others = longest(bar.ends.filter(end => !isOwn(end) && end.part < lines));
+  return {...bar, ends, length: own === full || !others ? own : Math.max(own, others === full || !own ? others : 0)};
+}
+
+/** What another line has beyond the end of the bar is cut. */
+const within = (note: Note, length: number): Note[] =>
+  note.at + note.length <= length ? [note] : note.at < length ? [{...note, length: length - note.at}] : [];
+
 /** Of the clef in force at a note of the page. `clefs`: in order. */
 const clefOctave = (clefs: (Clef & {bar: number})[], {part, staff, bar, at}: Note) =>
   clefs.findLast(clef => clef.part === part && clef.staff === staff && (clef.bar < bar || clef.bar === bar && clef.at <= at))?.octave ?? 0;
 
 /** For each page and part the row of each staff, from the staves of the parts of each page. */
-function rowsOf(scores: Pick<PageScore, "parts" | "tab">[], lowest: boolean): Row[][][] {
-  const pages = scores.map(page => page.parts);
+function rowsOf(scores: Pick<PageScore, "parts" | "tab" | "lines">[], line: number | null): Row[][][] {
+  const pages = scores.map(({parts, lines}) => parts.slice(0, lines)), notes = rowsOfNotes(scores, pages, line !== null);
+  if (scores.every(({lines}) => lines === undefined)) return notes;
+  const staves = Math.max(0, ...pages.map(parts => parts.reduce((sum, count) => sum + count, 0)));  // the voices are numbered as the lines are
+  return scores.map(({parts, lines}, p) => {
+    let voices = 0;
+    const above = line === 1 ? notes[p] : pages[p].map(count => Array.from({length: count}, (): Row => `V${++voices}`));
+    return [...above, ...parts.slice(lines ?? parts.length).map((_, i): Row[] => [i + 2 === line ? "R" : `V${staves + i + 1}`])];
+  });
+}
+
+function rowsOfNotes(scores: Pick<PageScore, "tab">[], pages: number[][], lowest: boolean): Row[][][] {
   if ((lowest || scores.some(page => page.tab)) && pages.flat().every(staves => staves === 1)) {  // what has tablature isn't sung
     return pages.map(parts => parts.map((_, i) => [i === parts.length - 1 ? "R" : `V${i + 1}`]));
   }

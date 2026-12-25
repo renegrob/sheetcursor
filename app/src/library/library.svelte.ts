@@ -1,5 +1,6 @@
 // The pieces and their pages: what is stored, and all that can be done with it.
 import {fetchOwn} from "../offline/page.ts";
+import type {PageTab} from "../frets/read.ts";
 import type {Edit} from "../score/correct.ts";
 import type {Settings} from "../settings/settings.svelte.ts";
 import {channel} from "../tabs.ts";
@@ -152,6 +153,14 @@ export class Library {
     await this.#change(async stores => {
       const old = await stores.get("pages", page);
       if (old) await stores.put("pages", {...old, state, reason, unusable});
+    });
+  }
+
+  /** What was read of the tablature on the scan of that time. This doesn't count as a change of the piece: it can always be read again. */
+  async saveTab(page: string, at: number, tab: PageTab): Promise<void> {
+    await this.#change(async stores => {
+      const old = await stores.get("pages", page);
+      if (old?.scan?.at === at) await stores.put("pages", {...old, scan: {...old.scan, tab}});
     });
   }
 

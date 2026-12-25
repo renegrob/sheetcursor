@@ -138,11 +138,11 @@ async function pageIn(files: Map<string, Blob>, folder: string, about: any, ids:
   ensure(isText(name) && STATES.includes(state) && (reason === undefined || isText(reason)) && typeof checked === "boolean");
   ensure(edits === undefined || isList(edits, isEdit));
   const scan = about.scan ? await parse(files, folder + about.scan) : null;
-  ensure(!scan || isText(scan.homr) && Number.isFinite(scan.at) && isScan(scan.raw));
+  ensure(!scan || isText(scan.homr) && Number.isFinite(scan.at) && isScan(scan.raw) && (scan.tab === undefined || isTab(scan.tab)));
   const example = about.example && await parse(files, folder + about.example);
   ensure(!example || isText(example.xml) && isSize(example.layout) && isList(example.layout.systems, isLine));
   return {
-    page: {...ids, name, state, ...(reason !== undefined && {reason}), checked, scan: scan && {homr: scan.homr, raw: scan.raw, at: scan.at},
+    page: {...ids, name, state, ...(reason !== undefined && {reason}), checked, scan: scan && {homr: scan.homr, raw: scan.raw, at: scan.at, ...(scan.tab && {tab: scan.tab})},
       previous: null, ...(edits?.length && {edits}), ...(example && {example: {xml: example.xml, layout: example.layout}})},
     picture: pictureIn(files, folder + picture, about.pictureType),
     thumbnail: pictureIn(files, folder + thumbnail, about.thumbnailType),
@@ -156,6 +156,9 @@ const isSize = (value: any) => value?.width > 0 && value.height > 0;
 const isScan = (raw: any) => isSize(raw) && isText(raw.xml) && Array.isArray(raw.timePrinted)
   && isList(raw.systems, system => areNumbers(system?.unit, system?.staves) && isList(system.edge, isEdge) && system.edge.length > 0)
   && isList(raw.heads, isHead) && (raw.far === undefined || isList(raw.far, isHead)) && isList(raw.barLines, line => areNumbers(line?.x, line?.system));
+const isTab = (tab: any) => areNumbers(tab?.version) && isList(tab.lines, line => areNumbers(line?.system, line?.top, line?.bottom) && typeof line.stems === "boolean"
+  && isList(line.bars, bar => isList(bar, chord => areNumbers(chord?.x, chord?.at, chord?.length) && isList(chord.frets, isFret))));
+const isFret = (one: any) => areNumbers(one?.string, one?.sure) && one.string >= 1 && one.string <= 6 && (one.fret === "X" || Number.isInteger(one.fret) && one.fret >= 0 && one.fret < 30);
 const isHead = (head: any) => areNumbers(head?.x, head?.y, head?.staff);
 const isEdge = (edge: any) => isList(edge, place => isList(place, areNumbers) && place.length === 2) && edge.length === 2;
 const isLine = (line: any) => areNumbers(line?.top, line?.bottom) && isList(line.bars, areNumbers);

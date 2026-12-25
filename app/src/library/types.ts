@@ -1,5 +1,6 @@
 // What the library stores.
 import type {Verdict} from "../add/sharpness.ts";
+import type {PageTab} from "../frets/read.ts";
 import type {Edit} from "../score/correct.ts";
 import type {Layout} from "../score/types.ts";
 import type {RawScan} from "../scanner/protocol.ts";
@@ -30,6 +31,7 @@ export interface Scan {
   homr: string;  // its version
   raw: RawScan;
   at: number;
+  tab?: PageTab;  // what was read of its tablature, see readTabs()
 }
 
 export interface PageRecord {

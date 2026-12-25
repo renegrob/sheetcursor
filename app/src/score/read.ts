@@ -1,4 +1,5 @@
 // Reads homr's MusicXML of one page.
+import {STRINGS} from "../instruments/fingering.ts";
 import {correct, type Edit} from "./correct.ts";
 import {placeCorrected, placeSteps} from "./places.ts";
 import {english} from "../text/english.ts";
@@ -36,6 +37,7 @@ interface Draft {
 export function readPage(xml: string, layout: Layout, edits: Edit[] = []): PageScore {
   const seen = readNotes(xml, layout.width), placed = placeSteps(seen, layout);
   markUnsure(placed.notes, layout.far);
+  setStrings(placed.notes, layout.strings);
   return {...placeCorrected(correct(placed, edits), placed, seen, layout), ...(layout.tab && {tab: true})};
 }
 
@@ -45,6 +47,16 @@ function markUnsure(notes: Note[], far: Layout["far"] = []) {
     const there = notes.filter(note => note.bar === bar && note.at === at && note.part === part && note.staff === staff && note.graceTo === undefined);
     const outermost = there.sort((a, b) => midi(a) - midi(b)).at(low ? 0 : -1);
     if (outermost) outermost.unsure = true;
+  }
+}
+
+const NEAR = 0.012;  // of the picture's width: tablature stands so exactly below its notes
+
+/** What the tablature below the notes says, where it says the same note. A guitar can be written an octave higher than it sounds, or as it sounds. */
+function setStrings(notes: Note[], strings: Layout["strings"] = []) {
+  for (const {bar, x, string, fret} of strings) {
+    const same = notes.filter(note => note.bar === bar && note.string === undefined && [0, 12].includes(midi(note) - STRINGS[string] - fret) && Math.abs(note.x! - x) < NEAR);
+    if (same.length) same.reduce((best, note) => Math.abs(note.x! - x) < Math.abs(best.x! - x) ? note : best).string = string;
   }
 }
 
@@ -102,6 +114,8 @@ export function readNotes(xml: string, width: number): PageScore {
             tieStop: el.querySelector(`tie[type="stop"], tied[type="stop"]`) !== null,
             ...(grace && {graceTo: at}),
             x: placeOf(el, width),
+            ...(el.querySelector("technical > string") && {string: 6 - Number(text(el, "technical > string"))}),
+            ...(el.hasAttribute("unsure") && {unsure: true}), ...(text(el, "notehead") === "x" && {muted: true}),
           });
         }
       }
@@ -111,7 +125,8 @@ export function readNotes(xml: string, width: number): PageScore {
   notes.sort((a, b) => a.bar - b.bar || a.at - b.at);
   notes.forEach((note, id) => note.id = id);
   pedal.sort((a, b) => a.bar - b.bar || a.at - b.at);
-  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf), ...(parts.length < all.length && {tab: true})};
+  const lines = parts.findIndex(part => part.id.startsWith("tab"));  // see withTab()
+  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf), ...(parts.length < all.length && {tab: true}), ...(lines >= 0 && {lines})};
 }
 
 /** pageOf() writes the numbers that notes and bars have in the scan as "n12" and "m3". */

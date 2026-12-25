@@ -11,18 +11,25 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
     throw new ScoreError(english("{bars} bars, but the layout has only {places}"), {bars: page.bars.length, places: lines.length});
   }
   const notes = page.notes.map(note => ({...note}));
-  page.bars.forEach((_, bar) => {
+  for (const [line, own] of Map.groupBy(notes, note => lineOf(page, note))) placeLine(own, page.bars.length, lines, line ? undefined : layout.steps);
+  return {...page, notes};
+}
+
+/** 0 for the notes, and a number for each line of tablature. A rhythm that is read wrong in one must not move the steps of another. */
+const lineOf = ({lines}: PageScore, {part}: Note) => lines === undefined ? 0 : Math.max(0, part - lines + 1);
+
+function placeLine(notes: Note[], bars: number, lines: number[][], known: Layout["steps"]) {
+  for (let bar = 0; bar < bars; bar++) {
     const steps = stepsOf(notes.filter(n => n.bar === bar)), starts = steps.map(([, together]) => together);
     const [left, right] = lines[bar];
-    const seen = steps.map(([at, together]) => layout.steps?.[bar]?.[at] ?? middle(together)).map(x => x === null ? null : Math.min(Math.max(x, left), right));
+    const seen = steps.map(([at, together]) => known?.[bar]?.[at] ?? middle(together)).map(x => x === null ? null : Math.min(Math.max(x, left), right));
     const xs = fill(seen, left, right);
     for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + APART);
     starts.forEach((together, i) => {
       const x = Math.min(xs[i], right - APART * (xs.length - 1 - i));  // room for the later ones
       for (const note of together) note.x = x;
     });
-  });
-  return {...page, notes};
+  }
 }
 
 /**
@@ -32,9 +39,10 @@ export function placeSteps(page: PageScore, layout: Layout): PageScore {
 export function placeCorrected(page: PageScore, placed: PageScore, seen: PageScore, layout: Layout): PageScore {
   if (page === placed) return page;
   const before = new Map(placed.notes.map(note => [note.source, note.at])), xs = new Map(seen.notes.map(({source, x}) => [source, x]));
+  const stepOf = (note: Note) => `${lineOf(page, note)} ${note.bar} ${note.at}`;
   const stays = ({source, at, graceTo}: Note) => graceTo === undefined && before.get(source) === at;
-  const steps = Map.groupBy(page.notes, ({bar, at}) => `${bar} ${at}`), known = new Set([...steps].flatMap(([step, notes]) => notes.some(stays) ? [step] : []));
-  const notes = page.notes.map(note => stays(note) ? note : {...note, x: known.has(`${note.bar} ${note.at}`) ? null : xs.get(note.source) ?? null});
+  const steps = Map.groupBy(page.notes, stepOf), known = new Set([...steps].flatMap(([step, notes]) => notes.some(stays) ? [step] : []));
+  const notes = page.notes.map(note => stays(note) ? note : {...note, x: known.has(stepOf(note)) ? null : xs.get(note.source) ?? null});
   return placeSteps({...page, notes}, {...layout, steps: undefined});
 }
 

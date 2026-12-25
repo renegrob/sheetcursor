@@ -118,7 +118,7 @@ test("where a staff has tablature, the lowest one is the instrument's on every p
   const four = [bar()], song = page(four, [], [], [1, 1]), alone = page(four, [], [], [1]);
   expect(joinPages([{...song, tab: true}, song, alone]).rows).toEqual([[["V1"], ["R"]], [["V1"], ["R"]], [["R"]]]);
   expect(joinPages([song, alone]).rows).toEqual([[["V1"], ["V2"]], [["V1"]]]);
-  expect(joinPages([song, alone], [], true).rows).toEqual([[["V1"], ["R"]], [["R"]]]);  // or where the instrument plays it
+  expect(joinPages([song, alone], [], {line: 1}).rows).toEqual([[["V1"], ["R"]], [["R"]]]);  // or where the instrument plays it
 });
 
 test("a note knows how far its clef lowers it, from where the clef stands on", () => {

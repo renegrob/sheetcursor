@@ -24,6 +24,7 @@ export interface Note {
   hand?: "R" | "L";
   string?: number;
   unsure?: true;  // it is often read wrong where it stands
+  muted?: true;  // an X in tablature: struck, but without a pitch. Its own is that of the open string
 }
 
 /** `guessed`: it isn't printed, homr took it from the lengths of the bars. */
@@ -45,16 +46,18 @@ export interface Bar {
   right?: true;  // the user says so, whatever its length
 }
 
-/** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. `tab`: there was tablature, which is left out. */
-export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[]; tab?: true }
+/** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. `tab`: there is tablature.
+ * `lines`: from this part on, each is a line of tablature with a rhythm of its own. */
+export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[]; tab?: true; lines?: number }
 
-/** n+1 bar lines for the n bars of a system. */
+/** n+1 bar lines for the n bars of a system. `lines`: where its tablature is, for each line of the page that has a part, or null where it is missing. */
 export interface Layout {
   width: number;
   height: number;
-  systems: {top: number; bottom: number; bars: number[]}[];
+  systems: {top: number; bottom: number; bars: number[]; lines?: ({top: number; bottom: number} | null)[]}[];
   steps?: Record<number, number>[];  // for each bar: where the notes that start at a time stand, if known better than from the XML
   tab?: true;  // the picture has tablature that isn't in the XML
+  strings?: {bar: number; x: number; string: number; fret: number}[];  // where tablature says that the notes above it are played; 0 is the thickest string
   far?: {bar: number; at: number; part: number; staff: number; low: boolean}[];  // steps with a head that has more than five ledger lines, below or above the staff
 }
 
