@@ -31,7 +31,7 @@ export class Settings {
   #storage: Storage | undefined;
   #language = $state<typeof LANGUAGES[number]>("auto");
   #names = $state<typeof NAMES[number]>("auto");
-  #order = $state<Order>("printed");
+  #order = $state<Order>("repeats");
   #welcomed = $state(false);
   #backupSuggested = $state(0);
   #pieces: Record<string, PieceSettings> = {};
@@ -57,7 +57,8 @@ export class Settings {
       const saved = JSON.parse(stored);
       this.#language = oneOf(saved?.language, LANGUAGES) ?? "auto";
       this.#names = oneOf(saved?.names, NAMES) ?? "auto";
-      this.#order = oneOf(saved?.order, ORDERS) ?? "printed";
+      // `order` is from older versions, which stored "printed" with any other setting, chosen or not
+      this.#order = oneOf(saved?.playingOrder, ORDERS) ?? "repeats";
       this.#welcomed = saved?.welcomed === true;
       this.#backupSuggested = Number.isFinite(saved?.backupSuggested) ? saved.backupSuggested : 0;
       this.#pieces = Object.fromEntries(Object.entries(saved?.pieces ?? {}).map(([id, piece]) => [id, soundPiece(piece)]));
@@ -98,7 +99,7 @@ export class Settings {
   #change(work: () => void) {
     this.#read();
     work();
-    const all = JSON.stringify({language: this.#language, names: this.#names, order: this.#order, welcomed: this.#welcomed,
+    const all = JSON.stringify({language: this.#language, names: this.#names, playingOrder: this.#order, welcomed: this.#welcomed,
       backupSuggested: this.#backupSuggested, pieces: this.#pieces});
     try {
       this.#storage?.setItem(KEY, all);

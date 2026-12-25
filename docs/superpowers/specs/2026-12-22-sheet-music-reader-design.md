@@ -191,8 +191,8 @@ typesetter placed in the public domain. The page is our own drawing, made with V
   choice of hands comes back with the piano. Correcting notes needs the piano, so `E` shows it, and hiding it ends the
   correcting. The piano starts shown and the voice hidden.
 - **Step** with buttons, keys, a page-turn pedal, or a tap on the sheet to jump there.
-- **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "as printed"
-  **(proposal)**.
+- **Order:** one switch, "as printed" or "with repeats", used by both stepping and playing. It starts as "with repeats", since that is how
+  the piece is meant.
 - **Play** at 30-200 beats per minute, notes on or off, looping between two chosen measures.
 - **Metronome:** a click on every beat while playing, higher on the first beat of each measure. It has its own switch and
   starts switched off. The speaker mutes only the notes, so you can practise with the click alone. Both can be switched

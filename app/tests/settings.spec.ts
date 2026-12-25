@@ -23,7 +23,7 @@ test("a choice in the settings changes everything at once and is kept", async ({
   await expect(language(page)).toBeHidden();
   await button(page, "Settings").click();
   expect(await chosen(list(page, "Language"))).toBe("Automatic");
-  await list(page, "Playing order").selectOption("With repeats");
+  await list(page, "Playing order").selectOption("As printed");
   await list(page, "Language").selectOption("Deutsch");
   await expect(button(page, "Schritt vor")).toBeVisible();
   await expect(button(page, "Info und Lizenzen")).toBeVisible();
@@ -35,7 +35,7 @@ test("a choice in the settings changes everything at once and is kept", async ({
   await page.reload();
   await button(page, "Einstellungen").click();
   expect(await chosen(list(page, "Sprache"))).toBe("Deutsch");
-  expect(await chosen(list(page, "Reihenfolge"))).toBe("Mit Wiederholungen");
+  expect(await chosen(list(page, "Reihenfolge"))).toBe("Wie gedruckt");
   await expect(page).toHaveTitle("SheetCursor");
   await list(page, "Sprache").selectOption("Automatisch");
   expect(await lang(page)).toBe("en");

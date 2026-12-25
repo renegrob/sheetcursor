@@ -8,15 +8,15 @@ function memory(entry?: string): Storage {
 
 test("settings survive a new Settings, and saving a piece keeps its other values", () => {
   const storage = memory(), first = new Settings(storage);
-  expect([first.language, first.names, first.order, first.welcomed, first.forPiece("a")]).toEqual(["auto", "auto", "printed", false, {}]);
+  expect([first.language, first.names, first.order, first.welcomed, first.forPiece("a")]).toEqual(["auto", "auto", "repeats", false, {}]);
   first.language = "de";
   first.names = "solfege";
-  first.order = "repeats";
+  first.order = "printed";
   first.welcomed = true;
   first.savePiece("a", {tempo: 60, pedal: false});
   first.savePiece("a", {pedalRule: "bar"});
   const second = new Settings(storage);
-  expect([second.language, second.names, second.order, second.welcomed]).toEqual(["de", "solfege", "repeats", true]);
+  expect([second.language, second.names, second.order, second.welcomed]).toEqual(["de", "solfege", "printed", true]);
   expect(second.forPiece("a")).toEqual({tempo: 60, pedal: false, pedalRule: "bar"});
   expect(second.forPiece("b")).toEqual({});
 });
@@ -45,12 +45,12 @@ test("values that find no room last for the visit", () => {
 });
 
 test("a damaged entry counts as missing", () => {
-  for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("printed");
+  for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("repeats");
   const settings = new Settings(memory(JSON.stringify({
-    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null, c: {tempo: 0}, d: {tempo: -60},
+    language: "xx", names: "german", playingOrder: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null, c: {tempo: 0}, d: {tempo: -60},
       e: {instrument: "tuba", sounds: {piano: "crunch", guitar: "crunch", tuba: "clean"}}, f: {instrument: "guitar", sounds: 7}},
   })));
-  expect([settings.language, settings.names, settings.order]).toEqual(["auto", "german", "printed"]);
+  expect([settings.language, settings.names, settings.order]).toEqual(["auto", "german", "repeats"]);
   expect(["a", "b", "c", "d"].map(id => settings.forPiece(id))).toEqual([{pedal: true}, {}, {}, {}]);
   expect([settings.forPiece("e"), settings.forPiece("f")]).toEqual([{sounds: {guitar: "crunch"}}, {instrument: "guitar"}]);
 });
@@ -62,4 +62,11 @@ test("with a storage that throws, values last for the visit", () => {
   settings.savePiece("a", {tempo: 90});
   expect(settings.language).toBe("fr");
   expect(settings.forPiece("a")).toEqual({tempo: 90});
+});
+
+test("repeats are played also where an older version stored its default with other settings", () => {
+  const storage = memory(JSON.stringify({language: "de", order: "printed"})), settings = new Settings(storage);
+  expect([settings.language, settings.order]).toEqual(["de", "repeats"]);
+  settings.order = "printed";
+  expect(new Settings(storage).order).toBe("printed");
 });

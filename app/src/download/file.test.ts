@@ -30,7 +30,7 @@ test("a piece's files have the pages that are read, with its tempo and pedal, an
 
   const midi = await fileOf(library, settings, "fuer-elise", "midi");
   expect([midi.name, midi.type, await midi.slice(0, 4).text()]).toEqual(["Für Elise.mid", "audio/midi", "MThd"]);
-  settings.order = "repeats";
-  expect((await fileOf(library, settings, "fuer-elise", "midi")).size).toBeGreaterThan(1.9 * midi.size);
+  settings.order = "printed";
+  expect(midi.size).toBeGreaterThan(1.9 * (await fileOf(library, settings, "fuer-elise", "midi")).size);
   expect(library.pieces).toBe(before);
 });

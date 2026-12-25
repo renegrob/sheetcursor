@@ -35,7 +35,7 @@ test("Für Elise starts with both hands and the piano, at its own tempo", async 
   const file = (name: string) => commands.readFile(`public/pieces/fuer-elise/${name}`);
   const p = practice({id: "fuer-elise", title: "Für Elise", tempo: 72, pages: [
     {id: "", picture: "", xml: await file("page-1.musicxml"), layout: JSON.parse(await file("page-1.layout.json"))}]});
-  expect([p.hands, p.instrumentShown, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "printed", null]);
+  expect([p.hands, p.instrumentShown, p.voice, p.hasVoice, p.order, p.loop]).toEqual(["both", true, false, false, "repeats", null]);
   expect([p.sound, p.metronome, p.pedal, p.pedalRule, p.tempo]).toEqual([true, false, true, "sheet", 72]);
   expect(p.rows).toEqual(["R", "L"]);
   expect([p.index, p.step, p.place]).toEqual([0, p.steps[0], {bar: 0, step: 1}]);
