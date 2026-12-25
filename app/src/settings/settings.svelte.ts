@@ -1,4 +1,5 @@
 // The user's choices, kept in the browser. Where that is blocked they last for the visit.
+import {INSTRUMENTS, type InstrumentId, type SoundId} from "../instruments/instruments.ts";
 import type {PedalRule} from "../timeline/pedal.ts";
 import type {Order} from "../timeline/steps.ts";
 
@@ -8,7 +9,7 @@ const NAMES = ["auto", "plain", "german", "solfege"] as const;
 const ORDERS = ["printed", "repeats"] as const;
 const RULES = ["sheet", "harmony", "bar", "bass"] as const;
 
-export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule }
+export interface PieceSettings { tempo?: number; pedal?: boolean; pedalRule?: PedalRule; instrument?: InstrumentId; sounds?: Partial<Record<InstrumentId, SoundId>> }
 
 const oneOf = <T>(value: unknown, allowed: readonly T[]) => allowed.includes(value as T) ? value as T : undefined;
 
@@ -17,7 +18,13 @@ export function soundPiece(saved: any): PieceSettings {
   const tempo = Number.isFinite(saved?.tempo) && saved.tempo > 0 ? saved.tempo as number : undefined;
   const pedal = typeof saved?.pedal === "boolean" ? saved.pedal : undefined;
   const pedalRule = oneOf(saved?.pedalRule, RULES);
-  return {...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule})};
+  const instrument = oneOf(saved?.instrument, Object.keys(INSTRUMENTS) as InstrumentId[]);
+  const sounds = Object.fromEntries(Object.values(INSTRUMENTS).flatMap(({id, sounds}) => {
+    const sound = oneOf(saved?.sounds?.[id], sounds);
+    return sound ? [[id, sound]] : [];
+  }));
+  return {...(tempo !== undefined && {tempo}), ...(pedal !== undefined && {pedal}), ...(pedalRule && {pedalRule}),
+    ...(instrument && {instrument}), ...(Object.keys(sounds).length && {sounds})};
 }
 
 export class Settings {

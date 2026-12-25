@@ -35,7 +35,7 @@ const music = (y: number, key?: number): Line => ({clef: "G", notes: ["EFGA", "B
 
 test("tab staves between the lines are left out, and each staff that is left is a line, also if homr missed the tab between two", () => {
   const raw = scan([music(100), tab(200), music(400, 1), music(600), tab(700, 0), music(900)], [2, 3, 1]), {layout, page} = read(raw);
-  expect(page.bars).toHaveLength(8);
+  expect([page.bars.length, page.tab]).toEqual([8, true]);
   expect(page.notes.map(({step}) => step).join("")).toBe("EFGABAGF".repeat(4));
   expect(layout.systems.map(({bars}) => bars)).toEqual(Array(4).fill([0.05, 0.47, 0.895]));
   for (const [i, y] of [100, 400, 600, 900].entries()) {
@@ -48,7 +48,7 @@ test("tab staves between the lines are left out, and each staff that is left is 
 
 test("a page with real notes in a C clef, or with a staff that nothing tells the place of, stays as it is", () => {
   const viola = scan([music(100), {...music(200), clef: "C"}, music(400)], [2, 1]);
-  expect([read(viola).page.bars.length, doubts(viola)]).toEqual([6, "staves"]);
+  expect([read(viola).page.bars.length, read(viola).page.tab, doubts(viola)]).toEqual([6, undefined, "staves"]);
   const silent = scan([music(100), tab(200), {clef: "G", notes: ["-", "-"], y: 400}], [2, 1]);
   expect([read(silent).page.bars.length, doubts(silent)]).toEqual([6, "staves"]);
 });

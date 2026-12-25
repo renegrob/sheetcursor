@@ -1,4 +1,5 @@
 // The state of the practice screen, and what the controls do.
+import {guess, INSTRUMENTS, type Instrument, type InstrumentId, type SoundId} from "../instruments/instruments.ts";
 import {readPage} from "../score/read.ts";
 import {TICKS, type Layout, type PageScore, type Row} from "../score/types.ts";
 import type {PieceSettings, Settings} from "../settings/settings.svelte.ts";
@@ -50,6 +51,8 @@ export class Practice {
   #pedal = $state(true);
   #pedalRule = $state<PedalRule>("harmony");
   #tempo = $state(100);
+  #instrument = $state<InstrumentId>("piano");
+  #sounds = $state.raw<PieceSettings["sounds"]>({});  // chosen for each instrument
   readonly #unit: number = $derived.by(() => tempoUnit(this.#timeline.bars[0]?.meter ?? {beats: 4, beatType: 4}).ticks / TICKS);  // in quarters
   readonly slowest: number = $derived.by(() => 30 * this.#unit);  // of the slider, in quarters
   #trying = false;
@@ -60,7 +63,7 @@ export class Practice {
 
   readonly rows: Row[] = $derived.by(() => this.#rows.filter(row => {
     if (row.startsWith("V")) return this.voice;
-    return !this.piano || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
+    return !this.piano || !this.instrument.hands || this.hands === "both" || row === (this.hands === "right" ? "R" : "L");
   }));
   readonly steps: Step[] = $derived.by(() => stepsOf(this.timeline, this.loop ? "printed" : this.order, this.rows));
   readonly index: number = $derived.by(() => this.#chosen ? this.indexOf(this.#chosen) : 0);
@@ -69,7 +72,7 @@ export class Practice {
     return from == null || to == null ? null : {from: Math.min(from, to), to: Math.max(from, to)};
   });
   /** From when to when the sustain pedal is down, in printed time. */
-  readonly pedalSpans: [number, number][] = $derived.by(() => this.pedal ? pedalSpans(this.timeline, this.pedalRule) : []);
+  readonly pedalSpans: [number, number][] = $derived.by(() => this.pedal && this.instrument.pedal ? pedalSpans(this.timeline, this.pedalRule) : []);
 
   constructor(piece: Piece, settings: Settings) {
     this.#settings = settings;
@@ -81,6 +84,8 @@ export class Practice {
     this.#tempo = Math.min(Math.max(saved.tempo ?? (piece.tempo || 100), this.slowest), fastest);
     this.#pedal = saved.pedal ?? true;
     const marked = this.timeline.pedal !== null;
+    this.#instrument = saved.instrument ?? guess(piece.pages.map(page => this.#scores.get(page)!));  // pages that join don't change it
+    this.#sounds = saved.sounds ?? {};
     this.#pedalRule = saved.pedalRule && (marked || saved.pedalRule !== "sheet") ? saved.pedalRule : defaultRule(this.timeline);
   }
 
@@ -124,7 +129,7 @@ export class Practice {
     if (this.#trying) this.#triedOrder = order;
     else this.#settings.order = order;
   }
-  /** Whether the names, the choice of hands and the keyboard are shown. Never without a part for the piano. */
+  /** Whether what belongs to the instrument is shown, as names and keyboard. Never without a part for it. */
   get piano() { return this.#piano && this.hasPiano; }
   set piano(piano) { this.#piano = piano; }
   /** Bar indexes, both included; kept in order and within the piece. */
@@ -144,6 +149,11 @@ export class Practice {
   get pedalRule() { return this.#pedalRule; }
   set pedalRule(pedalRule) { this.#pedalRule = pedalRule; this.#save({pedalRule}); }
 
+  get instrument(): Instrument { return INSTRUMENTS[this.#instrument]; }
+  setInstrument(instrument: InstrumentId) { this.#instrument = instrument; this.#save({instrument}); }
+  get soundId(): SoundId { return this.#sounds?.[this.#instrument] ?? this.instrument.sounds[0]; }
+  set soundId(sound) { this.#sounds = {...this.#sounds, [this.#instrument]: sound}; this.#save({sounds: this.#sounds}); }
+
   #save(values: PieceSettings) {
     if (!this.#trying) this.#settings.savePiece(this.piece.id, values);
   }
@@ -151,9 +161,12 @@ export class Practice {
   /** From now on nothing is saved, until the returned function puts everything back as it is now. */
   tryOut(): () => void {
     const {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule} = this, chosen = this.#chosen, loop = this.#loop;
+    const instrument = this.#instrument, sounds = this.#sounds;
     this.#trying = true;
     return () => {
       Object.assign(this, {hands, piano, voice, tempo, sound, metronome, pedal, pedalRule});
+      this.#instrument = instrument;
+      this.#sounds = sounds;
       this.#chosen = chosen;
       this.#loop = loop;
       this.#triedOrder = undefined;

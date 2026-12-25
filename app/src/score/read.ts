@@ -24,7 +24,7 @@ interface Draft {
 }
 
 export function readPage(xml: string, layout: Layout): PageScore {
-  return placeSteps(readNotes(xml, layout.width), layout);
+  return {...placeSteps(readNotes(xml, layout.width), layout), ...(layout.tab && {tab: true})};
 }
 
 /** The page with the places as homr gave them, for a picture of this width. */
@@ -88,7 +88,7 @@ export function readNotes(xml: string, width: number): PageScore {
   notes.sort((a, b) => a.bar - b.bar || a.at - b.at);
   notes.forEach((note, id) => note.id = id);
   pedal.sort((a, b) => a.bar - b.bar || a.at - b.at);
-  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf)};
+  return {bars: barsOf(drafts), notes, pedal, parts: parts.map(stavesOf), ...(parts.length < all.length && {tab: true})};
 }
 
 const stavesOf = (part: Element) => Math.max(1, ...[...part.querySelectorAll("staves, staff")].map(el => Number(el.textContent)));

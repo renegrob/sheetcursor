@@ -20,7 +20,7 @@ export function pageOf(scan: RawScan): {xml: string; layout: Layout} {
   if (!raw.systems.length) return {xml: "", layout: {width: raw.width, height: raw.height, systems: []}};
   const page = readNotes(raw.xml, raw.width), doc = new DOMParser().parseFromString(raw.xml, "application/xml");
   const parts = partsOf(doc), seen = seenIn(parts, page.bars.length), {lineOf} = linesOf(parts, seen, raw.systems);
-  const layout: Layout = {width: raw.width, height: raw.height, systems: [], steps: page.bars.map(() => ({}))};
+  const layout: Layout = {width: raw.width, height: raw.height, systems: [], steps: page.bars.map(() => ({})), ...(raw !== scan && {tab: true})};
   let above = 0;
   raw.systems.forEach((system, line) => {
     const heads = raw.heads.filter(head => head.staff >= above && head.staff < above + system.staves);

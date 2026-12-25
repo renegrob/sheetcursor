@@ -167,14 +167,15 @@ describe("parts", () => {
   test("guitar tablature, read as a C clef with hardly a note, is left out", () => {
     const tab = [attributes(1, time("3") + clef("C", 3)) + note("A", 4), rest(4)];
     const page = read(tab, melody, tab);
-    expect([page.parts, page.notes.map(n => [n.part, n.step])]).toEqual([[1], [[0, "C"], [0, "D"]]]);
+    expect([page.parts, page.tab, page.notes.map(n => [n.part, n.step])]).toEqual([[1], true, [[0, "C"], [0, "D"]]]);
     expect(page.bars[0]).toMatchObject({length: TICKS, meter: null, clefs: [{part: 0, sign: "G"}]});
   });
 
   test("a C clef with notes, few notes in another clef, or nothing else on the page: not tablature", () => {
     const viola = [attributes(1, clef("C", 3)) + note("A", 1), note("B", 1)], resting = [attributes(1, clef("G", 2)) + rest(1), rest(1)];
     const sparse = [attributes(1, clef("C", 3)) + note("A", 1), rest(1)];
-    expect(read(melody, viola).parts).toEqual([1, 1]);
+    expect(read(melody, viola)).toMatchObject({parts: [1, 1]});
+    expect(read(melody, viola).tab).toBeUndefined();
     expect(read(melody, resting).parts).toEqual([1, 1]);
     expect(read(sparse).parts).toEqual([1]);
     expect(read(sparse, resting).parts).toEqual([1, 1]);

@@ -36,7 +36,7 @@ async function filled() {
   await library.fail(b, "failed", "memory");
   await library.arrange(etude, [c, a, b]);
   await library.update(etude, {tags: ["slow", "für dich"]});
-  settings.savePiece(etude, {tempo: 63, pedal: false, pedalRule: "bass"});
+  settings.savePiece(etude, {tempo: 63, pedal: false, pedalRule: "bass", instrument: "guitar", sounds: {guitar: "crunch"}});
   const waltz = await library.add("Waltz", [{name: "w", picture: bytes(9), thumbnail: bytes(8)}]);
   return {library, settings, etude, waltz};
 }

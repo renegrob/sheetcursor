@@ -47,10 +47,12 @@ test("values that find no room last for the visit", () => {
 test("a damaged entry counts as missing", () => {
   for (const entry of ["{oh", "null", "7"]) expect(new Settings(memory(entry)).order).toBe("printed");
   const settings = new Settings(memory(JSON.stringify({
-    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null, c: {tempo: 0}, d: {tempo: -60}},
+    language: "xx", names: "german", order: 3, pieces: {a: {tempo: "fast", pedal: true, pedalRule: "never"}, b: null, c: {tempo: 0}, d: {tempo: -60},
+      e: {instrument: "tuba", sounds: {piano: "crunch", guitar: "crunch", tuba: "clean"}}, f: {instrument: "guitar", sounds: 7}},
   })));
   expect([settings.language, settings.names, settings.order]).toEqual(["auto", "german", "printed"]);
   expect(["a", "b", "c", "d"].map(id => settings.forPiece(id))).toEqual([{pedal: true}, {}, {}, {}]);
+  expect([settings.forPiece("e"), settings.forPiece("f")]).toEqual([{sounds: {guitar: "crunch"}}, {instrument: "guitar"}]);
 });
 
 test("with a storage that throws, values last for the visit", () => {

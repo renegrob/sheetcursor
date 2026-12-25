@@ -17,7 +17,7 @@ export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
   const bars: TimedBar[] = [], notes: TimedNote[] = [], marks: Mark[] = [];
   const tied = new Map<string, TimedNote[]>();  // by row and pitch: the notes that are tied on; voices may share a pitch
   let inForce: Meter | null = null, start = 0, number = 1;
-  const rows = rowsOf(pages.map(page => page.parts));
+  const rows = rowsOf(pages);
   pages.forEach((page, p) => {
     if (gaps.includes(p)) markGap();
     const first = bars.length;
@@ -65,7 +65,11 @@ export function joinPages(pages: PageScore[], gaps: number[] = []): Timeline {
 }
 
 /** For each page and part the row of each staff, from the staves of the parts of each page. */
-function rowsOf(pages: number[][]): Row[][][] {
+function rowsOf(scores: Pick<PageScore, "parts" | "tab">[]): Row[][][] {
+  const pages = scores.map(page => page.parts);
+  if (scores.some(page => page.tab) && pages.flat().every(staves => staves === 1)) {  // what has tablature isn't sung
+    return pages.map(parts => parts.map((_, i) => [i === parts.length - 1 ? "R" : `V${i + 1}`]));
+  }
   const voiceAndPiano = pages.map(parts => parts.includes(1) && parts.some(staves => staves > 1));
   const onlyVoices = pages.every(parts => parts.every(staves => staves === 1)) && pages.some(parts => parts.length > 1);
   return pages.map((parts, p) => {

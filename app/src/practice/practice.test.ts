@@ -386,3 +386,60 @@ describe("pages that are read while someone practises", () => {
     expect([place(p), p.loop]).toEqual([["page 2", 1, 1], {from: 3, to: 3}]);
   });
 });
+
+describe("the instrument", () => {
+  /** A piece whose pages are a staff with tablature, or without where `tab` is false. */
+  const guitarPiece = (...tab: boolean[]): Piece => {
+    const made = piece(...tab.map(() => [usual, usual]));
+    made.pages.forEach((page, i) => {
+      page.xml = page.xml.replaceAll("<staff>2</staff>", "<staff>1</staff>").replaceAll("<staves>2</staves>", "<staves>1</staves>");
+      if (tab[i]) page.layout.tab = true;
+    });
+    return made;
+  };
+
+  test("a choice wins over the guess, and the guess isn't saved", () => {
+    const settings = new Settings(none), p = practice(guitarPiece(false, true), settings);
+    expect([p.instrument.id, p.soundId, practice(piece([usual])).instrument.id]).toEqual(["guitar", "clean", "piano"]);
+    expect(settings.forPiece("made-up")).toEqual({});
+    p.setInstrument("piano");
+    expect(practice(guitarPiece(true), settings).instrument.id).toBe("piano");
+  });
+
+  test("a page that joins doesn't change it", () => {
+    const p = practice(guitarPiece(false));
+    p.setPages(guitarPiece(false, true).pages);
+    expect(p.instrument.id).toBe("piano");
+  });
+
+  test("the guitar plays all hands without a pedal, and the piano gets its choices back", () => {
+    const p = four();
+    p.hands = "left";
+    p.pedalRule = "bar";
+    expect([p.rows, p.pedalSpans.length > 0]).toEqual([["L"], true]);
+    p.setInstrument("guitar");
+    expect([p.rows, p.pedalSpans]).toEqual([["R", "L"], []]);
+    p.setInstrument("piano");
+    expect([p.rows, p.hands, p.pedal, p.pedalRule]).toEqual([["L"], "left", true, "bar"]);
+  });
+
+  test("the sound is remembered for each instrument", () => {
+    const settings = new Settings(none), p = practice(piece([usual]), settings);
+    p.setInstrument("guitar");
+    p.soundId = "crunch";
+    p.setInstrument("piano");
+    expect(p.soundId).toBe("upright");
+    p.setInstrument("guitar");
+    expect([p.soundId, practice(piece([usual]), settings).soundId]).toEqual(["crunch", "crunch"]);
+  });
+
+  test("what is tried out is put back", () => {
+    const settings = new Settings(none), p = practice(piece([usual]), settings), putBack = p.tryOut();
+    p.setInstrument("guitar");
+    p.soundId = "crunch";
+    putBack();
+    expect([p.instrument.id, settings.forPiece("made-up")]).toEqual(["piano", {}]);
+    p.setInstrument("guitar");
+    expect(p.soundId).toBe("clean");
+  });
+});

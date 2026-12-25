@@ -112,3 +112,9 @@ test("pedal marks become spans", () => {
   expect(joinPages([page([bar()])]).pedal).toBeNull();
   expect(joinPages([page([bar()], [], [mark(0, 1, false)])]).pedal).toBeNull();  // only a lifting: no marks
 });
+
+test("where a staff has tablature, the lowest one is the instrument's on every page, and those above are voices", () => {
+  const four = [bar()], song = page(four, [], [], [1, 1]), alone = page(four, [], [], [1]);
+  expect(joinPages([{...song, tab: true}, song, alone]).rows).toEqual([[["V1"], ["R"]], [["V1"], ["R"]], [["R"]]]);
+  expect(joinPages([song, alone]).rows).toEqual([[["V1"], ["V2"]], [["V1"]]]);
+});

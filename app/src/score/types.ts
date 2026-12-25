@@ -37,8 +37,8 @@ export interface Bar {
   clefs: Clef[];  // only where they are printed
 }
 
-/** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. */
-export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[] }
+/** `parts`: how many staves each part has. Only the whole piece tells which hand or voice a part is. `tab`: there was tablature, which is left out. */
+export interface PageScore { bars: Bar[]; notes: Note[]; pedal: {bar: number; at: number; down: boolean}[]; parts: number[]; tab?: true }
 
 /** n+1 bar lines for the n bars of a system. */
 export interface Layout {
@@ -46,6 +46,7 @@ export interface Layout {
   height: number;
   systems: {top: number; bottom: number; bars: number[]}[];
   steps?: Record<number, number>[];  // for each bar: where the notes that start at a time stand, if known better than from the XML
+  tab?: true;  // the picture has tablature that isn't in the XML
 }
 
 export class ScoreError extends Error {
