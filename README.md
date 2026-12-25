@@ -23,8 +23,9 @@ tried at once.
   note, or tap the sheet to jump there. Play it at a tempo you choose, with or without the notes' sound, with a metronome, both hands or
   one, a passage in a loop, and the sustain pedal as marked or set by a rule. Notes are written as C D E, German (H, B) or Do Re Mi.
 - **Electric guitar:** a sheet with tablature opens with a guitar's neck instead of the keyboard. A dot shows where to press each note, and
-  rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch. The arrow beside the
-  instrument's button changes instrument and sound for any piece. The places are worked out from the notes, not read from the tablature.
+  rings show its other places. It sounds an octave lower than written, as guitar music does, clean or crunch, and chords are strummed.
+  The arrow beside the instrument's button changes instrument and sound for any piece. The places are worked out from the notes, not read
+  from the tablature.
 - **Backup:** one, some or all pieces go into one file, with pictures and notes, which can be imported on any device. The app reads
   each file back before you save it, and says which pieces are not backed up.
 - **Downloads for other programs:** a piece as MusicXML for notation programs or as MIDI for sound programs, from its "⋯" menu, with

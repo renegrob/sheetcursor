@@ -112,11 +112,11 @@ test("a key that is struck again while it is down is let go first", () => {
   expect(right.notes).toEqual([[0, 2, 60], [2, 3, 60]]);
 });
 
-test("a guitar has one track for both staves, an octave lower and with its own sound; a voice stays", () => {
+test("a guitar has one track for both staves, an octave lower, strummed and with its own sound; a voice stays", () => {
   const t = joinPages([page([bar()], [note(0, 0, 4, "E4", "R"), note(0, 0, 2, "E3", "L"), note(0, 0, 2, "G4", "V1")], [], [2, 1])]);
   const about = {title: "", tempo: 60, instrument: INSTRUMENTS.guitar};
   const tracks = (["clean", "crunch"] as const).map(sound => read(midiFile({...about, sound}, t, [], "printed")).slice(1).map(({name, program, notes}) => ({name, program, notes: inOrder(notes)})));
-  expect(tracks[0].at(-1)).toEqual({name: "Guitar", program: 27, notes: [[0, 2, 40], [0, 4, 52]]});
+  expect(tracks[0].at(-1)).toEqual({name: "Guitar", program: 27, notes: [[0, 2, 40], [10 / 480, 4, 52]]});
   expect(tracks[1].at(-1)!.program).toBe(29);
   expect(tracks[0][0]).toMatchObject({name: "Voice", program: 0, notes: [[0, 2, 67]]});
 });

@@ -1,7 +1,7 @@
 // Writes the notes that the app plays as a standard MIDI file, in the order that it plays them: a first track with the tempo
 // and the time signatures, then one for each voice, and for each hand or the instrument.
 import {INSTRUMENTS, sounding, SOUNDS} from "../instruments/instruments.ts";
-import {byRow, GRACE, graceCount, nextJump, soundEnd, visitsOf, type Playable} from "../player/plan.ts";
+import {byRow, GRACE, graceCount, nextJump, soundEnd, strum, visitsOf, type Playable} from "../player/plan.ts";
 import {TICKS, type Meter, type Row} from "../score/types.ts";
 import {beatTicks} from "../timeline/beats.ts";
 import {stepsOf, type Order} from "../timeline/steps.ts";
@@ -85,7 +85,8 @@ function struckIn(p: Playable): Map<Row, Struck[]> {
     for (const [row, notes] of byRow(step.grace)) {
       notes.forEach((note, i) => add(row, main - (notes.length - i) * each, main - (notes.length - i - 1) * each, sounding(note, p.instrument)));
     }
-    for (const note of struck) add(note.row, main, at + soundEnd(p, step, note, note.end, false) - step.from, sounding(note, p.instrument));
+    const delays = strum(p, step);
+    for (const note of struck) add(note.row, main + (delays.get(note) ?? 0) * p.tempo / 60 * TICKS, at + soundEnd(p, step, note, note.end, false) - step.from, sounding(note, p.instrument));
   });
   return all;
 }

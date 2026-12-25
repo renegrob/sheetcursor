@@ -49,6 +49,10 @@ The app doesn't lower those again.) With the guitar, the app plays all notes of 
 finds the places on the neck for the pitch that sounds. The note names stay as written, so that they match the sheet **(call)**. The
 voice is not moved.
 
+Chords are strummed, in the app and in MIDI files: the strings sound 20 ms after one another, faster in very short chords, so that the last
+one comes within the first third of the chord. On the beat it goes from the low string to the high one, between the beats back up. Arrows
+that are printed in the sheet aren't read, since homr doesn't report them.
+
 ## The guitar's unit
 
 What belongs to the piano goes when the guitar is chosen: the rows and colours for left and right, the choice of hands (`H`) and the

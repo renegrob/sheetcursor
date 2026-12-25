@@ -156,3 +156,22 @@ test("a guitar sounds an octave lower than written, also its grace notes, and th
   const p = {...piece([bar()], [note(0, 0, 0, "D4", "R", {graceTo: 0}), note(0, 0, 1), note(0, 0, 1, "G4", "V1")]), instrument: INSTRUMENTS.guitar};
   expect(strikeStep(p, 0).map(sound => sound.midi)).toEqual([D4 - 12, C4 - 12, G4]);
 });
+
+describe("a chord on the guitar is strummed", () => {
+  const chord = (at: number, length: number, row: Row = "R") => ["C4", "G4", "E4"].map(pitch => note(0, at, length, pitch, row));
+  const strike = (notes: Note[], index = 0) => strikeStep({...piece([bar()], notes), instrument: INSTRUMENTS.guitar}, index).map(({midi, at, until}) => [midi, near(at), near(until)]);
+
+  test("from the low string to the high one on the beat, and back up after it", () => {
+    const notes = [...chord(0, 1.5), ...chord(1.5, 1)];
+    expect(strike(notes)).toEqual([[C4 - 12, 0, 1.5], [G4 - 12, 0.04, 1.5], [E4 - 12, 0.02, 1.5]]);
+    expect(strike(notes, 1)).toEqual([[C4 - 12, 0.04, 1], [G4 - 12, 0, 1], [E4 - 12, 0.02, 1]]);
+  });
+
+  test("faster where the chord is short, so that every string is heard", () => {
+    expect(strike(chord(0, 0.06)).map(([, at]) => at)).toEqual([0, 0.02, 0.01]);
+  });
+
+  test("a note that is there twice is one string, and a voice isn't strummed", () => {
+    expect(strike([note(0, 0, 1), note(0, 0, 1), note(0, 0, 1, "G4"), note(0, 0, 1, "G4", "V1")]).map(([, at]) => at)).toEqual([0, 0, 0.02, 0]);
+  });
+});

@@ -8,7 +8,7 @@ export type InstrumentId = "piano" | "guitar";
 export type SoundId = "upright" | "clean" | "crunch";
 /** The texts are in English, for t(). `row`: the name of the row of notes where there is none for each hand.
  * `sounds`: the first is the default. `lower`: how many semitones lower than written it sounds.
- * `hands`: a row for each, to choose from. `view`: what shows where the notes are. */
+ * `hands`: a row for each, to choose from. `view`: what shows where the notes are. `strum`: the strings of a chord sound one after the other. */
 export interface Instrument {
   id: InstrumentId;
   name: string;
@@ -20,16 +20,17 @@ export interface Instrument {
   lower: number;
   hands: boolean;
   pedal: boolean;
+  strum: boolean;
 }
 
 export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
   piano: {
     id: "piano", name: english("Piano"), row: english("Piano"), toggle: english("Show or hide the piano: notes, hands and keyboard (K)"),
-    icon: "piano", view: "keyboard", sounds: ["upright"], lower: 0, hands: true, pedal: true,
+    icon: "piano", view: "keyboard", sounds: ["upright"], lower: 0, hands: true, pedal: true, strum: false,
   },
   guitar: {
     id: "guitar", name: english("Electric guitar"), row: english("Guitar"), toggle: english("Show or hide the guitar: notes and neck (K)"),
-    icon: "guitar", view: "neck", sounds: ["clean", "crunch"], lower: 12, hands: false, pedal: false,
+    icon: "guitar", view: "neck", sounds: ["clean", "crunch"], lower: 12, hands: false, pedal: false, strum: true,
   },
 };
 

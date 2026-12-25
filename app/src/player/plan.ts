@@ -20,6 +20,7 @@ export interface Plan {
 }
 
 export const GRACE = 0.08;  // seconds for each grace note
+const STRING = 0.02;  // seconds from one string of a chord to the next
 
 /** Grace notes sound at the end of what comes before their step. With `first` nothing did, so the plan begins with its own. */
 export function planFrom(p: Playable, place: Place, first = false): Plan {
@@ -48,7 +49,21 @@ export const untilJump = (p: Playable, place: Place) => duration(p, nextJump(p, 
 const duration = (p: Playable, ticks: number) => ticks / TICKS * 60 / p.tempo;
 
 function mainNotes(p: Playable, step: Step, at: number, pedal: boolean): Sound[] {
-  return step.struck.map(note => ({at, until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: sounding(note, p.instrument)}));
+  const delays = strum(p, step);
+  return step.struck.map(note => ({at: at + (delays.get(note) ?? 0),
+    until: at + duration(p, soundEnd(p, step, note, note.end, pedal) - step.from), midi: sounding(note, p.instrument)}));
+}
+
+/** How many seconds later than the step each note of a strummed chord sounds: from the low string to the high one on the beat, back up
+ * between the beats. The last string comes within the first third of the shortest note. */
+export function strum(p: Playable, step: Step): Map<TimedNote, number> {
+  if (!p.instrument.strum) return new Map();
+  const chord = step.struck.filter(note => !note.row.startsWith("V")), pitch = (note: TimedNote) => sounding(note, p.instrument);
+  const strings = [...new Set(chord.map(pitch))].sort((a, b) => a - b);
+  if (!clicksOf([p.timeline.bars[step.bar]]).some(click => click.at === step.from)) strings.reverse();
+  const shortest = duration(p, Math.min(...chord.map(note => note.end - step.from)));
+  const each = Math.min(STRING, shortest / 3 / Math.max(1, strings.length - 1));
+  return new Map(chord.map(note => [note, strings.indexOf(pitch(note)) * each]));
 }
 
 /** One after the other up to the main note at `main`; those of different rows at the same time. */
