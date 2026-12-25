@@ -316,6 +316,7 @@ export default {
   "Try again": "Réessayer",
   "Save the raw reading": "Enregistrer les données brutes",
   "The raw reading helps to find the mistake. It contains the notes of the sheet.": "Les données brutes aident à trouver l’erreur. Elles contiennent les notes de la partition.",
+  "The download did not finish. Check the connection.": "Le téléchargement ne s’est pas terminé. Vérifiez la connexion.",
   "The download did not finish. Check the connection. What has arrived is kept.": "Le téléchargement ne s’est pas terminé. Vérifiez la connexion. Ce qui est arrivé est conservé.",
   "There was too little memory to start reading. Close other tabs and apps.": "Il n’y avait pas assez de mémoire vive pour commencer la lecture. Fermez d’autres onglets et applications.",
   "Reading could not start.": "La lecture n’a pas pu commencer.",

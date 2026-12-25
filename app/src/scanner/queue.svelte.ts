@@ -12,7 +12,7 @@ import {pageOf} from "./layout.ts";
 import {Loading} from "./loading.svelte.ts";
 import {ScanError, type Mode, type Progress, type RawScan} from "./protocol.ts";
 import {Remembered} from "./remembered.ts";
-import {downloadSize, gpuWorks, homr, version, type Scanner} from "./scanner.ts";
+import {downloadSize, gpuWorks, homr, trialSize, version, type Scanner} from "./scanner.ts";
 
 export const LOCK = "sheetcursor-scan";
 const RENEW = 10;  // pages until the worker starts anew, to free its memory
@@ -27,11 +27,12 @@ export interface Tools {
   features: Features;
   gpuWorks: typeof gpuWorks;
   downloadSize: typeof downloadSize;
+  trialSize: typeof trialSize;
   homr: string;  // its version
   awake: typeof stayAwake;
   lock?: string;  // the library, if it isn't the usual one
 }
-const usual = (): Tools => ({remembered: new Remembered(version), features: browser, gpuWorks, downloadSize, homr, awake: stayAwake});
+const usual = (): Tools => ({remembered: new Remembered(version), features: browser, gpuWorks, downloadSize, trialSize, homr, awake: stayAwake});
 
 interface Next { page: string; piece: string; number: number; of: number }
 
@@ -62,6 +63,7 @@ export class Queue {
   #problem = $state<ScanError["kind"] | "storage" | null>(null);
   #pausedAt = $state<string | null>(null);
   #storageError = $state.raw<unknown>(null);
+  #kept = $state(true);
   #crashed = $state(false);
   #slowed = $state(false);
   #elsewhere = $state(false);
@@ -94,6 +96,8 @@ export class Queue {
   /** The page that it was at then. */
   get pausedAt() { return this.problem && this.#pausedAt; }
   get storageError() { return this.#storageError; }
+  /** Whether the browser keeps what has arrived of the scanner. */
+  get kept() { return this.#kept; }
   /** Reading was cut off when the app was last open. start() goes on. */
   get crashed() { return this.#crashed; }
   /** It reads without the GPU, because it was cut off twice with it. fullSpeed() ends that. */
@@ -207,7 +211,12 @@ export class Queue {
     await this.#run();
   }
 
-  #check = () => checkDevice(this.#tools.remembered, this.#tools.features, this.#tools.downloadSize, this.#anyway);
+  async #check(): Promise<Device> {
+    const {remembered, features, downloadSize, trialSize} = this.#tools;
+    const device = await checkDevice(remembered, features, downloadSize, trialSize, this.#anyway);
+    this.#kept = device.kept && !device.tight;
+    return device;
+  }
 
   #run(): Promise<void> {
     return this.#busy ??= (async () => {
@@ -325,9 +334,9 @@ export class Queue {
   async #prepare(page: string): Promise<boolean> {
     const {remembered} = this.#tools;
     /** A tab that is closed while something downloads is no crash. */
-    const begin = async () => {
+    const begin = async (traffic?: number) => {
       const missing = await this.#tools.downloadSize(this.#mode), mode = this.#mode;
-      this.#loading.begin(missing);
+      this.#loading.begin(traffic ?? missing);
       if (!missing) remembered.begin({page, mode});
       return (done: number, total: number, loaded: number) => {
         if (this.#stopping) return;
@@ -335,10 +344,11 @@ export class Queue {
         if (done >= total) remembered.begin({page, mode});
       };
     };
-    this.#mode = this.#noGpu ? "wasm" : (await this.#check()).mode;
+    const device = await this.#check();
+    this.#mode = this.#noGpu ? "wasm" : device.mode;
     try {
       if (this.#mode === "gpu" && remembered.trial === null) {
-        const progress = await begin();
+        const progress = await begin(device.traffic);
         if (this.#stopping) return false;
         remembered.trial = await this.#tryGpu(progress);
         remembered.end();

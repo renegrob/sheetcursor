@@ -2,15 +2,16 @@
 <script lang="ts">
   import {sizeText} from "../library/size.ts";
   import {browser} from "../scanner/device.ts";
-  import {wholeSize} from "../scanner/scanner.ts";
+  import {trialSize, wholeSize} from "../scanner/scanner.ts";
   import {t} from "../text/i18n.svelte.ts";
 
   let size = $state(0), kept = $state(true);  // the scanner
 
-  /** The size depends on whether it can use the GPU. */
+  /** The size depends on whether it can use the GPU, and what its trial needs comes twice if nothing is kept. */
   async function measure() {
     kept = await browser.keeps();
-    size = wholeSize(await browser.gpu().catch(() => false) ? "gpu" : "wasm");
+    const gpu = await browser.gpu().catch(() => false);
+    size = wholeSize(gpu ? "gpu" : "wasm") + (gpu && !kept ? trialSize() : 0);
   }
 </script>
 

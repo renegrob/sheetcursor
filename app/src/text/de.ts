@@ -316,6 +316,7 @@ export default {
   "Try again": "Nochmals versuchen",
   "Save the raw reading": "Rohdaten speichern",
   "The raw reading helps to find the mistake. It contains the notes of the sheet.": "Die Rohdaten helfen, den Fehler zu finden. Sie enthalten die Noten des Blatts.",
+  "The download did not finish. Check the connection.": "Der Download wurde nicht fertig. Prüfe die Verbindung.",
   "The download did not finish. Check the connection. What has arrived is kept.": "Der Download wurde nicht fertig. Prüfe die Verbindung. Was schon da ist, bleibt.",
   "There was too little memory to start reading. Close other tabs and apps.": "Der Arbeitsspeicher reichte nicht, um mit dem Lesen zu beginnen. Schliesse andere Tabs und Apps.",
   "Reading could not start.": "Das Lesen konnte nicht beginnen.",

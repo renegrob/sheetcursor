@@ -35,7 +35,7 @@
       <button class="main" onclick={() => queue.decline()}>{t("Practise without scanning")}</button>
     </div>
   {:else if asked}
-    {#if !asked.kept}<p>{t("For this the app downloads its scanner: about {size}.", {size: sizeText(asked.download)})} {t("This browser doesn't let the app keep it, so it is downloaded again each time.")}</p>
+    {#if !asked.kept}<p>{t("For this the app downloads its scanner: about {size}.", {size: sizeText(asked.traffic)})} {t("This browser doesn't let the app keep it, so it is downloaded again each time.")}</p>
     {:else if asked.tight}<p>{t("For this the app downloads its scanner: about {size}. There is too little free space here to keep it, so it is downloaded again each time.", {size: sizeText(asked.download)})}</p>
     {:else}<p>{t("For this the app downloads its scanner: about {size}, only once on this device. It needs about {space} of free space.", {size: sizeText(asked.download), space: sizeText(spaceFor(asked.download))})}</p>{/if}
     <p>{t("Your pictures are read on this device and never uploaded. You can practise pages that are ready while others are still being read.")}</p>

@@ -19,9 +19,13 @@
   const chosen = new SvelteSet<string>();
   const isThere = (id: string) => library.pieces.some(piece => piece.id === id);
 
-  /** Every device has the example. Its own pages in the file are missing here if there is only the one that comes with the app. */
+  /**
+   * Every device has the example. Its own pages in the file are missing here if there is only the one that comes with the app,
+   * and no copy from an earlier import.
+   */
   const hasMore = ({piece, pages}: WholePiece) => piece.id === EXAMPLE && pages.some(({page}) => !page.example)
-    && library.pieces.some(({id, pages}) => id === EXAMPLE && pages.length === 1);
+    && library.pieces.some(({id, pages}) => id === EXAMPLE && pages.length === 1)
+    && !library.pieces.some(other => other.id !== EXAMPLE && other.title === piece.title && other.pages.length === pages.length);
 
   /** Asks for the file. */
   export const open = () => input.click();

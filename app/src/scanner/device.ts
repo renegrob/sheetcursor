@@ -16,6 +16,7 @@ export interface Device {
   paused?: CrashNote;
   mode: Mode;
   download: number;  // bytes that are still missing
+  traffic: number;  // bytes that will be downloaded: where nothing is kept, what the trial of the GPU needs comes twice
   kept: boolean;  // whether they stay on the device; if the browser forbids that they are downloaded each time
   tight?: boolean;  // there is too little space to keep them
 }
@@ -38,12 +39,13 @@ export const browser: Features = {
 export const spaceFor = (download: number) => download && download + ROOM;
 
 /** With `anyway` it goes by what the browser can do at all, whatever speaks against it. */
-export async function checkDevice(remembered: Remembered, features: Features, missing: (mode: Mode) => Promise<number>, anyway = false): Promise<Device> {
+export async function checkDevice(remembered: Remembered, features: Features, missing: (mode: Mode) => Promise<number>, trialSize: () => number, anyway = false): Promise<Device> {
   const {limit, crash, trial} = remembered;
   const gpu = limit === null && trial !== false && await features.gpu().catch(() => false);
   const mode = gpu ? "gpu" : "wasm", download = await missing(mode), free = await features.free().catch(() => null);
   const kept = await features.keeps(), tight = kept && free !== null && free < spaceFor(download);
-  const device = {mode, download, kept, tight, ...(crash?.open && {paused: {page: crash.page, mode: crash.mode}})} as const;
+  const traffic = download + (gpu && trial === null && !kept ? trialSize() : 0);
+  const device = {mode, download, traffic, kept, tight, ...(crash?.open && {paused: {page: crash.page, mode: crash.mode}})} as const;
   const reason: Reason | null = !features.jspi ? "browser" : anyway ? null : limit === "off" ? "crashes" :
     (features.memory ?? Infinity) < LEAST_MEMORY ? "memory" : tight ? "storage" : null;
   return reason ? {level: "practice", reason, ...device} : {level: gpu ? "full" : "slow", ...device};

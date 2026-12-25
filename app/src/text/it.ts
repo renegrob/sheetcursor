@@ -316,6 +316,7 @@ export default {
   "Try again": "Riprova",
   "Save the raw reading": "Salva i dati grezzi",
   "The raw reading helps to find the mistake. It contains the notes of the sheet.": "I dati grezzi aiutano a trovare l’errore. Contengono le note dello spartito.",
+  "The download did not finish. Check the connection.": "Il download non è terminato. Controlla la connessione.",
   "The download did not finish. Check the connection. What has arrived is kept.": "Il download non è terminato. Controlla la connessione. Ciò che è arrivato resta.",
   "There was too little memory to start reading. Close other tabs and apps.": "La memoria non bastava per iniziare la lettura. Chiudi altre schede e app.",
   "Reading could not start.": "La lettura non è potuta iniziare.",

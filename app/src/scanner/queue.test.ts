@@ -2,6 +2,7 @@ import {afterEach, beforeEach, expect, onTestFinished, test, vi} from "vitest";
 import {isBusy} from "../busy.ts";
 import {scans} from "../../tests/scans.ts";
 import {Library} from "../library/library.svelte.ts";
+import {troubleOf} from "../library/trouble.ts";
 import {StorageError} from "../library/types.ts";
 import {Settings} from "../settings/settings.svelte.ts";
 import type {Features} from "./device.ts";
@@ -65,7 +66,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 const gpuWorks = vi.fn(async (_progress?: Progress, _signal?: AbortSignal) => true);
 const queue = (more: Partial<Tools> = {}) => new Queue(library, scanner, {
-  remembered, features, gpuWorks, downloadSize: async () => 0, homr: "h", awake: () => () => {}, lock, ...more});
+  remembered, features, gpuWorks, downloadSize: async () => 0, trialSize: () => 0, homr: "h", awake: () => () => {}, lock, ...more});
 /** A piece with pages of these names, which are also their pictures. */
 const add = async (...names: string[]) => library.add("New", names.map(name => ({name, picture: new Blob([name]), thumbnail: new Blob([name])})));
 const states = async (piece: string) => (await library.pagesOf(piece)).map(page => page.state);
@@ -451,6 +452,28 @@ test("the trial and the start count as one download, and there is no estimate be
   expect(q.preparing).toBe(false);
   scanner.finish();
   await done;
+});
+
+test("where nothing is kept the total counts from the start what comes twice, and a problem doesn't promise otherwise", async () => {
+  const tried = Promise.withResolvers<boolean>();
+  gpuWorks.mockClear().mockImplementationOnce(() => tried.promise);
+  scanner.refuses = new ScanError("download");
+  const q = queue({features: {...features, keeps: async () => false}, downloadSize: async () => 200, trialSize: () => 60}), done = q.added(await add("a"));
+  await until(() => gpuWorks.mock.calls.length);
+  gpuWorks.mock.calls[0][0]!(60, 60, 60);
+  expect(q.download).toEqual({done: 60, total: 260});
+  tried.resolve(true);
+  await done;
+  expect(troubleOf(q).text).toBe("The download did not finish. Check the connection.");
+  scanner.refuses = new ScanError("download");
+  const other = queue();
+  await other.added(await add("b"));
+  expect(troubleOf(other).text).toContain("What has arrived is kept.");
+  scanner.refuses = new ScanError("download");
+  const tight = queue({features: {...features, free: async () => 1e6}, downloadSize: async () => 200e6});
+  await tight.added(await add("c"));
+  await tight.tryAnyway();
+  expect(troubleOf(tight).text).toBe("The download did not finish. Check the connection.");
 });
 
 test("a scanner that can't be kept on the device is loaded again only after an error", async () => {

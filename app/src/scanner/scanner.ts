@@ -1,6 +1,6 @@
 // Reads sheet music on this device, in a worker, so that the screen never freezes.
 import listed from "virtual:scanner-files";
-import {bytesMissing, Files, neededBy} from "./files.ts";
+import {bytesMissing, Files, neededBy, neededByTrial} from "./files.ts";
 import {ScanError, type Answer, type Mode, type Progress, type RawScan, type Request} from "./protocol.ts";
 import workerScript from "./worker.ts?worker&url";
 
@@ -28,7 +28,11 @@ export const homr = listed.files["homr_src.zip"]?.path.split("/")[0] ?? "";
 export const downloadSize = (mode: Mode): Promise<number> => bytesMissing(mode, files());
 
 /** How many bytes that is on a device that has nothing yet; 0 if the app was built without the scanner. */
-export const wholeSize = (mode: Mode): number => neededBy(mode, listed).reduce((sum, name) => sum + listed.files[name].size, 0);
+export const wholeSize = (mode: Mode): number => sizeOf(neededBy(mode, listed));
+/** How many of them the trial of the GPU needs. */
+export const trialSize = (): number => sizeOf(neededByTrial(listed));
+
+const sizeOf = (names: string[]) => names.reduce((sum, name) => sum + (listed.files[name]?.size ?? 0), 0);
 
 /** Where a file of the scanner is, or undefined if the app was built without it. */
 export const addressOf = (name: string) => listed.files[name] && wholeAddress(listed.base + listed.files[name].path);

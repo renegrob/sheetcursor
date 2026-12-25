@@ -9,7 +9,7 @@ beforeEach(() => {
   localStorage.clear();
   remembered = new Remembered("1");
 });
-const check = (features: Partial<Features> = {}, anyway = false) => checkDevice(remembered, {...able, ...features}, size, anyway);
+const check = (features: Partial<Features> = {}, anyway = false) => checkDevice(remembered, {...able, ...features}, size, () => 90e6, anyway);
 
 test.each<[string, Partial<Features>, object]>([
   ["a GPU: full speed", {}, {level: "full", mode: "gpu", download: 230e6}],
@@ -30,6 +30,15 @@ test("once the files are there, no storage is needed", async () => {
 test("where the browser keeps no files it reads all the same, and says that they aren't kept", async () => {
   expect(await check()).toMatchObject({kept: true});
   expect(await check({keeps: async () => false})).toMatchObject({level: "full", kept: false});
+});
+
+test("what the trial of the GPU needs comes a second time only where no files are kept", async () => {
+  const keeps = async () => false;
+  expect(await check()).toMatchObject({download: 230e6, traffic: 230e6});
+  expect(await check({keeps})).toMatchObject({download: 230e6, traffic: 320e6});
+  expect(await check({keeps, gpu: async () => false})).toMatchObject({traffic: 215e6});
+  remembered.trial = true;
+  expect(await check({keeps})).toMatchObject({traffic: 230e6});
 });
 
 test("a GPU that failed its trial isn't used, until a new version of the scanner", async () => {

@@ -1,5 +1,5 @@
 import {beforeEach, expect, test, vi} from "vitest";
-import {CACHE, bytesMissing, Files, keepLicences, neededBy} from "./files.ts";
+import {CACHE, bytesMissing, Files, keepLicences, neededBy, neededByTrial} from "./files.ts";
 
 const NAMES = ["bridge.py", "licenses/homr.txt", "segnet.onnx", "ort/ort.wasm.min.mjs", "ort/ort-wasm-simd-threaded.mjs",
   "ort/ort-wasm-simd-threaded.wasm", "ort/ort.webgpu.min.mjs", "ort/ort-wasm-simd-threaded.asyncify.mjs", "ort/ort-wasm-simd-threaded.asyncify.wasm"];
@@ -22,6 +22,7 @@ test("a device needs one build of ONNX Runtime and no licences", async () => {
   expect(neededBy("wasm", list)).toEqual(NAMES.filter(name => !/licenses|webgpu|asyncify/.test(name)));
   expect(neededBy("gpu", list)).toEqual(NAMES.filter(name => !/licenses|ort\.wasm|threaded\.(mjs|wasm)/.test(name)));
   expect(await bytesMissing("wasm", list)).toBe(50);
+  expect(neededByTrial(list)).toEqual(NAMES.filter(name => /segnet|webgpu|asyncify/.test(name)));
 });
 
 test("the licences are kept too, and one that can't be loaded only waits for the next time", async () => {

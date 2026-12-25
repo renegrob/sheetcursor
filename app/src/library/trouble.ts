@@ -11,7 +11,8 @@ export function troubleOf(queue: Queue): {text: string; action: Action} {
   return {text: textOf(queue), action};
 }
 
-function textOf({problem, storageError}: Queue): string {
+function textOf({problem, storageError, kept}: Queue): string {
+  if (problem === "download" && !kept) return t("The download did not finish. Check the connection.");
   if (problem === "download") return t("The download did not finish. Check the connection. What has arrived is kept.");
   if (problem === "outdated") return t("The app was updated. Reload this page to go on reading.");
   if (problem === "silent") return t("The scanner doesn't answer. Try again. If that doesn't help, close other tabs and apps.");

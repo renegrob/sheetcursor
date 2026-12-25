@@ -1,7 +1,7 @@
 // Runs unmodified homr (Python) in Pyodide, and its models with ONNX Runtime Web. scanner/bridge.py is the Python side.
 import type {ScannerFiles} from "../../scripts/scanner-files.ts";
 import {kindOf} from "./failure.ts";
-import {Files, keepLicences, neededBy, RUNTIME} from "./files.ts";
+import {Files, keepLicences, neededBy, neededByTrial, RUNTIME} from "./files.ts";
 import type {Answer, Mode, RawScan, Request} from "./protocol.ts";
 import {trial} from "./trial.ts";
 
@@ -81,8 +81,8 @@ const modelsOf = (list: ScannerFiles) => Object.keys(list.files).filter(name => 
 
 /** Compares the GPU with the slower, reliable way on a piece of a page. */
 async function tryGpu(list: ScannerFiles, example: string): Promise<boolean> {
-  const segnet = modelsOf(list).find(name => name.startsWith("segnet"))!;
-  useFiles(list, [...Object.values(RUNTIME.gpu), segnet]);
+  const needed = neededByTrial(list), [segnet] = needed;
+  useFiles(list, needed);
   const response = await fetch(example).catch(() => null);
   if (!response?.ok) {
     files.failed = "download";  // no fault of the GPU

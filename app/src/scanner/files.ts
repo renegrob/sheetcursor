@@ -48,6 +48,9 @@ export function neededBy(mode: Mode, list: ScannerFiles): string[] {
   return Object.keys(list.files).filter(name => name.startsWith("ort/") ? runtime.includes(name) : !name.startsWith("licenses/"));
 }
 
+/** What the trial of the GPU needs. All of it is needed again to scan. */
+export const neededByTrial = (list: ScannerFiles): string[] => [...Object.keys(list.files).filter(name => /^segnet.*\.onnx$/.test(name)), ...Object.values(RUNTIME.gpu)];
+
 /** Keeps the licence texts too, so that they can be read offline. No scan depends on them: what fails is tried again the next time. */
 export async function keepLicences(list: ScannerFiles): Promise<void> {
   const files = new Files(list, [], () => {});

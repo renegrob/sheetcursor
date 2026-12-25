@@ -40,4 +40,9 @@ test("an example with own pages comes to a new device, where only the plain one 
   const added = library.pieces.find(({pages}) => pages.length === 2)!;
   expect((await library.pagesOf(added.id))[1].name).toBe("own");
   expect(await (await library.picture(added.pages[1])).text()).toBe("own picture");
+  expect((await choose(library, file)).ticks).toEqual([false]);  // now they are there
+
+  const own = (await old.pagesOf(EXAMPLE)).filter(({name}) => name === "own").map(({id}) => id);
+  await old.arrange(EXAMPLE, own);
+  expect((await choose(await fresh(), await exportPieces(old, [EXAMPLE]))).ticks).toEqual([true]);  // as many pages as the plain one
 });
